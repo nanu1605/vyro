@@ -5877,7 +5877,8 @@ What the screenshot showed:
       with what it offers, and sees the steps end in "follow the screen". The whole sweep (2377
       checks, on a fresh build) found only the preview's `/favicon.ico` 404s in the local
       Chromium, as before.
-- [ ] **CI** for the second try.
+- [x] **CI** for the second try: run 46244108159 on 5d3a85f, every job green; its test build is
+      `clokrix-windows-5d3a85f…`.
 - [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
