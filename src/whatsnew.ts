@@ -26,7 +26,17 @@ export const NOTES: Release[] = [
       {
         icon: 'lighting',
         title: 'Your Royal Kludge RK61 follows the screen',
-        text: 'OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. To be careful with the keyboard’s memory, it takes a new colour every 2 seconds at most, and only when the screen’s colour really changes. It goes back to its rainbow when lighting is off.',
+        text: 'OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. It takes up to 20 colours a second: a check showed it keeps none of them once unplugged, so its memory isn’t worn. It goes back to its rainbow when lighting is off.',
+      },
+      {
+        icon: 'lighting',
+        title: 'Smoother lights',
+        text: 'Lights driven through MSI Center now take up to 30 colours a second, three times as many as before, so they fade with the screen instead of stepping. The Lighting view says how many MSI Center keeps up with on your PC.',
+      },
+      {
+        icon: 'sparkles',
+        title: 'Every dropdown opens again',
+        text: 'On some PCs, Windows’ dropdown lists would close as soon as they opened, so nothing could be picked: the monitor lighting follows, a layout, a profile. Clokrix now draws its own lists, which stay open until you pick, and work with the keys as before.',
       },
       {
         icon: 'lighting',

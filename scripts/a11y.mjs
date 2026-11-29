@@ -474,6 +474,12 @@ async function sweepLighting(browser, theme, width) {
     .getByText('Your MSI lights follow the screen')
     .waitFor({ timeout: 3000 })
     .catch(() => problem(at('Lighting, through MSI Center'), 'the steps do not end in "follow the screen"'));
+  // 2.6.5: how fast MSI Center takes the colours, as the service measures it.
+  checks++;
+  await page
+    .getByText('MSI Center takes up to 30 colours a second')
+    .waitFor({ timeout: 3000 })
+    .catch(() => problem(at('Lighting, through MSI Center'), 'MSI Center’s pace is not shown'));
   await axe(page, at('Lighting, through MSI Center'));
   await noSidewaysScroll(page, at('Lighting, through MSI Center'));
 
@@ -483,7 +489,7 @@ async function sweepLighting(browser, theme, width) {
   await page.waitForTimeout(1200);
   await tab(page, 'Lighting');
   await page.getByRole('switch', { name: "Light my devices with the screen's colour" }).check();
-  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*every 2 seconds at most/ });
+  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*up to 20 colours a second/ });
   checks++;
   await rk.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, Royal Kludge'), 'the RK61 is not listed with its pace'));
   await rk.check();
@@ -498,6 +504,22 @@ async function sweepLighting(browser, theme, width) {
     .catch(() => problem(at('Lighting, not lit yet'), 'a mouse nothing lights is not named with its USB ID'));
   await axe(page, at('Lighting, Royal Kludge'));
   await noSidewaysScroll(page, at('Lighting, Royal Kludge'));
+
+  // 2.6.5: Clokrix's own dropdown, in place of Windows' list (the owner: "The dropdown in the
+  // monitor select does not work, can't select second monitor"): named by its label, open,
+  // picked with the keys, closed.
+  const monitor = page.getByRole('combobox', { name: 'Monitor', exact: true });
+  checks++;
+  await monitor.click();
+  const monitors = page.getByRole('listbox', { name: 'Monitor', exact: true });
+  await monitors.waitFor({ timeout: 2000 }).catch(() => problem(at('Lighting, Monitor'), 'its list does not open'));
+  await axe(page, at('Lighting, Monitor list open'));
+  await noSidewaysScroll(page, at('Lighting, Monitor list open'));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  checks++;
+  if ((await monitor.textContent())?.trim() !== 'Monitor 2' || (await monitors.count()) > 0) problem(at('Lighting, Monitor'), 'Monitor 2 is not picked with the keys');
   await ctx.close();
 }
 
@@ -598,6 +620,20 @@ async function sweepDialogs(browser, theme, width) {
     await axe(page, at(`Remote's ${name} tab`));
     await noSidewaysScroll(page, at(`Remote's ${name} tab`));
   }
+  await closeGroup(page);
+  // 2.6.5: a dropdown in a Settings window, which keeps the rest of the page out of reach: its
+  // list opens inside it, and a click picks.
+  const gaming = await openGroup(page, 'gaming');
+  const games = gaming.getByRole('combobox', { name: 'Games without their own settings' });
+  await games.click();
+  const leave = gaming.getByRole('option', { name: 'Leave the profile as it is' });
+  checks++;
+  await leave.waitFor({ timeout: 2000 }).catch(() => problem(at('Settings, Gaming'), "a dropdown's list does not open in a Settings window"));
+  await axe(page, at('Settings, Gaming, a list open'));
+  await leave.click({ timeout: 2000 }).catch(() => problem(at('Settings, Gaming'), "a dropdown's option can't be clicked in a Settings window"));
+  await page.waitForTimeout(300);
+  checks++;
+  if ((await games.textContent())?.trim() !== 'Leave the profile as it is') problem(at('Settings, Gaming'), 'the option clicked is not picked');
   await closeGroup(page);
   // The screen shared with a phone (1.7): the banner on every view (with the phone's
   // microphone on), and Stop.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from './Dropdown.svelte';
   import { deleteDiagnostic, exportDiagnostics, getDiagnosticRun, getDiagnosticRuns, revealReport, runDiagnostics } from '../ipc';
   import { CHECKS, FORMATS, STATUS, count, fmtCitation, ordered, sourceText, stamp, type ExportFormat } from '../diag';
   import { prefs, tempText } from '../prefs.svelte';
@@ -115,11 +116,11 @@
       </p>
       <label class="which">
         <span class="sr-only">Report</span>
-        <select value={String(report.id)} onchange={(e) => pick(e.currentTarget.value)}>
-          {#each runs as r (r.id)}
-            <option value={String(r.id)}>{when(r.ts)}{r.attention ? ` · ${r.attention} attention` : ''}</option>
-          {/each}
-        </select>
+        <Dropdown
+          value={String(report.id)}
+          options={runs.map((r) => ({ value: String(r.id), label: `${when(r.ts)}${r.attention ? ` · ${r.attention} attention` : ''}` }))}
+          onchange={pick}
+        />
       </label>
     </div>
 
@@ -278,15 +279,10 @@
   .counts b.warn {
     color: var(--warn);
   }
-  select {
-    max-width: 100%;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
+  .which {
+    --dd-padding: 0.25rem 0.4rem;
+    --dd-radius: 6px;
+    --dd-size: 0.8rem;
   }
   .checks {
     display: grid;

@@ -63,30 +63,34 @@ About an hour.
       it names (JARGB_V2_1 and JARGB_V2_2 on the owner's board). The fans follow the screen
       within a moment, and the steps fold into "Your MSI lights follow the screen". Mystic Light
       shows them in one colour.
+   6. **Smooth** (2.6.5's second try): under "Your MSI lights follow the screen", note how many
+      colours a second it says MSI Center takes (up to 30). A film with slow colour changes: the
+      fans fade with it, without visible steps.
    - Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
    - If a header can't be ticked, its row says what MSI Center offers for it: a screenshot of
      Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
-   Devices, "By Clokrix itself", **Royal Kludge RK61** says "a new colour every 2 seconds at
-   most". If it is under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough.
-   Tick it:
-   1. **Red is red:** open step 7's red picture full screen: within 2 seconds the keys go red. If
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "up to 20 colours a second". If it is
+   under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
+   1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red. If
       they go green, note it: Clokrix has red and green swapped.
-   2. **The pace:** the keys follow the screen's changes within about 2 seconds, never faster,
-      and stay put while the screen's colour barely changes.
-   3. **Does it keep each colour?** With the keys in the screen's colour, end Clokrix in Task
-      Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and plug it back. Keys
-      still in that colour: it keeps each one, so the careful pace stays. Back in its rainbow (or
-      another effect): it doesn't, and the pace can go up. Start Clokrix again: with lighting on
-      and the RK61 ticked, it follows the screen again.
-   4. **Back to its rainbow:** untick it: its rainbow within a moment. Tick it again, then turn
+   2. **Smooth:** a film with slow colour changes: the keys fade with it, as the fans do,
+      without visible steps.
+   3. **Typing:** type for a minute while the keys follow a film: no key is missed or late.
+   4. **It keeps no colour** (reported on the owner's RK61, 2026-11-29, so the pace went from
+      one colour every 2 seconds to 20 a second): with the keys in the screen's colour, end
+      Clokrix in Task Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and
+      plug it back: back in its rainbow. Start Clokrix again: with lighting on and the RK61
+      ticked, it follows the screen again.
+   5. **Back to its rainbow:** untick it: its rainbow within a moment. Tick it again, then turn
       lighting off: its rainbow again; and again after quitting Clokrix from the tray.
-   5. **Sleep:** Clokrix sets the keyboard's own sleep to "never". Note whether its lights still
+   6. **Sleep:** Clokrix sets the keyboard's own sleep to "never". Note whether its lights still
       go dark when it is idle, as before.
    - The app log (`%LOCALAPPDATA%\app.clokrix.monitor\logs`): its lines with `royal-258a-004a`
-     say when the colour did not reach the keyboard, and why.
+     say when the colour did not reach the keyboard, and why, and whether a colour took long to
+     reach it ("a colour took … ms").
 6. **Every keyboard and mouse.** Under Devices, "Not lit by Clokrix yet" lists the keyboards and
    mice Windows sees that nothing lights, each with its USB ID. Your mouse with no lights is not
    among them (OpenRGB lists its receiver). Note any device there that has lights.
@@ -159,10 +163,27 @@ About an hour.
 5. **On the phone:** the dashboard on your phone's browser: the keys are cards, nothing runs
    past the side.
 
+## 4. Dropdowns (2.6.5)
+
+The owner, 2026-11-29: "The dropdown in the monitor select does not work, can't select second
+monitor", and every other dropdown failed the same way. Clokrix now draws its own lists.
+
+1. **Lighting**, How it follows the screen, **Monitor**: click it. The list opens under it and
+   stays open. Pick Monitor 2: it says Monitor 2, and the lights follow what is on the second
+   monitor within a moment ("The screen is read through …" stays).
+2. **In a Settings window:** Settings, Gaming, "Games without their own settings": the list
+   opens inside the window, and a click picks.
+3. **With the keys:** Tab to a dropdown. Down opens it, the arrows move, Enter picks, Escape
+   closes without picking, and a letter jumps to the option starting with it.
+4. **A few more:** Cooling's "Fan settings for", the Dashboard's Layout, an alert's Sensor (a
+   long list, in groups: it scrolls), and My PC's Model. Each opens, picks, and closes when you
+   click elsewhere.
+
 ## Report
 
 "Everything is working", or what differs. For §1, how long Set up OpenRGB took, the MSI
-services named, whether the RK61's red was red and whether it kept its colour after unplugging
-(step 5), the CPU use and frame rates written down; for §2, the round trips, which "Full
-lock at" felt right in each game, and anything a game refused; for §3, a screenshot of anything
-that looks wrong (blur the buyers' details first).
+services named, how many colours a second MSI Center takes (step 4), whether the RK61's red was
+red, its fades smooth and its typing unchanged (step 5), the CPU use and frame rates written
+down; for §2, the round trips, which "Full lock at" felt right in each game, and anything a game
+refused; for §3, a screenshot of anything that looks wrong (blur the buyers' details first); for
+§4, any dropdown that did not open or pick.

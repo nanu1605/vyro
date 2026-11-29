@@ -25,18 +25,18 @@
 //! MSI Center's Mystic Light (2.6.4, `lighting::mystic`): MSI's kit needs administrator rights,
 //! so the service runs it and the app asks the service for its areas every 2 s. While it answers,
 //! its areas are listed with OpenRGB's devices, and those picked get the colour through the
-//! service: when it changes (at most 10 a second) and at least once a second, or the service puts
-//! them back. OpenRGB's MSI motherboard is then neither listed nor driven, as the two would fight
-//! for its controller, and MSI Center is not named as a program taking the lights.
+//! service: when it changes (at most 30 a second, 10 before 2.6.5) and at least once a second, or
+//! the service puts them back. OpenRGB's MSI motherboard is then neither listed nor driven, as the
+//! two would fight for its controller, and MSI Center is not named as a program taking the lights.
 //!
 //! A Royal Kludge keyboard (2.6.5, `lighting::royal`): lit by the app itself over its USB cable,
-//! looked for every 10 s. Careful first: a colour every 2 s at most, and only when the screen's
-//! colour has changed, until the field check shows whether the keyboard keeps each one. Its own
-//! effect cannot be read, so its rainbow is what lighting off, unticking, closing or the next
-//! start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
+//! looked for every 10 s, kept open while it takes the colour: up to 20 a second as the colour
+//! changes (the owner's field check found it keeps none: 2 s apart at first, careful until then).
+//! Its own effect cannot be read, so its rainbow is what lighting off, unticking, closing or the
+//! next start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
 //! read) that nothing lights are named in the view, while OpenRGB answers.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{hash_map::Entry, HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -516,6 +516,37 @@ fn royal_send(f: &Found, look: Look) -> Result<(), String> {
     }
 }
 
+/// A keyboard kept open while it takes the screen's colour (2.6.5: up to 20 a second).
+#[cfg(windows)]
+type RoyalLink = royal::native::Link;
+#[cfg(not(windows))]
+struct RoyalLink;
+
+fn royal_open(f: &Found) -> Result<RoyalLink, String> {
+    #[cfg(windows)]
+    return RoyalLink::open(f);
+    #[cfg(not(windows))]
+    {
+        let _ = f;
+        Ok(RoyalLink)
+    }
+}
+
+fn royal_link_send(link: &mut RoyalLink, f: &Found, look: Look) -> Result<(), String> {
+    #[cfg(windows)]
+    return link.send(f, look);
+    #[cfg(not(windows))]
+    {
+        let _ = (link, f, look);
+        Ok(())
+    }
+}
+
+/// A keyboard that refused a colour is asked again this long after.
+const ROYAL_RETRY: Duration = Duration::from_secs(5);
+/// A colour taking this long to reach a keyboard is logged, once a run: it holds up the screen.
+const ROYAL_SLOW: Duration = Duration::from_millis(20);
+
 /// The Royal Kludge keyboards (2.6.5) in a run of the lighting thread.
 #[derive(Default)]
 struct Royal {
@@ -528,6 +559,12 @@ struct Royal {
     held: HashSet<String>,
     /// What a keyboard last failed with, by path: logged once, and shown on its row.
     failed: HashMap<String, String>,
+    /// Keyboards open while they take the colour, by path.
+    links: HashMap<String, RoyalLink>,
+    /// A keyboard that refused, by path: when it is asked again.
+    wait: HashMap<String, Instant>,
+    /// A slow colour was logged this run.
+    slow: bool,
 }
 
 impl Royal {
@@ -549,6 +586,8 @@ impl Royal {
         self.pace.retain(|p, _| paths.contains(p));
         self.held.retain(|p| paths.contains(p));
         self.failed.retain(|p, _| paths.contains(p));
+        self.links.retain(|p, _| paths.contains(p));
+        self.wait.retain(|p, _| paths.contains(p));
         self.found = found;
     }
 
@@ -570,16 +609,38 @@ impl Royal {
                 }
                 // Unticked, it can be ticked again to try afresh.
                 self.failed.remove(&f.path);
+                self.wait.remove(&f.path);
                 continue;
             }
             let Some(colour) = colour else { continue };
+            // A refusing keyboard is not asked many times a second.
+            if self.wait.get(&f.path).is_some_and(|at| now < *at) {
+                continue;
+            }
             let pace = self.pace.entry(f.path.clone()).or_default();
             if !pace.due(colour, now) {
                 continue;
             }
-            // Paced on failures too: a refusing keyboard is not asked many times a second.
             pace.sent(colour, now);
-            match royal_send(&f, Look::Steady(colour)) {
+            let started = Instant::now();
+            let link = match self.links.entry(f.path.clone()) {
+                Entry::Occupied(e) => Ok(e.into_mut()),
+                Entry::Vacant(e) => royal_open(&f).map(|l| e.insert(l)),
+            };
+            let sent = link.and_then(|l| royal_link_send(l, &f, Look::Steady(colour)));
+            let took = started.elapsed();
+            if took >= ROYAL_SLOW && !self.slow {
+                self.slow = true;
+                log::info!(
+                    "lighting: {id}: a colour took {} ms to reach it",
+                    took.as_millis()
+                );
+            }
+            if sent.is_err() {
+                self.links.remove(&f.path);
+                self.wait.insert(f.path.clone(), now + ROYAL_RETRY);
+            }
+            match sent {
                 Ok(()) => {
                     if self.held.insert(f.path.clone()) {
                         log::info!("lighting: {id}: in the screen's colour");
@@ -610,6 +671,7 @@ impl Royal {
     /// Its rainbow back on.
     fn back(&mut self, state: &LightingState, f: &Found) {
         let id = royal::device_id(f.product);
+        self.links.remove(&f.path);
         match royal_send(f, Look::Rainbow) {
             Ok(()) => log::info!("lighting: {id}: its rainbow back on"),
             Err(e) => log::info!("lighting: {id}: its rainbow not put back: {e}"),
@@ -1136,7 +1198,7 @@ fn run(app: &AppHandle) {
                 }
             }
         }
-        // Royal Kludge keyboards picked: the colour at their careful pace; unpicked, rainbow.
+        // Royal Kludge keyboards picked: the colour at their pace; unpicked, rainbow.
         royal.drive(&state, &settings.devices, colour);
         {
             let mut status = lock(&state.status);

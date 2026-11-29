@@ -1,6 +1,7 @@
 <script lang="ts">
   // GPU tuning (1.6): the card's presets, the owner's own, the stability test and "Find my best".
   // The service changes the card and checks it; this view only asks.
+  import Dropdown from './Dropdown.svelte';
   import { onMount, untrack } from 'svelte';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
@@ -432,12 +433,12 @@
                 {#each profiles as pr (pr.id)}
                   <label>
                     <span>{pr.name}</span>
-                    <select value={now.config.profiles[pr.id] ?? ''} disabled={busy} onchange={(e) => setProfile(pr.id, e.currentTarget.value)}>
-                      <option value="">As chosen above</option>
-                      {#each now.presets as p (p.id)}
-                        <option value={p.id}>{p.name}</option>
-                      {/each}
-                    </select>
+                    <Dropdown
+                      value={now.config.profiles[pr.id] ?? ''}
+                      disabled={busy}
+                      options={[{ value: '', label: 'As chosen above' }, ...now.presets.map((p) => ({ value: p.id, label: p.name }))]}
+                      onchange={(v) => setProfile(pr.id, v)}
+                    />
                   </label>
                 {/each}
               </div>
@@ -554,8 +555,12 @@
   .ghost {
     background: none;
   }
-  input[type='text'],
-  select {
+  .profiles {
+    --dd-padding: 0.3rem 0.5rem;
+    --dd-radius: 6px;
+    --dd-size: 0.82rem;
+  }
+  input[type='text'] {
     padding: 0.3rem 0.5rem;
     border: 1px solid var(--line);
     border-radius: 6px;

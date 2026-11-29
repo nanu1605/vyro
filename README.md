@@ -15,7 +15,8 @@ third-party monitoring app or library).
 **Status:** 2.6.5. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
 mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
 sets up for you, from 2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge
-RK61 by Clokrix itself; and [the phone
+RK61 by Clokrix itself, with smoother fades; 2.6.5 also draws its own dropdown lists, as
+Windows' own closed at once on some PCs; and [the phone
 wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with pedals that the PC plays
 as an Xbox controller in driving games. New in 2.2: the new name, Clokrix, and its logo; an
 installed Vyro updates to it and keeps its settings and history ([the relay](docs/remote.md#the-relays-new-address-22) has
@@ -129,13 +130,13 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   MSI Center itself to ticking the headers your fans are on. Set up MSI lighting has Clokrix's
   service download MSI's own lighting kit from MSI once and check it is exactly the file
   Clokrix knows. It then lights the areas you tick through MSI Center, in the single-colour
-  style MSI Center lists for each ("Steady", or "No animation" on some boards). Each goes back
-  to its own Mystic Light effect when lighting stops.
+  style MSI Center lists for each ("Steady", or "No animation" on some boards), up to 30 colours
+  a second from 2.6.5, so they fade with the screen. Each goes back to its own Mystic Light
+  effect when lighting stops.
 - **A Royal Kludge RK61** (2.6.5, wired), which OpenRGB doesn't know: Clokrix lights it itself
-  over its cable, one colour on every key. Careful with the keyboard's memory until the field
-  check shows whether it keeps each colour: a new one every 2 seconds at most, and only when the
-  screen's colour really changes. Its own effect can't be read back, so it goes back to its
-  rainbow when lighting stops.
+  over its cable, one colour on every key, up to 20 colours a second. The owner's check showed it
+  keeps none of them once unplugged, so its memory isn't worn. Its own effect can't be read
+  back, so it goes back to its rainbow when lighting stops.
 - **Every keyboard and mouse** (2.6.5): those Windows lists that nothing above can light are
   named in the Lighting view with their USB IDs, so a screenshot says what is needed to add one.
 - **Set up OpenRGB** (2.6.1): without OpenRGB on the PC, the Lighting view offers to set it up.

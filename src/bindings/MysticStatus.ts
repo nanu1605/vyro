@@ -13,4 +13,9 @@ areas: Array<MysticArea>,
 /**
  * Why it does not answer, or why the set-up failed, in words.
  */
-note: string | null, };
+note: string | null, 
+/**
+ * While it takes the screen's colour: how many colours a second it keeps up with, at most
+ * [`MOST`] (2.6.5: fewer, and the lights change in steps).
+ */
+pace: number | null, };

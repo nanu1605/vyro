@@ -78,7 +78,7 @@ const RK61: Omit<LightDevice, 'picked'> = {
   slow: false,
   zones: [],
   through: 'its USB cable',
-  note: 'a new colour every 2 seconds at most, while Clokrix finds out whether the keyboard keeps each one',
+  note: 'up to 20 colours a second, kept by it only until it is unplugged',
 };
 const UNLIT: UnlitDevice[] = [
   ...(royal === 'other' ? [{ name: 'RK61', kind: 'Keyboard', ids: '258A:0060' }] : []),
@@ -135,7 +135,13 @@ function status(): LightingStatus {
     setup: phase === 'downloading' || phase === 'installing' ? phase : null,
     offer: '1.1',
     others: settings.on && msi && !mysticOn ? [MSI] : [],
-    mystic: { state: settings.on ? mystic : 'noService', areas: answering ? now : [], note: null },
+    mystic: {
+      state: settings.on ? mystic : 'noService',
+      areas: answering ? now : [],
+      note: null,
+      // As fast as Clokrix sends, while a light takes the colour (`mystic::pace_of`).
+      pace: answering && settings.devices.some((d) => d.startsWith('mystic:')) ? 30 : null,
+    },
     msiCenter: settings.on && msi,
     msiDevice: connected && msi,
     unlit: connected && royal !== null ? UNLIT : [],

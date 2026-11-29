@@ -7,6 +7,7 @@
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
+  import Dropdown from './Dropdown.svelte';
   import LoadState from './LoadState.svelte';
   import More from './More.svelte';
   import {
@@ -370,6 +371,17 @@
                     <b>Your MSI lights follow the screen</b> through MSI Center: {list(msiTicked.map((d) => d.name))}. Mystic Light
                     shows them in one colour meanwhile; they go back to your own effect when this is off.
                   </p>
+                  <!-- 2.6.5: how fast MSI Center takes the colours, as the service measures it. -->
+                  {#if m.pace != null}
+                    <p class="note">
+                      {#if m.pace >= 20}
+                        MSI Center takes up to {m.pace} colours a second, so they fade with the screen.
+                      {:else}
+                        MSI Center takes only {m.pace} colour{m.pace === 1 ? '' : 's'} a second, so they change in steps: that is as fast
+                        as it goes on this PC.
+                      {/if}
+                    </p>
+                  {/if}
                   <details>
                     <summary>Steps</summary>
                     {@render msiList()}
@@ -411,12 +423,11 @@
               off, when Clokrix closes, or at its next start after a crash; nothing is saved to a device. A header's LED
               count you set here goes to OpenRGB, which keeps it in its own settings, as its Edit Zone does. Through MSI
               Center, the lights ticked are set to their single-colour style (Steady or No animation, as MSI Center names it)
-              and take the screen's colour at most 10 times a second; they go back to their own style and colour when lighting
+              and take the screen's colour up to 30 times a second; they go back to their own style and colour when lighting
               goes off, when Clokrix closes, or 5 seconds after Clokrix stops asking. A light MSI Center refuses is put back and
               left alone until lighting is turned off and on. A Royal Kludge RK61 (wired), which OpenRGB doesn't know, is lit by
-              Clokrix itself over its cable: one colour on every key, a new one every 2 seconds at most and only when the screen's
-              colour really changes, while Clokrix finds out whether the keyboard keeps each one in its memory. Its own effect
-              can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
+              Clokrix itself over its cable: one colour on every key, up to 20 times a second. It keeps none of them once
+              unplugged, so its memory isn't worn. Its own effect can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
             </More>
           </div>
         </Card>
@@ -562,11 +573,12 @@
           {#if monitors > 1}
             <label class="field inline">
               <span class="label">Monitor</span>
-              <select value={String(settings.monitor)} disabled={busy} onchange={(e) => void change({ monitor: Number(e.currentTarget.value) })}>
-                {#each Array.from({ length: monitors }, (_, i) => i) as i (i)}
-                  <option value={String(i)}>{i === 0 ? 'The main monitor' : `Monitor ${i + 1}`}</option>
-                {/each}
-              </select>
+              <Dropdown
+                value={settings.monitor}
+                disabled={busy}
+                options={Array.from({ length: monitors }, (_, i) => ({ value: i, label: i === 0 ? 'The main monitor' : `Monitor ${i + 1}` }))}
+                onchange={(monitor) => void change({ monitor })}
+              />
             </label>
           {/if}
         </Card>
@@ -777,14 +789,6 @@
     gap: 0.6rem;
     margin: 0.4rem 0 0.8rem;
     font-size: 0.85rem;
-  }
-  select {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
   }
   button.primary {
     margin-top: 0.4rem;

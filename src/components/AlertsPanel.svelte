@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import Dropdown from './Dropdown.svelte';
   import {
     actionsText,
     amountOf,
@@ -47,6 +48,14 @@
   const sensors = $derived((tree?.groups ?? []).flatMap((g) => g.sensors));
   const byId = $derived(new Map(sensors.map((s) => [s.id, s])));
   const groups = $derived((tree?.groups ?? []).filter((g) => g.sensors.some((s) => s.unit !== '')));
+  // A condition's sensors, under their groups' names.
+  const sensorChoices = $derived(
+    groups.flatMap((g) =>
+      g.sensors
+        .filter((s) => s.unit !== '')
+        .map((s) => ({ value: s.id, label: `${s.name} (${displayUnit(s.unit)})`, group: GROUP_LABEL[g.group] ?? g.group })),
+    ),
+  );
   const holding = $derived(new Map((snap?.alertState?.active ?? []).map((a) => [a.ruleId, a])));
   const fansOn = $derived(snap?.fanControl.active ?? false);
   const unit = $derived(prefs.temperatureUnit);
@@ -198,26 +207,22 @@
   <li class="cond">
     <label class="sensor">
       <span>Sensor</span>
-      <select value={c.sensor} onchange={(e) => setSensor(c, (e.currentTarget as HTMLSelectElement).value)}>
-        {#each groups as g (g.group)}
-          <optgroup label={GROUP_LABEL[g.group] ?? g.group}>
-            {#each g.sensors.filter((s) => s.unit !== '') as s (s.id)}
-              <option value={s.id}>{s.name} ({displayUnit(s.unit)})</option>
-            {/each}
-          </optgroup>
-        {/each}
-        {#if c.sensor && !byId.has(c.sensor)}
-          <option value={c.sensor}>{c.sensor} (not present)</option>
-        {/if}
-      </select>
+      <Dropdown
+        value={c.sensor}
+        options={[
+          ...sensorChoices,
+          ...(c.sensor && !byId.has(c.sensor) ? [{ value: c.sensor, label: `${c.sensor} (not present)` }] : []),
+        ]}
+        onchange={(id) => setSensor(c, id)}
+      />
     </label>
     <label>
       <span>When it</span>
-      <select value={c.test.type} onchange={(e) => (c.test = newTest((e.currentTarget as HTMLSelectElement).value as TestType, su, c.test))}>
-        {#each Object.entries(TEST_LABEL) as [type, label] (type)}
-          <option value={type}>{label}</option>
-        {/each}
-      </select>
+      <Dropdown
+        value={c.test.type}
+        options={Object.entries(TEST_LABEL).map(([type, label]) => ({ value: type as TestType, label }))}
+        onchange={(type) => (c.test = newTest(type, su, c.test))}
+      />
     </label>
     <label>
       <span>{amountLabel(c.test.type)}{shownUnit(c.sensor) ? ` (${shownUnit(c.sensor)})` : ''}</span>
@@ -298,10 +303,13 @@
         {#if kind.conditions.length > 1}
           <label class="inline">
             <span>Fire when</span>
-            <select bind:value={kind.any}>
-              <option value={false}>all of these hold</option>
-              <option value={true}>any of these holds</option>
-            </select>
+            <Dropdown
+              bind:value={kind.any}
+              options={[
+                { value: false, label: 'all of these hold' },
+                { value: true, label: 'any of these holds' },
+              ]}
+            />
           </label>
         {/if}
         <ol class="cond-list" aria-label="Conditions">
@@ -321,10 +329,13 @@
       {@const kind = d.kind}
       <label class="full">
         <span>Notify on</span>
-        <select bind:value={kind.problems}>
-          <option value={true}>Problems only (stopped fans, failing drives, limits reached)</option>
-          <option value={false}>Warnings and problems</option>
-        </select>
+        <Dropdown
+          bind:value={kind.problems}
+          options={[
+            { value: true, label: 'Problems only (stopped fans, failing drives, limits reached)' },
+            { value: false, label: 'Warnings and problems' },
+          ]}
+        />
       </label>
     {/if}
     <label>
@@ -355,11 +366,7 @@
           {#if d.actions.profile != null}
             <label class="inline">
               <span class="sr-only">Profile</span>
-              <select bind:value={d.actions.profile}>
-                {#each profiles.list as p (p.id)}
-                  <option value={p.id}>{p.name}</option>
-                {/each}
-              </select>
+              <Dropdown bind:value={d.actions.profile} options={profiles.list.map((p) => ({ value: p.id, label: p.name }))} />
             </label>
           {/if}
         </div>
@@ -650,6 +657,7 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
     gap: 0.6rem 0.8rem;
     font-size: 0.8rem;
+    --dd-padding: 0.35rem 0.5rem;
   }
   .editor .full {
     grid-column: 1 / -1;
@@ -663,8 +671,7 @@
     color: var(--muted);
   }
   .editor input[type='text'],
-  .editor input[type='number'],
-  .editor select {
+  .editor input[type='number'] {
     padding: 0.35rem 0.5rem;
     border: 1px solid var(--line);
     border-radius: 7px;
@@ -760,10 +767,12 @@
   .cond > * {
     min-width: 0;
   }
-  .cond input,
-  .cond select {
+  .cond input {
     width: 100%;
     min-width: 0;
+  }
+  .cond {
+    --dd-width: 100%;
   }
   .cond .sensor {
     grid-column: span 2;

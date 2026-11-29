@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from './Dropdown.svelte';
   import {
     deleteBenchmark,
     getBenchmarkPreflight,
@@ -320,12 +321,16 @@
       <div class="compare">
         <label>
           <span>Compared with</span>
-          <select bind:value={baseChoice}>
-            <option value="auto">{autoBase ? `The last completed run (${when(autoBase.ts)})` : 'No earlier completed run'}</option>
-            {#each others as r (r.id)}
-              <option value={String(r.id)}>{when(r.ts)} · {MODES[r.mode].label}{r.status === 'stopped' ? ' (stopped)' : ''}</option>
-            {/each}
-          </select>
+          <Dropdown
+            bind:value={baseChoice}
+            options={[
+              { value: 'auto', label: autoBase ? `The last completed run (${when(autoBase.ts)})` : 'No earlier completed run' },
+              ...others.map((r) => ({
+                value: String(r.id),
+                label: `${when(r.ts)} · ${MODES[r.mode].label}${r.status === 'stopped' ? ' (stopped)' : ''}`,
+              })),
+            ]}
+          />
         </label>
         <p class="summary">
           {#if base}{summaryText(rows)}{:else if baseSummary}…{:else}The first run here: later runs compare with it.{/if}
@@ -672,6 +677,9 @@
     align-items: center;
     gap: 0.4rem 1rem;
     margin-top: 0.7rem;
+    --dd-padding: 0.25rem 0.4rem;
+    --dd-radius: 6px;
+    --dd-size: 0.8rem;
   }
   .compare label {
     display: flex;
@@ -679,16 +687,6 @@
     gap: 0.4rem;
     align-items: center;
     min-width: 0;
-    font-size: 0.8rem;
-  }
-  select {
-    max-width: 100%;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
     font-size: 0.8rem;
   }
   .summary {

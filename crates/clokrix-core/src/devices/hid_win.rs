@@ -194,24 +194,44 @@ fn feature_ids(pp: &Preparsed, caps: &HIDP_CAPS) -> Vec<u8> {
 /// `len`, the collection's feature report length. Opened for reading and writing where Windows
 /// allows it, else without access, as for the collections Windows holds (2.6.5).
 pub fn set_feature(path: &str, report: &[u8], len: usize) -> Result<(), String> {
-    if report.is_empty() || report.len() > len {
-        return Err(format!("a report of {} bytes for {len}", report.len()));
+    Feature::open(path)?.set(report, len)
+}
+
+/// A HID collection kept open for its feature reports (2.6.5: a keyboard's colour many times a
+/// second, without opening it each time). Closed when dropped.
+pub struct Feature(Owned);
+
+// SAFETY: a file handle, used by one thread at a time (`set` takes `&mut self`).
+unsafe impl Send for Feature {}
+
+impl Feature {
+    /// Opened for reading and writing, or with no access (which HID allows feature reports on)
+    /// where Windows keeps a keyboard's collection to itself.
+    pub fn open(path: &str) -> Result<Self, String> {
+        open(
+            path,
+            GENERIC_READ.0 | GENERIC_WRITE.0,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+        )
+        .or_else(|| open(path, 0, FILE_FLAGS_AND_ATTRIBUTES(0)))
+        .map(Self)
+        .ok_or_else(|| format!("cannot open it: {}", std::io::Error::last_os_error()))
     }
-    let h = open(
-        path,
-        GENERIC_READ.0 | GENERIC_WRITE.0,
-        FILE_FLAGS_AND_ATTRIBUTES(0),
-    )
-    .or_else(|| open(path, 0, FILE_FLAGS_AND_ATTRIBUTES(0)))
-    .ok_or_else(|| format!("cannot open it: {}", std::io::Error::last_os_error()))?;
-    let mut buf = report.to_vec();
-    buf.resize(len, 0);
-    let n = u32::try_from(buf.len()).map_err(|e| e.to_string())?;
-    // SAFETY: a valid handle and a buffer of `n` bytes.
-    if unsafe { HidD_SetFeature(h.0, buf.as_ptr().cast(), n) } {
-        Ok(())
-    } else {
-        Err(format!("refused: {}", std::io::Error::last_os_error()))
+
+    /// `report` (its id first), padded to `len`.
+    pub fn set(&mut self, report: &[u8], len: usize) -> Result<(), String> {
+        if report.is_empty() || report.len() > len {
+            return Err(format!("a report of {} bytes for {len}", report.len()));
+        }
+        let mut buf = report.to_vec();
+        buf.resize(len, 0);
+        let n = u32::try_from(buf.len()).map_err(|e| e.to_string())?;
+        // SAFETY: a valid handle and a buffer of `n` bytes.
+        if unsafe { HidD_SetFeature(self.0 .0, buf.as_ptr().cast(), n) } {
+            Ok(())
+        } else {
+            Err(format!("refused: {}", std::io::Error::last_os_error()))
+        }
     }
 }
 

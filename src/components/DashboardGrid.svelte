@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Dashboard's widgets (P24): the shown layout, its picker and lock. The editor loads on
   // first "Edit layout".
+  import Dropdown from './Dropdown.svelte';
   import { onMount } from 'svelte';
   import DashWidget from './DashWidget.svelte';
   import { activeLayout, DETAIL_CARDS, initial, narrowSpan, replaceLayout, shown, type Needs } from '../dashboard';
@@ -66,9 +67,12 @@
 <div class="bar">
   <label>
     <span>Layout</span>
-    <select value={layout.id} disabled={editing} onchange={(e) => void save({ ...dash, active: e.currentTarget.value })}>
-      {#each dash.layouts as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-    </select>
+    <Dropdown
+      value={layout.id}
+      disabled={editing}
+      options={dash.layouts.map((l) => ({ value: l.id, label: l.name }))}
+      onchange={(active) => void save({ ...dash, active })}
+    />
   </label>
   <button
     type="button"
@@ -129,7 +133,10 @@
     gap: 0.4rem;
     color: var(--muted);
   }
-  select,
+  .bar {
+    --dd-padding: 0.25rem 0.6rem;
+    --dd-bg: var(--panel-edge);
+  }
   button {
     padding: 0.25rem 0.6rem;
     border: 1px solid var(--line);
@@ -139,8 +146,7 @@
     font: inherit;
     cursor: pointer;
   }
-  button:disabled,
-  select:disabled {
+  button:disabled {
     opacity: 0.6;
     cursor: default;
   }

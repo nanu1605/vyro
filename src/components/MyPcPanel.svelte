@@ -2,6 +2,7 @@
   // My PC (P23): this PC as a stylized model with live temperatures, the GPU on its own, and the
   // thermal map. 3-D (Three.js, loaded with this tab) or a flat plan. The WebGL context exists
   // only while the tab shows.
+  import Dropdown from './Dropdown.svelte';
   import { onMount, untrack } from 'svelte';
   import Card from './Card.svelte';
   import KV from './KV.svelte';
@@ -417,27 +418,27 @@
     {#if view === 'thermal'}
       <label>
         <span>Show</span>
-        <select bind:value={mode}>
-          {#each MODES as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
-        </select>
+        <Dropdown bind:value={mode} options={MODES.map((m) => ({ value: m.id, label: m.label }))} />
       </label>
     {/if}
     {#if view === 'gpu' && gpus.length > 1}
       <label>
         <span>Card</span>
-        <select bind:value={gpuPick}>
-          {#each gpus as g, i (g.id)}<option value={i}>{g.label} · {snap?.gpu[g.gpu!.index]?.name ?? ''}</option>{/each}
-        </select>
+        <Dropdown bind:value={gpuPick} options={gpus.map((g, i) => ({ value: i, label: `${g.label} · ${snap?.gpu[g.gpu!.index]?.name ?? ''}` }))} />
       </label>
     {/if}
     <span class="spacer"></span>
     <label>
       <span>Model</span>
-      <select value={prefs.myPc?.form ?? 'auto'} onchange={(e) => void setForm(e.currentTarget.value as 'auto' | 'desktop' | 'laptop')}>
-        <option value="auto">Automatic ({hw?.board.formFactor === 'laptop' ? 'laptop' : 'desktop'})</option>
-        <option value="desktop">Desktop</option>
-        <option value="laptop">Laptop</option>
-      </select>
+      <Dropdown
+        value={prefs.myPc?.form ?? 'auto'}
+        options={[
+          { value: 'auto' as const, label: `Automatic (${hw?.board.formFactor === 'laptop' ? 'laptop' : 'desktop'})` },
+          { value: 'desktop' as const, label: 'Desktop' },
+          { value: 'laptop' as const, label: 'Laptop' },
+        ]}
+        onchange={(form) => void setForm(form)}
+      />
     </label>
     <label class="toggle">
       <input type="checkbox" checked={threeD} disabled={!webgl || failed} onchange={(e) => void set3d(e.currentTarget.checked)} />
@@ -508,21 +509,22 @@
           <fieldset class="confirm">
             <legend>Does this look like your card?</legend>
             <label><span>Fans</span>
-              <select bind:value={draft.fans}>{#each FAN_CHOICES as f (f)}<option value={f}>{f}</option>{/each}</select>
+              <Dropdown bind:value={draft.fans} options={FAN_CHOICES.map((n) => ({ value: n, label: String(n) }))} />
             </label>
             <label><span>Length</span>
-              <select bind:value={draft.lengthMm}>
-                {#each [...new Set([...LENGTH_CHOICES, draft.lengthMm])].sort((a, b) => a - b) as l (l)}<option value={l}>{l} mm</option>{/each}
-              </select>
+              <Dropdown
+                bind:value={draft.lengthMm}
+                options={[...new Set([...LENGTH_CHOICES, draft.lengthMm])].sort((a, b) => a - b).map((l) => ({ value: l, label: `${l} mm` }))}
+              />
             </label>
             <label><span>Thickness</span>
-              <select bind:value={draft.slots}>{#each SLOT_CHOICES as s (s)}<option value={s}>{s} slots</option>{/each}</select>
+              <Dropdown bind:value={draft.slots} options={SLOT_CHOICES.map((s) => ({ value: s, label: `${s} slots` }))} />
             </label>
             <label><span>Power</span>
-              <select bind:value={draft.power}>{#each POWER_CHOICES as p (p)}<option value={p}>{POWER_LABEL[p]}</option>{/each}</select>
+              <Dropdown bind:value={draft.power} options={POWER_CHOICES.map((p) => ({ value: p, label: POWER_LABEL[p] }))} />
             </label>
             <label><span>Colour</span>
-              <select bind:value={draft.colour}>{#each COLOUR_CHOICES as c (c)}<option value={c}>{c[0]!.toUpperCase() + c.slice(1)}</option>{/each}</select>
+              <Dropdown bind:value={draft.colour} options={COLOUR_CHOICES.map((c) => ({ value: c, label: c[0]!.toUpperCase() + c.slice(1) }))} />
             </label>
             <label class="check"><input type="checkbox" bind:checked={draft.flow} /> <span>One fan on each side (flow-through)</span></label>
             <div class="buttons">
@@ -659,7 +661,11 @@
     gap: 0.4rem;
     color: var(--muted);
   }
-  select,
+  .bar,
+  .confirm {
+    --dd-padding: 0.25rem 0.6rem;
+    --dd-bg: var(--panel-edge);
+  }
   button {
     padding: 0.25rem 0.6rem;
     border: 1px solid var(--line);
@@ -845,9 +851,8 @@
   .confirm label {
     justify-content: space-between;
   }
-  .confirm select {
-    min-width: 0;
-    max-width: 11rem;
+  .confirm {
+    --dd-max-width: 11rem;
   }
   .confirm label.check {
     justify-content: flex-start;

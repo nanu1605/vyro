@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
@@ -327,14 +328,17 @@
     <div class="slot-bar">
       <label>
         Fan settings for
-        <select value={slot} onchange={(e) => (slotPick = e.currentTarget.value as Profile | 'all')}>
-          <option value="all">Every profile</option>
-          {#each profiles as p (p.id)}
-            <option value={p.id}
-              >{p.name}{p.id === inUse ? ' (in use)' : ''}{config.profiles[p.id] ? ' · own settings' : ''}</option
-            >
-          {/each}
-        </select>
+        <Dropdown
+          value={slot}
+          options={[
+            { value: 'all' as const, label: 'Every profile' },
+            ...profiles.map((p) => ({
+              value: p.id,
+              label: `${p.name}${p.id === inUse ? ' (in use)' : ''}${config.profiles[p.id] ? ' · own settings' : ''}`,
+            })),
+          ]}
+          onchange={(v) => (slotPick = v)}
+        />
       </label>
       {#if slot !== 'all'}
         {#if config.profiles[slot]}
@@ -499,16 +503,14 @@
                   <div class="curve-bar">
                     <label>
                       Follows
-                      <select
+                      <Dropdown
                         value={curve.source}
-                        onchange={(e) =>
-                          setMode(h.index, { mode: 'curve', curve: { ...curve, source: e.currentTarget.value } })}
-                      >
-                        {#if !sources.some((s) => s.id === curve.source)}
-                          <option value={curve.source}>{sourceName(curve.source)}</option>
-                        {/if}
-                        {#each sources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-                      </select>
+                        options={[
+                          ...(sources.some((s) => s.id === curve.source) ? [] : [{ value: curve.source, label: sourceName(curve.source) }]),
+                          ...sources.map((s) => ({ value: s.id, label: s.name })),
+                        ]}
+                        onchange={(source) => setMode(h.index, { mode: 'curve', curve: { ...curve, source } })}
+                      />
                     </label>
                     <span class="presets">
                       {#each Object.keys(PRESETS) as p (p)}
@@ -525,17 +527,13 @@
                     {#if others(h).length}
                       <label>
                         Copy to
-                        <select
-                          value=""
-                          onchange={(e) => {
-                            const to = Number(e.currentTarget.value);
-                            e.currentTarget.value = '';
-                            if (Number.isFinite(to)) copyCurve(h.index, to);
-                          }}
-                        >
-                          <option value="" disabled>header…</option>
-                          {#each others(h) as o (o.index)}<option value={o.index}>{labelOf(cfg, o)}</option>{/each}
-                        </select>
+                        <Dropdown
+                          value={-1}
+                          action
+                          placeholder="header…"
+                          options={others(h).map((o) => ({ value: o.index, label: labelOf(cfg, o) }))}
+                          onchange={(to) => copyCurve(h.index, to)}
+                        />
                       </label>
                     {/if}
                   </div>
@@ -923,7 +921,12 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  select,
+  .slot-bar,
+  .curve-bar {
+    --dd-padding: 0.2rem 0.4rem;
+    --dd-radius: 6px;
+    --dd-max-width: 14rem;
+  }
   input[type='number'] {
     padding: 0.2rem 0.4rem;
     border: 1px solid var(--line);
@@ -931,9 +934,6 @@
     background: var(--bg);
     color: var(--text);
     font: inherit;
-  }
-  select {
-    max-width: 14rem;
   }
   input[type='number'] {
     width: 4.2rem;

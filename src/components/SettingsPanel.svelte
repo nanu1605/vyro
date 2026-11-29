@@ -3,6 +3,7 @@
   // with its state in a line. A tile opens its group in a window over the page; search finds any
   // one setting and opens its window there. What each setting does is said in a line, the rest
   // behind "More"; the less used ones are under "Advanced".
+  import Dropdown from './Dropdown.svelte';
   import { untrack, type Component } from 'svelte';
   import Gamepad from '@lucide/svelte/icons/gamepad-2';
   import Palette from '@lucide/svelte/icons/palette';
@@ -351,16 +352,14 @@
         <div class="sub">
           <label>
             Games without their own settings
-            <select
-              value={prefs.games.defaultProfile ?? 'none'}
-              onchange={(e) => {
-                const v = (e.currentTarget as HTMLSelectElement).value;
-                void setGames({ defaultProfile: v === 'none' ? null : (v as Profile) });
-              }}
-            >
-              {#each profiles.list as p (p.id)}<option value={p.id}>{p.name} profile</option>{/each}
-              <option value="none">Leave the profile as it is</option>
-            </select>
+            <Dropdown
+              value={prefs.games.defaultProfile ?? null}
+              options={[
+                ...profiles.list.map((p): { value: Profile | null; label: string } => ({ value: p.id, label: `${p.name} profile` })),
+                { value: null, label: 'Leave the profile as it is' },
+              ]}
+              onchange={(defaultProfile) => void setGames({ defaultProfile })}
+            />
           </label>
           {@render toggle(
             'set-game-load',
@@ -397,17 +396,21 @@
           </div>
           <label class="field inline" id="set-overlay-corner">
             <span class="label">Corner</span>
-            <select value={prefs.overlay.corner} onchange={(e) => void setOverlay({ corner: (e.currentTarget as HTMLSelectElement).value as OverlayCorner })}>
-              {#each CORNERS as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
-            </select>
+            <Dropdown
+              value={prefs.overlay.corner}
+              options={CORNERS.map((c): { value: OverlayCorner; label: string } => ({ value: c.id, label: c.label }))}
+              onchange={(corner) => void setOverlay({ corner })}
+            />
           </label>
           <details class="adv">
             <summary>Advanced</summary>
             <label class="field inline" id="set-overlay-refresh">
               <span class="label">Refresh</span>
-              <select value={String(prefs.overlay.updateMs)} onchange={(e) => void setOverlay({ updateMs: Number((e.currentTarget as HTMLSelectElement).value) })}>
-                {#each UPDATE_CHOICES as ms (ms)}<option value={String(ms)}>Every {ms / 1000} s</option>{/each}
-              </select>
+              <Dropdown
+                value={prefs.overlay.updateMs}
+                options={UPDATE_CHOICES.map((ms): { value: number; label: string } => ({ value: ms, label: `Every ${ms / 1000} s` }))}
+                onchange={(updateMs) => void setOverlay({ updateMs })}
+              />
             </label>
             {#each SLIDERS as sl (sl.key)}
               <label class="slider" id={sl.id}>
@@ -970,14 +973,6 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-  select {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
   }
   fieldset {
     margin: 0;

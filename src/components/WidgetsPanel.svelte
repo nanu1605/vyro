@@ -2,6 +2,7 @@
   // Desktop widgets (P30): add widgets from a gallery, pick their readings and look, and show
   // or hide them all. Each widget is a small window of its own (src-tauri/src/widgets.rs);
   // this page only edits widgets.json and shows live previews.
+  import Dropdown from './Dropdown.svelte';
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
@@ -160,16 +161,17 @@
 </script>
 
 {#snippet readingSelect(w: DesktopWidget, i: number, value: string, name: string)}
-  <select aria-label={name} {value} onchange={(e) => e.currentTarget.value && setSource(w, i, e.currentTarget.value)}>
-    {#if !value}<option value="">Add a reading…</option>{/if}
-    {#each groups as g (g.group)}
-      <optgroup label={g.group}>
-        {#each g.items as o (o.id)}
-          <option value={o.id} disabled={o.id !== value && w.sources.includes(o.id)}>{o.label}</option>
-        {/each}
-      </optgroup>
-    {/each}
-  </select>
+  <!-- The empty one adds a reading, and stays empty for the next. -->
+  <Dropdown
+    label={name}
+    {value}
+    action={!value}
+    placeholder="Add a reading…"
+    options={groups.flatMap((g) =>
+      g.items.map((o) => ({ value: o.id, label: o.label, group: g.group, disabled: o.id !== value && w.sources.includes(o.id) })),
+    )}
+    onchange={(id) => setSource(w, i, id)}
+  />
 {/snippet}
 
 <div class="page">
@@ -586,16 +588,11 @@
     align-items: center;
     gap: 0.3rem;
   }
-  select {
-    flex: 1;
-    min-width: 0;
-    padding: 0.35rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
+  .source {
+    --dd-flex: 1;
+    --dd-padding: 0.35rem 0.5rem;
+    --dd-radius: 8px;
+    --dd-size: 0.85rem;
   }
   .ranges {
     display: grid;

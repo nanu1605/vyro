@@ -2,6 +2,7 @@
   // Dashboard editor (P24): the shown layout's widgets with a bar each, a palette, drag to move,
   // drag a corner to resize. Every move is also a button, for the keyboard. Changes stay here
   // until "Done".
+  import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import DashWidget from './DashWidget.svelte';
   import { activeLayout, DETAIL_CARDS, isKind, MAX_ROWS, MAX_WIDGETS, NAME_MAX, narrowSpan, readingDef, replaceLayout, type Needs } from '../dashboard';
@@ -285,18 +286,12 @@
           {#if opts.length || w.kind === 'history'}
             <label class="source">
               <span>Shows</span>
-              <select value={w.source ?? ''} onchange={(e) => update(setSource(layout, w.id, e.currentTarget.value || null), `${title({ ...w, source: e.currentTarget.value })}.`)}>
-                {#if w.kind === 'history' && !tree}<option value={w.source ?? ''}>Loading sensors…</option>{/if}
-                {#each opts as g (g.group)}
-                  {#if g.group}
-                    <optgroup label={g.group}>
-                      {#each g.items as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-                    </optgroup>
-                  {:else}
-                    {#each g.items as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-                  {/if}
-                {/each}
-              </select>
+              <Dropdown
+                value={w.source ?? ''}
+                placeholder={w.kind === 'history' && !tree ? 'Loading sensors…' : ''}
+                options={opts.flatMap((g) => g.items.map((o) => ({ value: o.id, label: o.label, group: g.group || undefined })))}
+                onchange={(source) => update(setSource(layout, w.id, source || null), `${title({ ...w, source })}.`)}
+              />
             </label>
           {/if}
           <div class="actions">
@@ -363,7 +358,6 @@
     color: var(--muted);
   }
   input,
-  select,
   button {
     padding: 0.25rem 0.6rem;
     border: 1px solid var(--line);
@@ -481,12 +475,11 @@
     font-size: 0.78rem;
     cursor: default;
   }
-  .source select {
-    flex: 1;
-    min-width: 0;
-  }
   .source {
     display: flex;
+    --dd-flex: 1;
+    --dd-padding: 0.25rem 0.6rem;
+    --dd-bg: var(--panel-edge);
   }
   .actions {
     display: grid;

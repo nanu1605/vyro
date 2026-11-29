@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from './Dropdown.svelte';
   import Card from './Card.svelte';
   import { gameRows, newRule, pollLabel, POLL_CHOICES, withRule, type GameRow } from '../games';
   import { prefs, profiles, savePrefs } from '../prefs.svelte';
@@ -76,53 +77,45 @@
                 </td>
               {:else}
                 <td data-label="Profile">
-                  <select
-                    aria-label="Profile for {row.name}"
+                  <Dropdown
+                    label="Profile for {row.name}"
                     value={profileValue(row.rule)}
-                    onchange={(e) => setProfile(row, (e.currentTarget as HTMLSelectElement).value)}
-                  >
-                    <option value="default">Default ({fallback})</option>
-                    {#each profiles.list as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-                    <option value="keep">Don't switch</option>
-                  </select>
+                    options={[
+                      { value: 'default', label: `Default (${fallback})` },
+                      ...profiles.list.map((p): { value: string; label: string } => ({ value: p.id, label: p.name })),
+                      { value: 'keep', label: "Don't switch" },
+                    ]}
+                    onchange={(v) => setProfile(row, v)}
+                  />
                 </td>
                 <td data-label="Fans">
-                  <select
-                    aria-label="Fan settings for {row.name}"
+                  <Dropdown
+                    label="Fan settings for {row.name}"
                     value={row.rule.fans ?? 'follow'}
-                    onchange={(e) => {
-                      const v = (e.currentTarget as HTMLSelectElement).value;
-                      void change(row, { fans: v === 'follow' ? null : (v as Profile) });
-                    }}
-                  >
-                    <option value="follow">The profile's</option>
-                    {#each profiles.list as p (p.id)}<option value={p.id}>{p.name}'s</option>{/each}
-                  </select>
+                    options={[{ value: 'follow' as const, label: "The profile's" }, ...profiles.list.map((p) => ({ value: p.id, label: `${p.name}'s` }))]}
+                    onchange={(v) => void change(row, { fans: v === 'follow' ? null : (v as Profile) })}
+                  />
                 </td>
                 <td data-label="Overlay">
-                  <select
-                    aria-label="Overlay for {row.name}"
+                  <Dropdown
+                    label="Overlay for {row.name}"
                     value={overlayValue(row.rule)}
-                    onchange={(e) => setOverlay(row, (e.currentTarget as HTMLSelectElement).value)}
-                  >
-                    <option value="default">Default ({prefs.overlay.enabled ? 'on' : 'off'})</option>
-                    <option value="on">On</option>
-                    {#each MODES as m (m.id)}<option value={m.id}>On: {m.label}</option>{/each}
-                    <option value="off">Off</option>
-                  </select>
+                    options={[
+                      { value: 'default', label: `Default (${prefs.overlay.enabled ? 'on' : 'off'})` },
+                      { value: 'on', label: 'On' },
+                      ...MODES.map((m): { value: string; label: string } => ({ value: m.id, label: `On: ${m.label}` })),
+                      { value: 'off', label: 'Off' },
+                    ]}
+                    onchange={(v) => setOverlay(row, v)}
+                  />
                 </td>
                 <td data-label="Update rate">
-                  <select
-                    aria-label="Update rate for {row.name}"
-                    value={row.rule.pollMs == null ? 'profile' : String(row.rule.pollMs)}
-                    onchange={(e) => {
-                      const v = (e.currentTarget as HTMLSelectElement).value;
-                      void change(row, { pollMs: v === 'profile' ? null : Number(v) });
-                    }}
-                  >
-                    <option value="profile">The profile's</option>
-                    {#each POLL_CHOICES as ms (ms)}<option value={String(ms)}>Every {pollLabel(ms)}</option>{/each}
-                  </select>
+                  <Dropdown
+                    label="Update rate for {row.name}"
+                    value={row.rule.pollMs ?? null}
+                    options={[{ value: null, label: "The profile's" }, ...POLL_CHOICES.map((ms) => ({ value: ms, label: `Every ${pollLabel(ms)}` }))]}
+                    onchange={(pollMs) => void change(row, { pollMs })}
+                  />
                 </td>
                 <td class="actions">
                   <button type="button" onclick={() => void change(row, { ignore: true })}>Not a game</button>
@@ -190,14 +183,10 @@
   .muted {
     color: var(--muted);
   }
-  select {
-    max-width: 11rem;
-    padding: 0.2rem 0.4rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
+  td[data-label] {
+    --dd-max-width: 11rem;
+    --dd-padding: 0.2rem 0.4rem;
+    --dd-radius: 6px;
   }
   .actions {
     white-space: nowrap;
@@ -250,9 +239,9 @@
       color: var(--muted);
       font-size: 0.7rem;
     }
-    select {
-      width: 100%;
-      max-width: none;
+    td[data-label] {
+      --dd-width: 100%;
+      --dd-max-width: none;
     }
   }
   .note {

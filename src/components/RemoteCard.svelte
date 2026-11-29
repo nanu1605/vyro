@@ -4,6 +4,7 @@
   // a typed code on this network), and lists them with a way to sign each out at once. In tabs
   // since 2.5's tiles (Phones, This network, Screen, Wheel, Wake, Activity, Options), one at a
   // time; Wheel from 2.6.
+  import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
   import More from './More.svelte';
@@ -717,17 +718,17 @@
             </label>
             <label class="pick">
               <span>The pedals</span>
-              <select
+              <Dropdown
                 value={wheel.options.pedals}
-                onchange={(e) => {
-                  const pedals = e.currentTarget.value as Pedals;
+                options={[
+                  { value: 'triggers' as Pedals, label: 'On the triggers (most games)' },
+                  { value: 'rightStick' as Pedals, label: 'On the right stick, up and down (for games that join the triggers)' },
+                ]}
+                onchange={(pedals) => {
                   const o = wheel!.options;
                   void wheelCall(() => setWheelOptions({ ...o, pedals }));
                 }}
-              >
-                <option value="triggers">On the triggers (most games)</option>
-                <option value="rightStick">On the right stick, up and down (for games that join the triggers)</option>
-              </select>
+              />
             </label>
           </div>
         {/if}
@@ -802,9 +803,11 @@
           </label>
           <label id="set-remote-length">
             <span>A pairing lasts</span>
-            <select value={daysDraft ?? status.settings.sessionDays} onchange={(e) => (daysDraft = Number(e.currentTarget.value))}>
-              {#each DAYS as d (d)}<option value={d}>{d === 1 ? '1 day' : `${d} days`}</option>{/each}
-            </select>
+            <Dropdown
+              value={daysDraft ?? status.settings.sessionDays}
+              options={DAYS.map((d) => ({ value: d, label: d === 1 ? '1 day' : `${d} days` }))}
+              onchange={(d) => (daysDraft = d)}
+            />
           </label>
           <button type="button" disabled={busy || (portDraft == null && daysDraft == null)} onclick={() => void saveOptions()}>Save</button>
         </div>
@@ -895,9 +898,6 @@
     display: block;
     color: var(--muted);
     font-size: 0.75rem;
-  }
-  .pick select {
-    max-width: 100%;
   }
   /* A setting and its "More". */
   .row {
@@ -1154,8 +1154,11 @@
     display: grid;
     gap: 0.2rem;
   }
-  .options input,
-  .options select {
+  .options {
+    --dd-padding: 0.3rem 0.4rem;
+    --dd-radius: 6px;
+  }
+  .options input {
     padding: 0.3rem 0.4rem;
     border: 1px solid var(--line);
     border-radius: 6px;

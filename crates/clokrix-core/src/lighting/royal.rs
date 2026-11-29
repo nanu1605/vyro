@@ -8,12 +8,15 @@
 //! the sleep time. Nothing reads the keyboard's settings back, so its own effect cannot be noted;
 //! lighting off puts its rainbow on instead (the owner's choice).
 //!
-//! Careful first (the owner's choice): neither project says whether the keyboard keeps each report
-//! in its memory, where frequent writes could wear it. So a keyboard gets a colour at most every
-//! [`PACE`], and only when the screen's colour has changed by [`CHANGE`]; the field check finds
-//! out whether it keeps them (`docs/field-check-2.6.md`). Only the models in [`MODELS`] are
-//! driven, each after its own field check; another keyboard on the same chip maker's id may take
-//! other reports, and the wrong one could harm it.
+//! Careful first (the owner's choice), then smooth: neither project says whether the keyboard keeps
+//! each report in its memory, where frequent writes could wear it, so the first build sent a colour
+//! every 2 seconds at most. The owner's field check (2026-11-29) settled it: with the keys in
+//! Clokrix's colour, Clokrix ended and the keyboard unplugged and plugged back in, it came back in
+//! its own rainbow, so it keeps none of them. It now takes the colour as the screen's fades, up to
+//! [`PACE`] apart, whenever it changes (the owner: "The light change on the keyboard and CPU is not
+//! at all smooth"). Only the models in [`MODELS`] are driven, each after its own field check;
+//! another keyboard on the same chip maker's id may take other reports, and the wrong one could
+//! harm it.
 
 use std::time::{Duration, Instant};
 
@@ -37,11 +40,9 @@ pub const NEON_STREAM: u8 = 0x01;
 const SPEED: u8 = 3;
 const BRIGHTEST: u8 = 5;
 const SLEEP_NEVER: u8 = 5;
-/// A colour at most this often (constructed: careful until the field check).
-pub const PACE: Duration = Duration::from_secs(2);
-/// A colour goes only once one of red, green or blue moved this much (of 255) from the last sent
-/// (constructed: the screen's small shifts are not worth a write).
-pub const CHANGE: u8 = 24;
+/// A colour at most this often: 20 a second, smooth to the eye as the colour fades (constructed;
+/// OpenRGB's devices and MSI Center's lights take up to 30).
+pub const PACE: Duration = Duration::from_millis(50);
 /// How the keyboard is listed in the view.
 pub const THROUGH: &str = "its USB cable";
 
@@ -99,14 +100,6 @@ pub fn ids(product: u16) -> String {
     format!("{VENDOR:04X}:{product:04X}")
 }
 
-/// One of red, green or blue moved at least [`CHANGE`].
-pub fn changed(a: Rgb8, b: Rgb8) -> bool {
-    a.r.abs_diff(b.r)
-        .max(a.g.abs_diff(b.g))
-        .max(a.b.abs_diff(b.b))
-        >= CHANGE
-}
-
 /// When a keyboard takes the next colour.
 #[derive(Debug, Clone, Default)]
 pub struct Pace {
@@ -114,12 +107,10 @@ pub struct Pace {
 }
 
 impl Pace {
-    /// The first colour at once; after that, [`PACE`] after the last and only when it
-    /// [`changed`].
+    /// The first colour at once; after that, [`PACE`] after the last and only when it changed.
     pub fn due(&self, colour: Rgb8, now: Instant) -> bool {
-        self.last.is_none_or(|(was, at)| {
-            now.saturating_duration_since(at) >= PACE && changed(was, colour)
-        })
+        self.last
+            .is_none_or(|(was, at)| now.saturating_duration_since(at) >= PACE && was != colour)
     }
 
     pub fn sent(&mut self, colour: Rgb8, now: Instant) {
@@ -142,9 +133,8 @@ pub fn info(product: u16, picked: &[String]) -> Option<LightDevice> {
         zones: Vec::new(),
         through: Some(THROUGH.to_owned()),
         note: Some(format!(
-            "a new colour every {} seconds at most, while Clokrix finds out whether the keyboard \
-             keeps each one",
-            PACE.as_secs()
+            "up to {} colours a second, kept by it only until it is unplugged",
+            1000 / PACE.as_millis()
         )),
     })
 }
@@ -189,7 +179,21 @@ pub mod native {
         (found, other)
     }
 
-    /// `look` to the keyboard.
+    /// A keyboard's lighting collection, kept open while it takes the screen's colour.
+    pub struct Link(hid_win::Feature);
+
+    impl Link {
+        pub fn open(f: &Found) -> Result<Self, String> {
+            hid_win::Feature::open(&f.path).map(Self)
+        }
+
+        /// `look` to the keyboard.
+        pub fn send(&mut self, f: &Found, look: Look) -> Result<(), String> {
+            self.0.set(&report(look), f.len.max(REPORT_LEN))
+        }
+    }
+
+    /// `look` to the keyboard, opening it for this one report.
     pub fn send(f: &Found, look: Look) -> Result<(), String> {
         hid_win::set_feature(&f.path, &report(look), f.len.max(REPORT_LEN))
     }
@@ -243,25 +247,18 @@ mod tests {
     }
 
     #[test]
-    fn a_colour_every_two_seconds_at_most_and_only_when_it_really_changed() {
+    fn up_to_twenty_colours_a_second_each_one_new() {
         let t = Instant::now();
         let mut p = Pace::default();
         assert!(p.due(RED, t), "the first at once");
         p.sent(RED, t);
-        let blue = Rgb8 { r: 0, g: 0, b: 255 };
-        assert!(!p.due(blue, t + Duration::from_millis(1999)));
-        assert!(p.due(blue, t + PACE));
-        let near = Rgb8 {
-            r: 232,
-            g: 23,
-            b: 0,
-        };
-        assert!(
-            !p.due(near, t + Duration::from_secs(60)),
-            "a small shift waits"
-        );
-        let further = Rgb8 { r: 231, g: 0, b: 0 };
-        assert!(p.due(further, t + PACE), "24 of 255 is enough");
+        // A fade's next step, one level on: sent once 50 ms have passed, not before.
+        let next = Rgb8 { r: 254, g: 1, b: 0 };
+        assert!(!p.due(next, t + Duration::from_millis(49)));
+        assert!(p.due(next, t + PACE));
+        assert_eq!(PACE, Duration::from_millis(50));
+        // The same colour again is never sent.
+        assert!(!p.due(RED, t + Duration::from_secs(60)));
     }
 
     #[test]
@@ -273,10 +270,10 @@ mod tests {
             ("Royal Kludge RK61", "Keyboard")
         );
         assert_eq!(d.through.as_deref(), Some(THROUGH));
-        assert!(d
-            .note
-            .unwrap()
-            .starts_with("a new colour every 2 seconds at most"));
+        assert_eq!(
+            d.note.as_deref(),
+            Some("up to 20 colours a second, kept by it only until it is unplugged")
+        );
         assert!(info(0x0060, &[]).is_none());
     }
 }

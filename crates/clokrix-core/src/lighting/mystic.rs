@@ -13,7 +13,8 @@
 //! What may be written (docs/control-safety.md, "Lighting through MSI's Mystic Light kit"):
 //! - only the areas the owner ticks;
 //! - their style set to the single-colour style MSI's kit lists for each ([`SINGLE`]), then
-//!   colours, at most 10 a second and only when the colour changes;
+//!   colours, at most 30 a second and only when the colour changes (10 until the owner's "The
+//!   light change on the keyboard and CPU is not at all smooth", 2026-11-29);
 //! - an area that refuses is put back and left alone; the others go on.
 //!
 //! The first try on the owner's PC (2026-11-29: "not able to tick the devices"): MSI Center
@@ -74,9 +75,17 @@ pub const SINGLE: [&str; 3] = ["Steady", "NoAnimation", "Static"];
 /// An area's styles kept for the view, at most, and each name's length.
 const MAX_STYLES: usize = 32;
 const MAX_NAME: usize = 32;
-/// A colour an area takes at most this often: 10 a second. Constructed: MSI's documentation gives
-/// no limit.
-pub const GAP: Duration = Duration::from_millis(100);
+/// The app sends a new colour at most this often: 30 a second, as OpenRGB's devices take it
+/// (2.6.5; 10 a second before). Constructed: MSI's documentation gives no limit, and the worker
+/// takes only the newest colour, so a kit slower than this sets the pace itself.
+pub const GAP: Duration = Duration::from_millis(33);
+/// An area takes a colour at most this often in the service: under [`GAP`], so that the app's
+/// timing never makes it drop one.
+pub const FLOOR: Duration = Duration::from_millis(15);
+/// How fast MSI Center takes colours is told from this many rounds, the latest.
+const ROUNDS: usize = 20;
+/// The most colours a second there are to take.
+pub const MOST: u32 = 30;
 /// The app asks at least once a second while lighting is on. Silent this long, the areas go back.
 pub const SILENCE: Duration = Duration::from_secs(5);
 /// A kit that did not answer is asked again after this, while the app asks or notes remain.
@@ -138,6 +147,10 @@ pub struct MysticStatus {
     pub areas: Vec<MysticArea>,
     /// Why it does not answer, or why the set-up failed, in words.
     pub note: Option<String>,
+    /// While it takes the screen's colour: how many colours a second it keeps up with, at most
+    /// [`MOST`] (2.6.5: fewer, and the lights change in steps).
+    #[serde(default)]
+    pub pace: Option<u32>,
 }
 
 /// A light MSI Center drives: an area of an MSI device, such as a board's header.
@@ -482,6 +495,23 @@ pub struct Driver {
     pub saved: Vec<SavedArea>,
     held: HashSet<Key>,
     sent: HashMap<Key, (Rgb8, Instant)>,
+    /// How long the latest rounds of colours took MSI's kit, the newest last.
+    took: std::collections::VecDeque<Duration>,
+}
+
+/// The colours a second a kit keeps up with, from how long its latest rounds took: at most
+/// [`MOST`]; none until a few rounds are in.
+pub fn pace_of(took: &[Duration]) -> Option<u32> {
+    if took.len() < 5 {
+        return None;
+    }
+    let mean = took.iter().sum::<Duration>().as_secs_f64() / took.len() as f64;
+    let n = if mean > 0.0 {
+        1.0 / mean
+    } else {
+        f64::INFINITY
+    };
+    Some((n.floor() as u32).clamp(1, MOST))
 }
 
 impl Driver {
@@ -496,6 +526,14 @@ impl Driver {
     /// Some area is in Clokrix's single colour now.
     pub fn holding(&self) -> bool {
         !self.held.is_empty()
+    }
+
+    /// The colours a second MSI's kit keeps up with, while some area is held ([`pace_of`]).
+    pub fn pace(&self) -> Option<u32> {
+        if !self.holding() {
+            return None;
+        }
+        pace_of(&self.took.iter().copied().collect::<Vec<_>>())
     }
 
     /// `colour` on `areas`, each with its single-colour style: each noted and put in that style
@@ -519,20 +557,32 @@ impl Driver {
             self.put_back(sdk, Some(&gone));
         }
         let mut refused = Vec::new();
+        let started = Instant::now();
+        let mut sent = false;
         for (k, style) in areas {
-            if let Err(code) = self.drive(sdk, k, style, colour, now) {
-                if kit_down(code) {
-                    return Err(code);
+            match self.drive(sdk, k, style, colour, now) {
+                Ok(s) => sent |= s,
+                Err(code) => {
+                    if kit_down(code) {
+                        return Err(code);
+                    }
+                    log::info!("mystic light: {} {} refused: {}", k.0, k.1, words(code));
+                    self.put_back(sdk, Some(std::slice::from_ref(k)));
+                    refused.push((k.clone(), code));
                 }
-                log::info!("mystic light: {} {} refused: {}", k.0, k.1, words(code));
-                self.put_back(sdk, Some(std::slice::from_ref(k)));
-                refused.push((k.clone(), code));
             }
+        }
+        // How long MSI's kit took for a round that sent colours.
+        if sent {
+            if self.took.len() >= ROUNDS {
+                self.took.pop_front();
+            }
+            self.took.push_back(started.elapsed());
         }
         Ok(refused)
     }
 
-    /// One area: noted, put in `style`, and sent `colour` when due.
+    /// One area: noted, put in `style`, and sent `colour` when due. Says whether it was sent.
     fn drive(
         &mut self,
         sdk: &mut dyn Sdk,
@@ -540,7 +590,7 @@ impl Driver {
         style: &str,
         colour: Rgb8,
         now: Instant,
-    ) -> Result<(), i32> {
+    ) -> Result<bool, i32> {
         if !self.held.contains(k) {
             // A note a crash left is the one to keep: it is from before Clokrix's style.
             if !self.saved.iter().any(|s| s.key() == *k) {
@@ -561,12 +611,12 @@ impl Driver {
         let due = self
             .sent
             .get(k)
-            .is_none_or(|(was, at)| *was != colour && now.saturating_duration_since(*at) >= GAP);
+            .is_none_or(|(was, at)| *was != colour && now.saturating_duration_since(*at) >= FLOOR);
         if due {
             sdk.set_colour(&k.0, k.1, colour)?;
             self.sent.insert(k.clone(), (colour, now));
         }
-        Ok(())
+        Ok(due)
     }
 
     /// Puts back the areas noted (`only`: those), forgetting the notes of those put back or gone.
@@ -580,6 +630,9 @@ impl Driver {
             }
             self.held.remove(&k);
             self.sent.remove(&k);
+            if self.held.is_empty() {
+                self.took.clear();
+            }
             match put_back_one(sdk, &s) {
                 Ok(()) => log::info!("mystic light: {} {} back in {}", s.kind, s.index, s.style),
                 Err(DEVICE_NOT_FOUND) => {
@@ -816,7 +869,12 @@ fn set_up(dir: &Path, hooks: &Hooks) -> Result<(), String> {
 /// The worker: until told to stop, the app's colours to the areas, through MSI's kit.
 fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks: &Hooks) {
     let set = |state: MysticState, areas: Vec<MysticArea>, note: Option<String>| {
-        *lock(status) = MysticStatus { state, areas, note };
+        *lock(status) = MysticStatus {
+            state,
+            areas,
+            note,
+            pace: None,
+        };
     };
     let mut sdk: Option<Box<dyn Sdk>> = None;
     let mut ready = false;
@@ -951,7 +1009,13 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
                         })
                         .collect()
                 };
-                match driver.colour(s.as_mut(), &areas, c, now) {
+                let result = driver.colour(s.as_mut(), &areas, c, now);
+                let pace = driver.pace();
+                let was = std::mem::replace(&mut lock(status).pace, pace);
+                if let (Some(n), None) = (pace, was) {
+                    log::info!("mystic light: MSI Center takes up to {n} colours a second");
+                }
+                match result {
                     Ok(no) if no.is_empty() => {}
                     Ok(no) => {
                         for (k, code) in no {
@@ -970,6 +1034,7 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
             let silent = now.saturating_duration_since(heard) >= SILENCE;
             if release || stop || disconnected || (silent && driver.holding()) {
                 driver.put_back(s.as_mut(), None);
+                lock(status).pace = None;
             }
         }
         if release && !refused.is_empty() {
@@ -1545,19 +1610,49 @@ mod tests {
                 "colour MSI_MB 1 255 0 0"
             ]
         );
-        // The same colour again, or a new one within the gap: nothing sent.
-        d.colour(&mut kit, &both[1..], RED, t + GAP).unwrap();
+        // The same colour again, or a new one within the floor: nothing sent.
+        d.colour(&mut kit, &both[1..], RED, t + FLOOR).unwrap();
         assert_eq!(kit.styles[&mb(0)], "Rainbow", "unticked: back at once");
         lock(&calls).clear();
-        d.colour(&mut kit, &both[1..], BLUE, t + GAP / 2).unwrap();
+        d.colour(&mut kit, &both[1..], BLUE, t + FLOOR / 2).unwrap();
         assert!(lock(&calls).is_empty());
-        d.colour(&mut kit, &both[1..], BLUE, t + GAP).unwrap();
+        d.colour(&mut kit, &both[1..], BLUE, t + FLOOR).unwrap();
         assert_eq!(*lock(&calls), ["colour MSI_MB 1 0 0 255"]);
         assert!(d.holding());
         // Unticked: back in its own style and colour, its note forgotten.
-        d.colour(&mut kit, &[], RED, t + GAP * 3).unwrap();
+        d.colour(&mut kit, &[], RED, t + FLOOR * 3).unwrap();
         assert_eq!(kit.styles[&mb(1)], "Rainbow");
         assert!(d.saved.is_empty() && !d.holding());
+    }
+
+    #[test]
+    fn tells_how_many_colours_a_second_msi_center_keeps_up_with() {
+        let ms = |n: u64| Duration::from_millis(n);
+        assert_eq!(pace_of(&[ms(2); 4]), None, "too few rounds yet");
+        assert_eq!(
+            pace_of(&[ms(2); 5]),
+            Some(MOST),
+            "quick: the most there are"
+        );
+        assert_eq!(pace_of(&[ms(100); 20]), Some(10));
+        assert_eq!(
+            pace_of(&[ms(250), ms(250), ms(250), ms(250), ms(250)]),
+            Some(4)
+        );
+        assert_eq!(pace_of(&[ms(3000); 5]), Some(1), "never below one");
+        assert_eq!(pace_of(&[Duration::ZERO; 5]), Some(MOST));
+        // Through the driver: a pace while it holds an area, none once it is put back.
+        let mut kit = Kit::board();
+        let mut d = Driver::default();
+        let t = Instant::now();
+        for i in 0..6u8 {
+            let c = Rgb8 { r: i, g: 0, b: 0 };
+            d.colour(&mut kit, &[on(0, "Steady")], c, t + FLOOR * u32::from(i))
+                .unwrap();
+        }
+        assert_eq!(d.pace(), Some(MOST));
+        d.put_back(&mut kit, None);
+        assert_eq!(d.pace(), None);
     }
 
     #[test]
