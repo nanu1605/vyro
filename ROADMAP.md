@@ -5760,11 +5760,26 @@ The owner's steps meanwhile, in chat:
 
 Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
 
-- [ ] **MSI's kit pinned**: download `https://download.msi.com/uti_exe/Mystic_light_SDK.zip`
-      once, pin its size and SHA-256 and its DLL's, and read its licence text. Blocked: this
-      session's network refuses `download.msi.com`. Until the pins are in, Set up MSI lighting
-      is refused before any download ("This version of Clokrix can't set up MSI lighting yet"),
-      and 2.6.4 is not released.
+- [x] **MSI's kit pinned** (2026-11-29, once the owner allowed MSI's download servers in this
+      session's network): `https://download.msi.com/uti_exe/Mystic_light_SDK.zip`, sent on by
+      MSI to another of its download servers.
+      - **The kit:** MSI's Mystic Light SDK 1.0.0.8 of January 2022, 1,030,509 bytes, SHA-256
+        `799f06c8…dc7307`. It holds MSI's reference documentation (a PDF), a 32-bit and a 64-bit
+        DLL, and samples in C++ and C#.
+      - **Its DLL:** `MysticLight_SDK_x64.dll`, 411,960 bytes, SHA-256 `ad1bd5a4…06d166`. Its
+        version block says MysticLight_SDK 1.0.0.8, Micro-Star Int'l Co., Ltd., and it carries
+        a code signature (GlobalSign EV, timestamped 2022-01-04). It uses only Windows' own DLLs,
+        so nothing else is taken.
+      - **Its terms:** the kit has no licence or terms of use; the documentation's pages say
+        "Confidential", yet MSI publishes the kit on its open download server. Clokrix ships
+        nothing of MSI's and copies none of its text: each PC downloads the kit from MSI.
+      - **The calls checked** against MSI's reference documentation and its C++ sample: the
+        signatures, both device-info lists as BSTR arrays (the LED counts too), and the codes.
+        MSI's sample puts a light back in a style "No animation"; Clokrix drives only areas with
+        "Steady", as both wrappers do, and the service log now lists each area's styles, so the
+        field check shows what an area offers if it has no "Steady".
+      - Clokrix's own unzip took the DLL out of MSI's real kit, byte for byte as Python's did,
+        and both pins matched. The test now holds both pins in.
 - [x] **The service runs MSI's kit** (`lighting::mystic`):
       - Set up MSI lighting downloads the kit, checks both pins and keeps only the DLL, in the
         data folder.
@@ -5799,7 +5814,7 @@ Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
       app tests, the installer's clean install with the service's probe (protocol 16), the
       upgrade, and OpenRGB's set-up as before. Its runner has no MSI Center, so MSI's kit is
       tried only in the field check.
-- [ ] **2.6.4 released**: on the owner's "release 2.6.4", and only once MSI's kit is pinned.
+- [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
 ## Risks

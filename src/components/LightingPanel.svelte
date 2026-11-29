@@ -233,7 +233,7 @@
                     MSI Center's Mystic Light, the way MSI's own software does.
                   </p>
                   <p class="note">
-                    Set up MSI lighting downloads MSI's own lighting kit once, from MSI, and checks it is the one Clokrix knows.
+                    Set up MSI lighting downloads MSI's own lighting kit (about 1 MB) once, from MSI, and checks it is the one Clokrix knows.
                     Clokrix's service then uses it, with no Windows prompt. MSI Center must be installed with Mystic Light in its
                     Features. To use OpenRGB instead, remove Mystic Light in MSI Center's Features: otherwise it takes the lights
                     back from OpenRGB.

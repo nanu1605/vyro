@@ -43,16 +43,20 @@ use super::colour::Rgb8;
 use super::LightDevice;
 use crate::lock;
 
-/// MSI's kit, where RGB.NET.Devices.Msi's README points to it.
+/// MSI's kit, where RGB.NET.Devices.Msi's README points to it. MSI's server sends it on from
+/// another of its download servers, over HTTPS (`edition::https::fetch` follows that).
 pub const URL: &str = "https://download.msi.com/uti_exe/Mystic_light_SDK.zip";
-/// Its size in bytes, and its SHA-256. Not pinned yet: this build's session could not reach
-/// MSI's site, and until both pins are in, Set up MSI lighting is refused before any download.
-pub const SIZE: usize = 0;
-pub const SHA256: &str = "";
-/// The 64-bit DLL inside it, kept under this name, with its size and SHA-256 (not pinned yet).
+/// Its size in bytes, and its SHA-256: MSI's kit 1.0.0.8 of January 2022, downloaded on
+/// 2026-11-29. It holds MSI's reference documentation, a 32-bit and a 64-bit DLL, and two
+/// samples, and no licence or terms of use. Only the 64-bit DLL is kept.
+pub const SIZE: usize = 1_030_509;
+pub const SHA256: &str = "799f06c8cbaba8854d6b30883c3e15c2d992c0a86130427fdc7df5f5f2dc7307";
+/// The 64-bit DLL inside it (in its folder `Mystic_light_SDK_1.0.0.08`), kept under this name,
+/// with its size and SHA-256. Its version block says MysticLight_SDK 1.0.0.8, Micro-Star Int'l
+/// Co., Ltd., and it carries a code signature; it uses only Windows' own DLLs.
 pub const DLL: &str = "MysticLight_SDK_x64.dll";
-pub const DLL_SIZE: usize = 0;
-pub const DLL_SHA256: &str = "";
+pub const DLL_SIZE: usize = 411_960;
+pub const DLL_SHA256: &str = "ad1bd5a464c120f086839631cf9cb7a56e8e7373209158e66c628a89be06d166";
 /// The DLL's folder in the service's data folder.
 pub const FOLDER: &str = "mystic-light";
 /// The styles and colours to put back, in the service's data folder.
@@ -1012,6 +1016,12 @@ mod native {
                             log::info!("mystic light: {kind} {index}: code {code}");
                             continue;
                         }
+                        // Its styles, for the field check: an area without "Steady" is not
+                        // driven, and this says what it has instead.
+                        log::info!(
+                            "mystic light: {kind} {index} {name}: styles {}",
+                            styles.join(", ")
+                        );
                         areas.push(area(kind, index, &name, &styles));
                     }
                 }
@@ -1293,13 +1303,18 @@ mod tests {
     }
 
     #[test]
-    fn msi_s_kit_is_pinned_whole_or_not_at_all() {
-        // Not pinned yet (this build's session could not reach MSI's site): then nothing of it
-        // is ever downloaded. Once pinned, both the kit and its DLL are.
+    fn msi_s_kit_is_pinned_whole() {
+        // Both the kit and its DLL, so Set up MSI lighting downloads it, and takes only these.
         let p = Pins::msi();
-        let none = p.size == 0 && p.sha256.is_empty() && p.dll_size == 0 && p.dll_sha256.is_empty();
-        assert!(none || p.known(), "{p:?}");
+        assert!(p.known(), "{p:?}");
         assert!(URL.starts_with("https://download.msi.com/"));
+        const { assert!(SIZE > DLL_SIZE) };
+        let tampered = vec![0u8; DLL_SIZE];
+        assert!(p
+            .verify_dll(&tampered)
+            .unwrap_err()
+            .contains("SHA-256 differs"));
+        assert!(p.verify(&tampered).unwrap_err().contains("not 1030509"));
     }
 
     #[test]

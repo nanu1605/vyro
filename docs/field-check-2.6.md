@@ -54,14 +54,14 @@ About an hour.
       an LED button, hold it until they blink, so the hub follows the board. In Mystic Light, a
       colour you pick lights the fans.
    2. In Clokrix's Lighting view, "MSI Center is running" offers **Set up MSI lighting**. Press
-      it: "Downloading MSI's lighting kit…", then "MSI Center answers" with its lights (note
-      their names).
+      it: "Downloading MSI's lighting kit…" (about 1 MB), then "MSI Center answers" with its
+      lights (note their names).
    3. Under Devices, tick the board's headers "through MSI Center". The fans follow the screen
       within a moment; Mystic Light shows them as Steady.
    4. Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
-   5. If it says "MSI Center isn't answering", note its words and send
-      `C:\ProgramData\Clokrix\service.log`: its "mystic light" lines say what MSI's kit
-      answered.
+   5. If it says "MSI Center isn't answering", or a header says it takes no single colour, note
+      its words and send `C:\ProgramData\Clokrix\service.log`: its "mystic light" lines say what
+      MSI's kit answered, and each light's styles.
 5. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
    "neon sign" will do), full screen: the devices go red within a moment. A grey document or the
    desktop with no colour: white (or Clokrix blue or off, as "When the screen has no colour"
