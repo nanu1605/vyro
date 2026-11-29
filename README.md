@@ -12,9 +12,10 @@ third-party monitoring app or library).
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 2.6.4. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
+**Status:** 2.6.5. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
 mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
-sets up for you, or from 2.6.4 through MSI Center's Mystic Light; and [the phone
+sets up for you, from 2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge
+RK61 by Clokrix itself; and [the phone
 wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with pedals that the PC plays
 as an Xbox controller in driving games. New in 2.2: the new name, Clokrix, and its logo; an
 installed Vyro updates to it and keeps its settings and history ([the relay](docs/remote.md#the-relays-new-address-22) has
@@ -130,6 +131,13 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   Clokrix knows. It then lights the areas you tick through MSI Center, in the single-colour
   style MSI Center lists for each ("Steady", or "No animation" on some boards). Each goes back
   to its own Mystic Light effect when lighting stops.
+- **A Royal Kludge RK61** (2.6.5, wired), which OpenRGB doesn't know: Clokrix lights it itself
+  over its cable, one colour on every key. Careful with the keyboard's memory until the field
+  check shows whether it keeps each colour: a new one every 2 seconds at most, and only when the
+  screen's colour really changes. Its own effect can't be read back, so it goes back to its
+  rainbow when lighting stops.
+- **Every keyboard and mouse** (2.6.5): those Windows lists that nothing above can light are
+  named in the Lighting view with their USB IDs, so a screenshot says what is needed to add one.
 - **Set up OpenRGB** (2.6.1): without OpenRGB on the PC, the Lighting view offers to set it up.
   Clokrix then downloads OpenRGB 1.1's own installer from its release page, checks it is exactly
   the file Clokrix knows (its SHA-256), and installs it after one Windows prompt for an

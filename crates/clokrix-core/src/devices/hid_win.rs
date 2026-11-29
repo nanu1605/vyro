@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use windows::core::HSTRING;
 use windows::Win32::Devices::HumanInterfaceDevice::{
     HidD_FreePreparsedData, HidD_GetAttributes, HidD_GetFeature, HidD_GetHidGuid,
-    HidD_GetPreparsedData, HidP_Feature, HidP_GetCaps, HidP_GetSpecificValueCaps,
-    HidP_GetUsageValue, HIDD_ATTRIBUTES, HIDP_CAPS, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS,
-    PHIDP_PREPARSED_DATA,
+    HidD_GetPreparsedData, HidD_SetFeature, HidP_Feature, HidP_GetButtonCaps, HidP_GetCaps,
+    HidP_GetSpecificValueCaps, HidP_GetUsageValue, HidP_GetValueCaps, HIDD_ATTRIBUTES,
+    HIDP_BUTTON_CAPS, HIDP_CAPS, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS, PHIDP_PREPARSED_DATA,
 };
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_IO_PENDING, GENERIC_READ, GENERIC_WRITE, HANDLE, WAIT_OBJECT_0,
@@ -50,6 +50,10 @@ pub struct Collection {
     pub usage: u16,
     output_len: usize,
     input_len: usize,
+    /// Its longest feature report, report id included (2.6.5: a Royal Kludge keyboard's lighting).
+    pub feature_len: usize,
+    /// The ids of its feature reports, each once.
+    pub feature_ids: Vec<u8>,
     /// A feature report with a Battery Strength value: its id, link collection and range.
     strength: Option<(u8, u16, i32, i32, usize)>,
 }
@@ -154,8 +158,61 @@ fn describe(path: String) -> Option<Collection> {
         usage: caps.Usage,
         output_len: usize::from(caps.OutputReportByteLength),
         input_len: usize::from(caps.InputReportByteLength),
+        feature_len: usize::from(caps.FeatureReportByteLength),
+        feature_ids: feature_ids(&pp, &caps),
         strength,
     })
+}
+
+/// The ids of a collection's feature reports, from its value and button descriptions.
+fn feature_ids(pp: &Preparsed, caps: &HIDP_CAPS) -> Vec<u8> {
+    let mut ids = Vec::new();
+    let mut values = vec![HIDP_VALUE_CAPS::default(); usize::from(caps.NumberFeatureValueCaps)];
+    let mut count = caps.NumberFeatureValueCaps;
+    // SAFETY: room for `count` entries; preparsed data held by the caller.
+    if count > 0
+        && unsafe { HidP_GetValueCaps(HidP_Feature, values.as_mut_ptr(), &mut count, pp.0) }
+            == HIDP_STATUS_SUCCESS
+    {
+        ids.extend(values.iter().take(usize::from(count)).map(|v| v.ReportID));
+    }
+    let mut buttons = vec![HIDP_BUTTON_CAPS::default(); usize::from(caps.NumberFeatureButtonCaps)];
+    let mut count = caps.NumberFeatureButtonCaps;
+    // SAFETY: as above.
+    if count > 0
+        && unsafe { HidP_GetButtonCaps(HidP_Feature, buttons.as_mut_ptr(), &mut count, pp.0) }
+            == HIDP_STATUS_SUCCESS
+    {
+        ids.extend(buttons.iter().take(usize::from(count)).map(|b| b.ReportID));
+    }
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+/// Sends feature report `report` (its id first) to the collection at `path`, padded with zeros to
+/// `len`, the collection's feature report length. Opened for reading and writing where Windows
+/// allows it, else without access, as for the collections Windows holds (2.6.5).
+pub fn set_feature(path: &str, report: &[u8], len: usize) -> Result<(), String> {
+    if report.is_empty() || report.len() > len {
+        return Err(format!("a report of {} bytes for {len}", report.len()));
+    }
+    let h = open(
+        path,
+        GENERIC_READ.0 | GENERIC_WRITE.0,
+        FILE_FLAGS_AND_ATTRIBUTES(0),
+    )
+    .or_else(|| open(path, 0, FILE_FLAGS_AND_ATTRIBUTES(0)))
+    .ok_or_else(|| format!("cannot open it: {}", std::io::Error::last_os_error()))?;
+    let mut buf = report.to_vec();
+    buf.resize(len, 0);
+    let n = u32::try_from(buf.len()).map_err(|e| e.to_string())?;
+    // SAFETY: a valid handle and a buffer of `n` bytes.
+    if unsafe { HidD_SetFeature(h.0, buf.as_ptr().cast(), n) } {
+        Ok(())
+    } else {
+        Err(format!("refused: {}", std::io::Error::last_os_error()))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

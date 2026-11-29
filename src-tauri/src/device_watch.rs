@@ -27,6 +27,8 @@ const BUSY_LOGGED: u32 = 12;
 
 #[derive(Default)]
 pub struct DeviceWatch {
+    /// The list as last read (2.6.5: Lighting names the keyboards and mice it cannot light).
+    last: Mutex<Vec<DeviceInfo>>,
     /// Devices whose battery is low, as last read.
     low: Mutex<Vec<DeviceInfo>>,
     /// The low batteries the phones were told of (2.0.2).
@@ -94,6 +96,7 @@ pub fn store(app: &AppHandle, devices: &Devices) {
     let Some(w) = app.try_state::<DeviceWatch>() else {
         return;
     };
+    lock(&w.last).clone_from(&devices.devices);
     let now = clokrix_core::unix_now();
     let notes: Vec<Note> = lock(&w.told)
         .news(&devices.devices)
@@ -119,6 +122,13 @@ pub fn store(app: &AppHandle, devices: &Devices) {
     if let Err(e) = app.emit(LOW_BATTERY_EVENT, &low) {
         log::debug!("emit {LOW_BATTERY_EVENT}: {e}");
     }
+}
+
+/// The devices as last read (empty before the first read).
+pub fn last(app: &AppHandle) -> Vec<DeviceInfo> {
+    app.try_state::<DeviceWatch>()
+        .map(|w| lock(&w.last).clone())
+        .unwrap_or_default()
 }
 
 /// Devices whose battery is low, as last read (empty before the first read).

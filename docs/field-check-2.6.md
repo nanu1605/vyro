@@ -68,23 +68,45 @@ About an hour.
      Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
-5. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
+5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "a new colour every 2 seconds at
+   most". If it is under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough.
+   Tick it:
+   1. **Red is red:** open step 7's red picture full screen: within 2 seconds the keys go red. If
+      they go green, note it: Clokrix has red and green swapped.
+   2. **The pace:** the keys follow the screen's changes within about 2 seconds, never faster,
+      and stay put while the screen's colour barely changes.
+   3. **Does it keep each colour?** With the keys in the screen's colour, end Clokrix in Task
+      Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and plug it back. Keys
+      still in that colour: it keeps each one, so the careful pace stays. Back in its rainbow (or
+      another effect): it doesn't, and the pace can go up. Start Clokrix again: with lighting on
+      and the RK61 ticked, it follows the screen again.
+   4. **Back to its rainbow:** untick it: its rainbow within a moment. Tick it again, then turn
+      lighting off: its rainbow again; and again after quitting Clokrix from the tray.
+   5. **Sleep:** Clokrix sets the keyboard's own sleep to "never". Note whether its lights still
+      go dark when it is idle, as before.
+   - The app log (`%LOCALAPPDATA%\app.clokrix.monitor\logs`): its lines with `royal-258a-004a`
+     say when the colour did not reach the keyboard, and why.
+6. **Every keyboard and mouse.** Under Devices, "Not lit by Clokrix yet" lists the keyboards and
+   mice Windows sees that nothing lights, each with its USB ID. Your mouse with no lights is not
+   among them (OpenRGB lists its receiver). Note any device there that has lights.
+7. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
    "neon sign" will do), full screen: the devices go red within a moment. A grey document or the
    desktop with no colour: white (or Clokrix blue or off, as "When the screen has no colour"
    says).
-6. **A film** (Speed: Smooth or Auto): the devices follow the scenes without flicker or
+8. **A film** (Speed: Smooth or Auto): the devices follow the scenes without flicker or
    flashing, even in a film's fast cuts or explosions.
-7. **A game** (Speed: Auto): the devices follow quickly. Write down:
+9. **A game** (Speed: Auto): the devices follow quickly. Write down:
    - Clokrix's CPU use in Task Manager (Details, `clokrix.exe`), lighting on and then off;
    - the game's frame rate and its present mode (Clokrix's overlay, or PresentMon), lighting on
      and then off. They should be the same.
-8. **HDR**, if your monitor has it: Windows' HDR on, the same picture and film: the colours are
+10. **HDR**, if your monitor has it: Windows' HDR on, the same picture and film: the colours are
    the same as without HDR, not washed out.
-9. **A phone screen session** while lighting is on (the phone's Screen tab): the screen shows
+11. **A phone screen session** while lighting is on (the phone's Screen tab): the screen shows
    on the phone as before, and the devices keep following the screen. Stop it: lighting goes on.
-10. **Off.** Turn lighting off: every device goes back to the effect it had before. Turn it on
+12. **Off.** Turn lighting off: every device goes back to the effect it had before. Turn it on
    again and quit Clokrix from the tray: back to their effects again.
-11. **Memory devices** (RGB RAM sticks), if you have them: their colour changes a little more
+13. **Memory devices** (RGB RAM sticks), if you have them: their colour changes a little more
     slowly; the Dashboard's readings stay smooth.
 
 ## 2. The phone wheel
@@ -140,6 +162,7 @@ About an hour.
 ## Report
 
 "Everything is working", or what differs. For §1, how long Set up OpenRGB took, the MSI
-services named, the CPU use and frame rates written down; for §2, the round trips, which "Full
+services named, whether the RK61's red was red and whether it kept its colour after unplugging
+(step 5), the CPU use and frame rates written down; for §2, the round trips, which "Full
 lock at" felt right in each game, and anything a game refused; for §3, a screenshot of anything
 that looks wrong (blur the buyers' details first).

@@ -39,4 +39,9 @@ parent: string | null,
 /**
  * Connect and Disconnect, for a paired Bluetooth device.
  */
-control: Control | null, };
+control: Control | null, 
+/**
+ * Its vendor and product ids as "VVVV:PPPP" in hex (USB's, or Bluetooth's), where Windows
+ * gives them (2.6.5: Lighting names the keyboards and mice it cannot light by them).
+ */
+ids: string | null, };

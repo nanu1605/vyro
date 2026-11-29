@@ -21,6 +21,21 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '2.6.5',
+    items: [
+      {
+        icon: 'lighting',
+        title: 'Your Royal Kludge RK61 follows the screen',
+        text: 'OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. To be careful with the keyboard’s memory, it takes a new colour every 2 seconds at most, and only when the screen’s colour really changes. It goes back to its rainbow when lighting is off.',
+      },
+      {
+        icon: 'lighting',
+        title: 'Every keyboard and mouse, named',
+        text: 'The Lighting view now also lists the keyboards and mice Windows sees that nothing Clokrix uses can light yet, each with its USB ID, so you know Clokrix saw it and a screenshot says what is needed to add it.',
+      },
+    ],
+  },
+  {
     version: '2.6.4',
     items: [
       {

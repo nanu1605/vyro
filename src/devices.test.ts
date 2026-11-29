@@ -30,6 +30,7 @@ const dev = (over: Partial<DeviceInfo> = {}): DeviceInfo => ({
   problem: null,
   parent: null,
   control: null,
+  ids: null,
   ...over,
 });
 

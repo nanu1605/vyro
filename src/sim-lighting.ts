@@ -6,8 +6,11 @@
 // service can drive through it once MSI's kit is set up; its areas then replace OpenRGB's board.
 // The owner's four headers, with constructed style lists, and JCORSAIR1 (constructed) with no
 // single-colour style. `?mystic=refuse`: JARGB_V2_2 refuses its colour once ticked.
+// `?royal` (2.6.5): the owner's Royal Kludge RK61, lit by Clokrix itself, and a constructed mouse
+// nothing lights. `?royal=other`: an RK61 Clokrix doesn't drive yet (constructed id), named
+// among the devices nothing lights.
 
-import type { LightDevice, LightingSettings, LightingStatus, LightLink, MysticArea, MysticState, OtherLighting, Rgb8, SetupStep, ZoneSize } from './types';
+import type { LightDevice, LightingSettings, LightingStatus, LightLink, MysticArea, MysticState, OtherLighting, Rgb8, SetupStep, UnlitDevice, ZoneSize } from './types';
 import type { LightingView } from './ipc';
 
 let settings: LightingSettings = {
@@ -64,6 +67,23 @@ function why(a: MysticArea): string | null {
     : `MSI Center offers no single-colour style for it, so it cannot follow the screen (it offers: ${a.styles.join(', ')})`;
 }
 let mystic: MysticState = mysticOn ? 'notSetUp' : 'noService';
+// The Royal Kludge keyboard as `royal::info` lists it, and the devices nothing lights.
+const royal = query?.get('royal') ?? null;
+const RK61: Omit<LightDevice, 'picked'> = {
+  id: 'royal-258a-004a',
+  name: 'Royal Kludge RK61',
+  kind: 'Keyboard',
+  leds: 0,
+  direct: true,
+  slow: false,
+  zones: [],
+  through: 'its USB cable',
+  note: 'a new colour every 2 seconds at most, while Clokrix finds out whether the keyboard keeps each one',
+};
+const UNLIT: UnlitDevice[] = [
+  ...(royal === 'other' ? [{ name: 'RK61', kind: 'Keyboard', ids: '258A:0060' }] : []),
+  { name: 'Constructed Office Mouse', kind: 'Mouse', ids: '1A2C:0042' },
+];
 const MSI: OtherLighting = {
   name: "MSI Center's Mystic Light",
   services: ['LightKeeperService', 'Mystic_Light_Service'],
@@ -107,6 +127,7 @@ function status(): LightingStatus {
         ? [...DEVICES, ...(msi && !answering ? [BOARD] : [])].map((d) => ({ ...d, zones: d.zones.map((z) => ({ ...z })), picked: settings.devices.includes(d.id) }))
         : []),
       ...areas,
+      ...(settings.on && royal === '' ? [{ ...RK61, picked: settings.devices.includes(RK61.id) }] : []),
     ],
     colour: settings.on ? scene : null,
     capture: settings.on ? 'Desktop Duplication' : null,
@@ -117,6 +138,7 @@ function status(): LightingStatus {
     mystic: { state: settings.on ? mystic : 'noService', areas: answering ? now : [], note: null },
     msiCenter: settings.on && msi,
     msiDevice: connected && msi,
+    unlit: connected && royal !== null ? UNLIT : [],
   };
 }
 

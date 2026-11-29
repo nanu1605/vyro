@@ -143,3 +143,25 @@ is field check 2.6's.
 | **Each area's style and colour are noted first and put back.** Before an area's first change its style and colour are noted (`mystic-saved.json`). They are put back when it is unticked, when lighting stops or Clokrix closes, when the app has not asked for 5 s, when the service stops, and at the service's next start after a crash. A note a crash left is never replaced by Clokrix's own style. | `Driver::put_back`, `mystic::run`, `LocalEngine::shutdown` | `puts_back_what_a_crash_left_without_noting_clokrix_s_own_style`, `drives_the_areas_through_the_worker_and_puts_them_back_after` | **Pending** |
 | **Rate limit.** At most 10 colours a second for each area, only when the colour changed; the app repeats it once a second so the service knows it is still there. The limit is constructed: MSI's documentation gives none. | `mystic::GAP`, `Driver::colour`; `MYSTIC_KEEP` (app) | `drives_each_area_in_the_style_msi_lists_for_it_and_not_too_often` | **Pending** |
 | **One driver for an MSI board.** While MSI Center answers, OpenRGB's MSI motherboard is neither listed nor driven, and one in Direct goes back to its own mode, so the two never fight for its controller. | `is_msi_board`, `run` (`boards`) | `knows_an_msi_board_from_openrgb_s_names` | **Pending** |
+
+## A Royal Kludge keyboard, lit by Clokrix (2.6.5)
+
+OpenRGB 1.1 knows no Royal Kludge keyboard, so the app writes to the owner's RK61 (wired) itself:
+one HID feature report that sets the whole keyboard's lighting. Its layout was read for behaviour
+from two hobby projects that watched RK's own software (rkcu, no licence stated; Rangoli,
+GPL-3.0); no code was copied. Nobody has said whether the keyboard keeps each report in its
+memory, so the pace is careful until the field check says. Paths are under
+`crates/clokrix-core/src/lighting/royal.rs`, `crates/clokrix-core/src/devices/hid_win.rs` and
+`src-tauri/src/lighting.rs`. The field column is field check 2.6's.
+
+| Rule | Enforced in | Tests | Field result |
+|---|---|---|---|
+| **Only the models field-checked.** Sino Wealth's vendor id (258A) is carried by many makers' keyboards, which take other reports; the wrong one could harm them. Only the product ids in `MODELS` are driven: the RK61 RGB wired (258A:004A) first. Another is named among the devices nothing lights. | `royal::model`, `royal::native::find` | `drives_only_the_models_field_checked` | **Pending** |
+| **Only the collection that declares the report.** The report (id 0x0A, 65 bytes with the id) goes only to the keyboard's HID collection whose feature reports include id 0x0A and are long enough for it, padded to their length. A driven model without one is logged with its collections, and nothing is sent. | `royal::takes_lighting`, `hid_win::set_feature` | `writes_only_to_the_collection_that_declares_the_lighting_report` | **Pending** |
+| **One colour or the rainbow, nothing else.** A report sets every key to one colour (effect 0x11) or the flowing rainbow (0x01), at full brightness (Clokrix's own is in the colour), speed 3, sleep "never". No per-key, custom-mode or key-map report is ever sent. | `royal::report` | `sets_every_key_to_one_colour_or_back_to_its_rainbow` | **Pending**: whether red, green, blue is the right order (Rangoli's; rkcu sends green first) |
+| **Only when the owner ticks it, and careful first.** A keyboard is driven only while ticked. It takes a colour at most every 2 s, and only once red, green or blue moved 24 (of 255) from the last sent; both values constructed. A refusing keyboard is asked no more often. | `royal::Pace`, `Royal::drive` (app) | `a_colour_every_two_seconds_at_most_and_only_when_it_really_changed` | **Pending**: whether the keyboard keeps each colour (field check §1) |
+| **Its rainbow back on.** Its own effect cannot be read back, so its rainbow goes back on (the owner's choice) when it is unticked, lighting stops, Pro ends or Clokrix closes; and at the next start after a crash (`lighting.json`'s `royal`), unless lighting is about to drive it again. | `Royal::back`, `Royal::release`, `royal_after_crash` | — (Windows only) | **Pending** |
+| **No administrator, no service.** The app opens the collection as the signed-in user, for reading and writing, or without access where Windows holds it, as RK's own software does. | `hid_win::set_feature` | — | **Pending** |
+
+The keyboards and mice Windows lists that nothing lights are named in the Lighting view, with
+their USB ids (from Device Manager's hardware ids); nothing is written to them.

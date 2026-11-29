@@ -179,7 +179,15 @@
   // MSI Center (2.6.4): it answers; its lights listed and picked.
   const answering = $derived(status?.mystic.state === 'answering');
   const msiLights = $derived(status?.devices.filter((d) => d.through === 'MSI Center') ?? []);
-  const sources = $derived([status?.link === 'connected' ? 'OpenRGB' : null, answering ? 'MSI Center' : null].filter((x): x is string => x !== null));
+  // 2.6.5: a Royal Kludge keyboard, lit by Clokrix itself over its cable (`lighting::royal`).
+  const OWN_CABLE = 'its USB cable';
+  const sources = $derived(
+    [
+      status?.link === 'connected' ? 'OpenRGB' : null,
+      answering ? 'MSI Center' : null,
+      status?.devices.some((d) => d.through === OWN_CABLE) ? 'Clokrix itself' : null,
+    ].filter((x): x is string => x !== null),
+  );
   // The steps to light through MSI Center (2.6.4; the owner: "mention clearly the steps in
   // clokrix so user can easily proceed without any hindrance"), each done, now, or to come.
   type StepState = 'done' | 'now' | 'todo';
@@ -405,7 +413,10 @@
               Center, the lights ticked are set to their single-colour style (Steady or No animation, as MSI Center names it)
               and take the screen's colour at most 10 times a second; they go back to their own style and colour when lighting
               goes off, when Clokrix closes, or 5 seconds after Clokrix stops asking. A light MSI Center refuses is put back and
-              left alone until lighting is turned off and on.
+              left alone until lighting is turned off and on. A Royal Kludge RK61 (wired), which OpenRGB doesn't know, is lit by
+              Clokrix itself over its cable: one colour on every key, a new one every 2 seconds at most and only when the screen's
+              colour really changes, while Clokrix finds out whether the keyboard keeps each one in its memory. Its own effect
+              can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
             </More>
           </div>
         </Card>
@@ -413,16 +424,19 @@
         <Card title="Devices" id="light-devices" subtitle={sources.length > 0 ? `From ${list(sources)}` : null}>
           {#if !settings.on}
             <p class="note">Turn ambient lighting on to see your devices.</p>
-          {:else if !status || status.devices.length === 0}
+          {:else if !status || (status.devices.length === 0 && status.unlit.length === 0)}
             <p class="note">{status?.link === 'connected' ? 'OpenRGB has no devices.' : status?.link === 'missing' ? 'Once OpenRGB is set up, its devices are listed here.' : 'Waiting for OpenRGB.'}</p>
           {:else}
-            <!-- 2.6.4: grouped by what drives them, MSI Center's first, when both answer. -->
+            <!-- 2.6.4: grouped by what drives them, MSI Center's first; 2.6.5: then those Clokrix
+                 lights itself, and the keyboards and mice nothing lights yet. -->
             {@const groups = [
               { title: 'Through MSI Center', items: status.devices.filter((d) => d.through === 'MSI Center') },
-              { title: 'Through OpenRGB', items: status.devices.filter((d) => d.through !== 'MSI Center') },
+              { title: 'Through OpenRGB', items: status.devices.filter((d) => d.through === null) },
+              { title: 'By Clokrix itself', items: status.devices.filter((d) => d.through === OWN_CABLE) },
             ].filter((g) => g.items.length > 0)}
+            {@const headed = groups.length + (status.unlit.length > 0 ? 1 : 0) > 1}
             {#each groups as g (g.title)}
-            {#if groups.length > 1}<h3 class="group">{g.title}</h3>{/if}
+            {#if headed}<h3 class="group">{g.title}</h3>{/if}
             <ul class="devices">
               {#each g.items as d (d.id)}
                 <li>
@@ -436,7 +450,7 @@
                     />
                     <span>
                       {d.name}
-                      <small class:dark={d.note !== null && d.picked}>
+                      <small class:dark={!d.direct && d.picked}>
                         {#if d.through}
                           {d.kind} · through {d.through}{d.note ? `: ${d.note}` : ''}
                         {:else}
@@ -491,6 +505,25 @@
               {/each}
             </ul>
             {/each}
+            {#if status.unlit.length > 0}
+              {#if headed}<h3 class="group">Not lit by Clokrix yet</h3>{/if}
+              <ul class="devices unlit">
+                {#each status.unlit as u, i (`${u.name}/${i}`)}
+                  <li>
+                    <span>
+                      {u.name}
+                      <small>{u.kind}{u.ids ? ` · USB ID ${u.ids}` : ''}</small>
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+              <p class="note">
+                Windows lists {status.unlit.length === 1 ? 'this one' : 'these'}, but nothing Clokrix uses can light {status.unlit.length === 1
+                  ? 'it'
+                  : 'them'} yet: not OpenRGB, MSI Center or Clokrix itself. {status.unlit.length === 1 ? 'If it has' : 'If one has'} lights,
+                a screenshot of this list says what is needed to add it.
+              </p>
+            {/if}
           {/if}
         </Card>
       {:else if id === 'light-look'}
@@ -678,6 +711,16 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  /* 2.6.5: the keyboards and mice nothing lights, as the rows above without their box. */
+  .unlit li {
+    margin: 0.4rem 0 0.6rem;
+    font-size: 0.85rem;
+  }
+  .unlit small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
   .zones {
     margin: -0.3rem 0 0.7rem 1.6rem;

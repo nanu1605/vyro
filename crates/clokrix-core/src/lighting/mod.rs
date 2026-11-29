@@ -1,7 +1,9 @@
 //! Ambient lighting (2.6): the colour glowing most on the screen ([`colour`]) on the keyboard,
-//! mouse and other RGB devices, through OpenRGB ([`openrgb`]), and since 2.6.4 through MSI
-//! Center's Mystic Light ([`mystic`], in the service). The app captures the screen and drives the
-//! lights; nothing of the screen leaves the PC, and it is kept only as one colour.
+//! mouse and other RGB devices, through OpenRGB ([`openrgb`]), since 2.6.4 through MSI Center's
+//! Mystic Light ([`mystic`], in the service), and since 2.6.5 a Royal Kludge keyboard by Clokrix
+//! itself ([`royal`]). The app captures the screen and drives the lights; nothing of the screen
+//! leaves the PC, and it is kept only as one colour. The keyboards and mice Windows lists that none
+//! of these reaches are named too ([`unlit`]).
 //!
 //! What may be written (docs/control-safety.md, "Lighting through OpenRGB"): only devices the
 //! owner picks, only in their "Direct" mode (colours sent, nothing saved to the device), at most
@@ -13,6 +15,7 @@ pub mod colour;
 pub mod mystic;
 pub mod openrgb;
 pub mod others;
+pub mod royal;
 pub mod setup;
 
 use std::time::Duration;
@@ -175,6 +178,61 @@ pub struct LightingStatus {
     pub msi_center: bool,
     /// OpenRGB lists an MSI device (2.6.4: likewise).
     pub msi_device: bool,
+    /// Keyboards and mice Windows lists that nothing here lights (2.6.5).
+    pub unlit: Vec<UnlitDevice>,
+}
+
+/// A keyboard or mouse Windows lists that no route reaches (2.6.5): named, with its ids, so the
+/// owner knows it was seen and what would be needed to light it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnlitDevice {
+    pub name: String,
+    /// "Keyboard", "Mouse", or "Keyboard and mouse".
+    pub kind: String,
+    /// Vendor and product, "VVVV:PPPP" in hex, where Windows gives them.
+    pub ids: Option<String>,
+}
+
+/// The vendor and product ids in where OpenRGB says a device is ("HID: \\?\hid#vid_1532&pid_009c
+/// ..."), as [`crate::devices::ids_text`] writes them.
+pub fn location_ids(location: &str) -> Option<String> {
+    crate::devices::vid_pid(&[location.to_owned()]).map(crate::devices::ids_text)
+}
+
+/// The connected keyboards and mice among `windows` (the Devices tab's list) whose ids are not in
+/// `reached`, the ids of every device a route lights. A device paired to a receiver counts by the
+/// receiver's ids.
+pub fn unlit(
+    windows: &[crate::devices::DeviceInfo],
+    reached: &std::collections::HashSet<String>,
+) -> Vec<UnlitDevice> {
+    use crate::devices::DeviceKind as K;
+    windows
+        .iter()
+        .filter(|d| d.connected)
+        .filter_map(|d| {
+            let kind = match d.kind {
+                K::Keyboard => "Keyboard",
+                K::Mouse => "Mouse",
+                K::Input => "Keyboard and mouse",
+                _ => return None,
+            };
+            let ids = d.ids.clone().or_else(|| {
+                let p = d.parent.as_ref()?;
+                windows.iter().find(|w| &w.id == p)?.ids.clone()
+            });
+            if ids.as_ref().is_some_and(|i| reached.contains(i)) {
+                return None;
+            }
+            Some(UnlitDevice {
+                name: d.name.clone(),
+                kind: kind.to_owned(),
+                ids,
+            })
+        })
+        .collect()
 }
 
 /// A device's lasting name: a hash of its name, maker and where it is, so the same device keeps
@@ -310,6 +368,8 @@ pub fn pick_settings(s: &LightingSettings, game: bool, accent: Rgb8) -> colour::
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::openrgb::{parse_controller, tests::board, tests::keyboard, VERSION};
     use super::*;
 
@@ -399,6 +459,74 @@ mod tests {
         // A saved note round-trips through the settings file.
         let json = serde_json::to_string(&saved).unwrap();
         assert_eq!(serde_json::from_str::<SavedMode>(&json).unwrap(), saved);
+    }
+
+    #[test]
+    fn names_the_keyboards_and_mice_nothing_lights() {
+        use crate::devices::{Connection, DeviceInfo, DeviceKind, LinkState};
+        let dev =
+            |id: &str, name: &str, kind, ids: Option<&str>, parent: Option<&str>| DeviceInfo {
+                id: id.into(),
+                name: name.into(),
+                kind,
+                manufacturer: None,
+                connection: Connection::Usb,
+                wireless: false,
+                connected: true,
+                state: LinkState::Connected,
+                battery: None,
+                low: None,
+                problem: None,
+                parent: parent.map(Into::into),
+                control: None,
+                ids: ids.map(Into::into),
+            };
+        let mut gone = dev("g", "Old mouse", DeviceKind::Mouse, None, None);
+        gone.connected = false;
+        let windows = vec![
+            // The owner's: the RK61 (before Clokrix drove it) and the Razer receiver OpenRGB has.
+            dev("k", "RK61", DeviceKind::Keyboard, Some("258A:004A"), None),
+            dev(
+                "m",
+                "Razer DeathAdder V2 X HyperSpeed",
+                DeviceKind::Mouse,
+                Some("1532:009C"),
+                None,
+            ),
+            dev(
+                "r",
+                "Receiver",
+                DeviceKind::Receiver,
+                Some("046D:C52B"),
+                None,
+            ),
+            dev("p", "MX Master 3", DeviceKind::Mouse, None, Some("r")),
+            dev("h", "Headset", DeviceKind::Headset, Some("1038:12AD"), None),
+            gone,
+        ];
+        let reached = location_ids("HID: \\\\?\\hid#vid_1532&pid_009c&mi_02&col03#8&1")
+            .into_iter()
+            .collect();
+        assert_eq!(
+            unlit(&windows, &reached),
+            [
+                UnlitDevice {
+                    name: "RK61".into(),
+                    kind: "Keyboard".into(),
+                    ids: Some("258A:004A".into()),
+                },
+                UnlitDevice {
+                    name: "MX Master 3".into(),
+                    kind: "Mouse".into(),
+                    ids: Some("046D:C52B".into()),
+                },
+            ]
+        );
+        let all: HashSet<String> = ["258A:004A", "046D:C52B", "1532:009C"]
+            .map(String::from)
+            .into();
+        assert!(unlit(&windows, &all).is_empty());
+        assert_eq!(location_ids("I2C: PIIX4 #0 0x58"), None);
     }
 
     #[test]

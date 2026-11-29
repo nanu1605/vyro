@@ -60,7 +60,7 @@ P11, driver part) are replaced by **PawnIO** — see decisions 10–11 and the P
 | 43 | Settings sections in a window | A section named in Settings' list opens in a centred window over the page, growing out of its name and shrinking back into it; Ctrl K and the links that name a section open it the same way (2.5; the owner, 2026-11-13: "That section should pop out of the screen also add animations to it", and chose the centred window) | decided |
 | 44 | Glass | Every theme turns to iOS-like glass: see-through panes over a more colourful wash, lit along their top edge, with layers that float over content (menus, toasts, the top bar, the phone's bars and sheets) frosting what is under them, and windows solid panes lit the same way (decision 45); cards do not blur, since the soft wash under them would look the same. On Windows 11 (build 22523 and later) the window itself turns see-through, with Windows' Acrylic frosting the desktop behind it; AMOLED's black stays black. Settings → Appearance → Glass effects, on by default, turns it off, as do Windows' Transparency effects and a system's request for less transparency; off is 2.4's look exactly. Desktop widgets, the game overlay, the phone app, the LAN page and the checkout page take it too (2.5; the owner, 2026-11-14: "Add IOS like glass effect in whole clokrix including relay, which will make clokrix to look premium.", and chose the see-through window on Windows 11 and all six themes with a switch) | decided |
 | 45 | Settings as tiles | Settings is a search box and six tiles (Appearance; Gaming and overlay; Phone and remote; Startup and units; Updates; Clokrix Pro), each saying its state in a line; a tile opens its group in decision 43's window, grown out of the tile. The search finds any one setting by its name or a word it goes by, and opens its window on it, ringed; Ctrl K too. A setting says what it does in a line, the rest behind "More"; the less used ones are under "Advanced"; Phone and remote is in tabs. Windows (every dialog) are solid panes with glass's sheen and lit edge, frosting nothing: the blur was redone at every frame they grew (2.5; the owner, 2026-11-15: "The settings pop out animation is very laggy." and "The setting page attached in the screenshot has too much on the page which makes the settings page very user-unfriendly. Please share ideas to make it more user-friendly.", and chose tiles that pop out with all four tidy-ups: six groups, shorter text, the advanced parts folded, search). The tiles fill the page's width, 3, 2 or 1 across by the page's own width, and grow a little on a wide screen (the owner, the same day: "the settings page is now good but the cards are in the left aligned which does not look good, make the cards size dynamic so they covers the screen according to the screen size.", and chose "Fill the width") | decided |
-| 46 | Ambient lighting through OpenRGB | The owner's RGB devices take the colour glowing most on the screen (2.6; the owner, 2026-11-27: "Whatever is glowing in the screen, the most the RGB of the keyboard or mouse or any other devices which is connected to the computer, should change automatically with the colour which is glowing most on the screen. Clokrix should intelligently figure out which colour is glowing the most or which colour to send to the devices", and chose OpenRGB). Clokrix drives them through OpenRGB, never bundled. From 2.6.1 Clokrix sets OpenRGB up when the owner asks (the owner, 2026-11-27: "install OpenRGB  with the installer", choosing to download it at set-up): OpenRGB's own official installer, downloaded from its release page by the Lighting view's Set up OpenRGB, checked against a pinned SHA-256 and run with one administrator prompt; its service then runs the SDK server on 127.0.0.1 only. Clokrix talks to it with a client of its own written from OpenRGB's protocol document, no GPL code copied: Direct mode only, never save-mode, each device's mode put back when lighting stops. The screen is captured only while lighting is on, made small on the GPU and kept as one colour in memory; a phone screen session on the same monitor takes it over. Another lighting program that takes the lights back is named in the Lighting view, with how to stop it, while it runs; Clokrix never stops or changes it (2.6.2; the owner, 2026-11-28: "lights are not working", with MSI Center's Mystic Light on the PC, and chose "Name it, I close it"). A board's header for fans or a strip gets its LED count from Clokrix only when the owner types it and presses Set in the Lighting view: kept within the zone's bounds and sent as OpenRGB's own resize request, which OpenRGB keeps in its settings (2.6.3; the owner, 2026-11-28: "i uninstalled msi center then too openRGB not able change colors. There is no colors on the CPU.", and chose "Clokrix sets it (Recommended)"). Where OpenRGB's colours don't reach MSI lights, Clokrix lights them through MSI Center's Mystic Light (2.6.4; the owner, 2026-11-29: "openRGB Still can't change the color neither clokrix. Is there any other option to achieve this?", and chose "Through MSI Center (Recommended)"): MSI's own Mystic Light kit, downloaded from MSI only when the owner presses Set up MSI lighting, checked against pinned SHA-256s and kept in the service's data folder, nothing of it shipped. The service runs it, as it needs administrator rights, and drives only the areas ticked: Steady, at most 10 colours a second, each area's style and colour put back when lighting stops, the app is silent for 5 s, or the service stops or restarts after a crash. If MSI's kit does not answer from the service, nothing more is built until the owner's field check shows why. Clokrix Pro | decided |
+| 46 | Ambient lighting through OpenRGB | The owner's RGB devices take the colour glowing most on the screen (2.6; the owner, 2026-11-27: "Whatever is glowing in the screen, the most the RGB of the keyboard or mouse or any other devices which is connected to the computer, should change automatically with the colour which is glowing most on the screen. Clokrix should intelligently figure out which colour is glowing the most or which colour to send to the devices", and chose OpenRGB). Clokrix drives them through OpenRGB, never bundled. From 2.6.1 Clokrix sets OpenRGB up when the owner asks (the owner, 2026-11-27: "install OpenRGB  with the installer", choosing to download it at set-up): OpenRGB's own official installer, downloaded from its release page by the Lighting view's Set up OpenRGB, checked against a pinned SHA-256 and run with one administrator prompt; its service then runs the SDK server on 127.0.0.1 only. Clokrix talks to it with a client of its own written from OpenRGB's protocol document, no GPL code copied: Direct mode only, never save-mode, each device's mode put back when lighting stops. The screen is captured only while lighting is on, made small on the GPU and kept as one colour in memory; a phone screen session on the same monitor takes it over. Another lighting program that takes the lights back is named in the Lighting view, with how to stop it, while it runs; Clokrix never stops or changes it (2.6.2; the owner, 2026-11-28: "lights are not working", with MSI Center's Mystic Light on the PC, and chose "Name it, I close it"). A board's header for fans or a strip gets its LED count from Clokrix only when the owner types it and presses Set in the Lighting view: kept within the zone's bounds and sent as OpenRGB's own resize request, which OpenRGB keeps in its settings (2.6.3; the owner, 2026-11-28: "i uninstalled msi center then too openRGB not able change colors. There is no colors on the CPU.", and chose "Clokrix sets it (Recommended)"). Where OpenRGB's colours don't reach MSI lights, Clokrix lights them through MSI Center's Mystic Light (2.6.4; the owner, 2026-11-29: "openRGB Still can't change the color neither clokrix. Is there any other option to achieve this?", and chose "Through MSI Center (Recommended)"): MSI's own Mystic Light kit, downloaded from MSI only when the owner presses Set up MSI lighting, checked against pinned SHA-256s and kept in the service's data folder, nothing of it shipped. The service runs it, as it needs administrator rights, and drives only the areas ticked: Steady, at most 10 colours a second, each area's style and colour put back when lighting stops, the app is silent for 5 s, or the service stops or restarts after a crash. If MSI's kit does not answer from the service, nothing more is built until the owner's field check shows why. A Royal Kludge RK61, which OpenRGB doesn't know, is lit by Clokrix itself (2.6.5; the owner, 2026-11-29: "my mouse has no RGB but my keyboard does. My keyboard is of royal kludge RK61 wired. I don't know why windows doesn't show it." and "Also this is my case what if user has some another keyboard or RGB mouse? he should be able to see all there devices and the color should be synced across all the devices", choosing "Careful first (Recommended)", "Rainbow effect (Recommended)" and "Name every device (Recommended)"): one HID feature report, its layout read for behaviour from hobby projects, sent only to models field-checked; a colour every 2 s at most and only when it really changed, until the field check shows whether the keyboard keeps each one; its rainbow back on when lighting stops, as its own effect cannot be read. The keyboards and mice Windows lists that nothing lights are named in the Lighting view with their USB ids. Clokrix Pro | decided |
 | 47 | The phone wheel | A phone the owner allowed ("Steers games", off by default, set on the PC) steers games as an Xbox 360 controller (2.6; the owner, 2026-11-27: "can we use the mobile phones gyro behaviour and drive any driving games like Euro truck simulator 2 or Snowrunner, etc using a phone just like it's a Moza wheel? Also there should be no lag.", and chose ViGEmBus installed on first use). Its packets go only over the direct connection, unordered and never resent; the relay is too slow and never carries them. ViGEmBus's signed installer comes in the MSI and runs only when the owner sets the wheel up on the PC, with one administrator prompt there, never from the phone; Clokrix talks to it with a client of its own, and the controller exists only while a phone steers. Clokrix Pro | decided |
 | 48 | The owner's dashboard | The owner sees every key on the website's `/dashboard`, signed in with the key page's passkeys (2.6; the owner, 2026-11-27: "Make an admin panel dashboard where i can see keys which are currently in use and also including the system the key is in use and names of the person who owns that key. I need a full dashboard."). The buyer's name is asked at checkout and goes to Razorpay with the order; the dashboard reads names, emails and phones from Razorpay as it opens and the website never keeps them. A 2.6 app tells the checkout its PC's name, processor, graphics card and Windows and Clokrix versions, which the ledger keeps for that key's PC only. The owner can cancel a key (its PC turns Free at its next weekly check), restore one they cancelled, free one from its PC, name it, and give one to a named person | decided |
 
@@ -5908,6 +5908,81 @@ The owner (2026-11-29), on build 5d3a85f:
       Asked of the owner: the keyboard's make and model, and whether it changes in OpenRGB
       itself with Clokrix's lighting off, after turning off "Use Dynamic Lighting on my devices"
       and closing Synapse. Nothing is built until that is known.
+
+      **The answer** (below, 2.6.5): a Royal Kludge RK61, wired, which OpenRGB 1.1 doesn't know
+      at all. The guess of a Razer keyboard was wrong: the two Razer entries are what the mouse's
+      receiver reports through LampArray, and nothing lights there.
+
+### 2.6.5 — the owner's keyboard, and every device named
+
+The owner (2026-11-29), with a photo of the keyboard and its label (Model RK61, FCC ID
+2A4MQ-RK61):
+
+> my mouse has no RGB but my keyboard does. My keyboard is of royal kludge RK61 wired. I don't
+> know why windows doesn't show it.
+> Also this is my case what if user has some another keyboard or RGB mouse? he should be able to
+> see all there devices and the color should be synced across all the devices
+
+What was found:
+- **OpenRGB 1.1 knows no Royal Kludge keyboard** (its source has none outside QMK firmware).
+  Windows' Dynamic Lighting lists only keyboards built for it (HID LampArray); the RK61 isn't.
+- **Its lighting, as two hobby projects describe it** (read for behaviour only, no code copied):
+  rkcu (no licence stated) and Rangoli (GPL-3.0) watched RK's own software. One HID feature
+  report, id 0x0A, 65 bytes with the id, sets the whole keyboard: effect, speed, brightness, a
+  colour, a rainbow switch and the sleep time. Rangoli lists the RK61 RGB wired as 258A:004A,
+  and 14 other ids for other RK61 versions. No read-back exists, and neither says whether the
+  keyboard keeps each report in its memory.
+- **The chip maker's id is shared:** 258A is Sino Wealth's, on many makers' keyboards. OpenRGB's
+  tracker records keyboards on the same ids taking other reports, and one bricked by the wrong
+  ones. So only models field-checked are driven.
+- **Disagreements:** Rangoli sends red, green, blue; rkcu green first. Rangoli finds the
+  collection by number on Windows (`&Col05`); Clokrix finds the collection that declares report
+  0x0A instead.
+
+The owner's choices (decision 46): "Careful first (Recommended)"; when lighting is off, "Rainbow
+effect (Recommended)", as the keyboard's own effect can't be read; and for other people's
+devices, "Name every device (Recommended)". Version 2.6.5, as the owner runs a 2.6.4 build;
+2.6.4 ships inside it.
+
+- [x] **The RK61, lit by Clokrix** (`lighting::royal`, in the app, no administrator):
+      - Only 258A:004A, and only on the collection whose feature reports include 0x0A and are
+        long enough, padded to their length (`hid_win::set_feature`). A driven model without
+        one is logged with its collections.
+      - Every key in one colour (effect 0x11), full brightness, speed 3, sleep "never"; its
+        rainbow (0x01, the rainbow switch on) to put back. Nothing else is ever sent.
+      - Careful first: a colour every 2 s at most, and only when red, green or blue moved 24
+        (of 255) from the last sent; both constructed.
+      - Its rainbow back on when it is unticked, lighting stops, Pro ends or Clokrix closes,
+        and at the next start after a crash (`lighting.json`'s `royal`).
+      - Listed under Devices, "By Clokrix itself", with its pace.
+- [x] **Every keyboard and mouse named:** the Devices tab's list now carries each device's
+      vendor and product ids (`DeviceInfo.ids`, from its hardware ids). While OpenRGB answers,
+      the connected keyboards and mice whose ids no route lights (OpenRGB's devices by the ids
+      in their location, the RK61, a receiver's by the receiver's) are listed under "Not lit by
+      Clokrix yet" with their USB IDs (`lighting::unlit`).
+- [x] **Locally:**
+      - core tests (987), among them `sets_every_key_to_one_colour_or_back_to_its_rainbow`,
+        `drives_only_the_models_field_checked`,
+        `writes_only_to_the_collection_that_declares_the_lighting_report`,
+        `a_colour_every_two_seconds_at_most_and_only_when_it_really_changed`,
+        `names_the_keyboards_and_mice_nothing_lights` and
+        `a_usb_device_carries_its_vendor_and_product_ids`;
+      - clippy for Windows (core, app and service) and Linux;
+      - the front end's types and tests (320). The sample device list was regenerated from the
+        core, so it carries the ids.
+
+      In the preview (`?royal`: the RK61 and a constructed mouse nothing lights; `?royal=other`:
+      an RK61 on another id, constructed), screenshots at 1280 in midnight and at 390 in
+      daylight: the RK61 under "By Clokrix itself" with its pace, ticked; the mouse under "Not
+      lit by Clokrix yet" with its USB ID. The sweep's new pass ticks the RK61 and finds the
+      group and the USB ID. The whole sweep (2413 checks) found only the preview's
+      `/favicon.ico` 404s in the local Chromium, as before; it ran before What's new's 2.6.5
+      text was added, which CI's sweep covers.
+- [ ] **CI**.
+- [ ] **2.6.5 released**: on the owner's "release 2.6.5".
+- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 steps 4 to 6:
+      the RK61's red, its pace, whether it keeps each colour after unplugging, and its rainbow.
+      If it keeps them, the pace stays; if not, it can go up.
 
 ## Risks
 

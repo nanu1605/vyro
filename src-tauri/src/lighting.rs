@@ -28,6 +28,13 @@
 //! service: when it changes (at most 10 a second) and at least once a second, or the service puts
 //! them back. OpenRGB's MSI motherboard is then neither listed nor driven, as the two would fight
 //! for its controller, and MSI Center is not named as a program taking the lights.
+//!
+//! A Royal Kludge keyboard (2.6.5, `lighting::royal`): lit by the app itself over its USB cable,
+//! looked for every 10 s. Careful first: a colour every 2 s at most, and only when the screen's
+//! colour has changed, until the field check shows whether the keyboard keeps each one. Its own
+//! effect cannot be read, so its rainbow is what lighting off, unticking, closing or the next
+//! start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
+//! read) that nothing lights are named in the view, while OpenRGB answers.
 
 use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -41,10 +48,11 @@ use clokrix_core::lighting::colour::{Picker, Rgb8, Target, Thumb};
 use clokrix_core::lighting::mystic::{self, MysticState, MysticStatus};
 use clokrix_core::lighting::openrgb::{Client, Controller, PORT};
 use clokrix_core::lighting::others::{OtherLighting, MSI_CENTER};
+use clokrix_core::lighting::royal::{self, Found, Look, Pace};
 use clokrix_core::lighting::setup::{self, Next};
 use clokrix_core::lighting::{
-    self, device_id, info, interval, is_msi, is_msi_board, restore_mode, saved_mode, LightDevice,
-    LightLink, LightingSettings, LightingStatus, SavedMode, SetupStep, ZoneSize,
+    self, device_id, info, interval, is_msi, is_msi_board, location_ids, restore_mode, saved_mode,
+    LightDevice, LightLink, LightingSettings, LightingStatus, SavedMode, SetupStep, ZoneSize,
 };
 use clokrix_core::{files, lock};
 use serde::{Deserialize, Serialize};
@@ -77,6 +85,9 @@ const MYSTIC_KEEP: Duration = Duration::from_secs(1);
 struct Stored {
     settings: LightingSettings,
     saved: Vec<SavedMode>,
+    /// Royal Kludge keyboards left in Clokrix's colour (2.6.5), by [`royal::device_id`]: their
+    /// rainbow goes back on at the next start after a crash.
+    royal: Vec<String>,
 }
 
 pub struct LightingState {
@@ -188,17 +199,24 @@ pub fn start(app: &AppHandle) {
     let Some(state) = app.try_state::<LightingState>() else {
         return;
     };
-    if !lock(&state.stored).saved.is_empty() {
+    let noted = {
+        let s = lock(&state.stored);
+        !s.saved.is_empty() || !s.royal.is_empty()
+    };
+    if noted {
         let app = app.clone();
         let spawned = std::thread::Builder::new()
             .name("clokrix-lighting-restore".into())
             .spawn(move || {
                 if let Some(state) = app.try_state::<LightingState>() {
-                    if let Ok(mut c) = Client::connect(openrgb()) {
-                        if let Ok(devices) = c.controllers() {
-                            restore_all(&state, &mut c, &devices, None);
+                    if !lock(&state.stored).saved.is_empty() {
+                        if let Ok(mut c) = Client::connect(openrgb()) {
+                            if let Ok(devices) = c.controllers() {
+                                restore_all(&state, &mut c, &devices, None);
+                            }
                         }
                     }
+                    royal_after_crash(&app, &state);
                 }
                 resume(&app);
             });
@@ -433,6 +451,215 @@ fn mystic_picked(m: &MysticStatus, picked: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The Royal Kludge keyboards a crash left in Clokrix's colour: their rainbow back on, unless
+/// lighting is about to drive them again.
+fn royal_after_crash(app: &AppHandle, state: &LightingState) {
+    let settings = state.settings();
+    let driving = settings.on && crate::edition::full(app);
+    let noted = std::mem::take(&mut lock(&state.stored).royal);
+    let (keep, back): (Vec<String>, Vec<String>) = noted
+        .into_iter()
+        .partition(|id| driving && settings.devices.contains(id));
+    let mut kept = keep;
+    if !back.is_empty() {
+        let found = royal_find(&mut Vec::new());
+        for id in back {
+            let mine: Vec<&Found> = found
+                .iter()
+                .filter(|f| royal::device_id(f.product) == id)
+                .collect();
+            if mine.is_empty() {
+                // Not plugged in now: next time.
+                kept.push(id);
+                continue;
+            }
+            for f in mine {
+                match royal_send(f, Look::Rainbow) {
+                    Ok(()) => log::info!("lighting: {id}: its rainbow back on after a crash"),
+                    Err(e) => log::info!("lighting: {id}: its rainbow not put back: {e}"),
+                }
+            }
+        }
+    }
+    lock(&state.stored).royal = kept;
+    state.save();
+}
+
+/// The Royal Kludge keyboards Clokrix drives, present now. Those of a driven model without the
+/// lighting report are logged when they change from `logged`.
+fn royal_find(logged: &mut Vec<String>) -> Vec<Found> {
+    #[cfg(windows)]
+    {
+        let (found, other) = royal::native::find();
+        if other != *logged {
+            for o in &other {
+                log::info!("lighting: Royal Kludge collection without the lighting report: {o}");
+            }
+            *logged = other;
+        }
+        found
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = logged;
+        Vec::new()
+    }
+}
+
+fn royal_send(f: &Found, look: Look) -> Result<(), String> {
+    #[cfg(windows)]
+    return royal::native::send(f, look);
+    #[cfg(not(windows))]
+    {
+        let _ = (f, look);
+        Ok(())
+    }
+}
+
+/// The Royal Kludge keyboards (2.6.5) in a run of the lighting thread.
+#[derive(Default)]
+struct Royal {
+    found: Vec<Found>,
+    /// Collections without the lighting report, as last logged.
+    logged: Vec<String>,
+    /// Each keyboard's pace, by path.
+    pace: HashMap<String, Pace>,
+    /// Keyboards in Clokrix's colour now, by path.
+    held: HashSet<String>,
+    /// What a keyboard last failed with, by path: logged once, and shown on its row.
+    failed: HashMap<String, String>,
+}
+
+impl Royal {
+    /// Looks for the keyboards again; those gone are forgotten.
+    fn look(&mut self) {
+        let found = royal_find(&mut self.logged);
+        if found != self.found {
+            for f in &found {
+                if !self.found.contains(f) {
+                    log::info!(
+                        "lighting: {} ({}) found",
+                        royal::model(royal::VENDOR, f.product).unwrap_or("Royal Kludge"),
+                        royal::ids(f.product)
+                    );
+                }
+            }
+        }
+        let paths: HashSet<&String> = found.iter().map(|f| &f.path).collect();
+        self.pace.retain(|p, _| paths.contains(p));
+        self.held.retain(|p| paths.contains(p));
+        self.failed.retain(|p, _| paths.contains(p));
+        self.found = found;
+    }
+
+    /// Any found keyboard is picked.
+    fn wanted(&self, picked: &[String]) -> bool {
+        self.found
+            .iter()
+            .any(|f| picked.contains(&royal::device_id(f.product)))
+    }
+
+    /// The colour to each picked keyboard at its pace; those unpicked, their rainbow back on.
+    fn drive(&mut self, state: &LightingState, picked: &[String], colour: Option<Rgb8>) {
+        let now = Instant::now();
+        for f in self.found.clone() {
+            let id = royal::device_id(f.product);
+            if !picked.contains(&id) {
+                if self.held.contains(&f.path) {
+                    self.back(state, &f);
+                }
+                // Unticked, it can be ticked again to try afresh.
+                self.failed.remove(&f.path);
+                continue;
+            }
+            let Some(colour) = colour else { continue };
+            let pace = self.pace.entry(f.path.clone()).or_default();
+            if !pace.due(colour, now) {
+                continue;
+            }
+            // Paced on failures too: a refusing keyboard is not asked many times a second.
+            pace.sent(colour, now);
+            match royal_send(&f, Look::Steady(colour)) {
+                Ok(()) => {
+                    if self.held.insert(f.path.clone()) {
+                        log::info!("lighting: {id}: in the screen's colour");
+                        let noted = {
+                            let mut s = lock(&state.stored);
+                            let new = !s.royal.contains(&id);
+                            if new {
+                                s.royal.push(id.clone());
+                            }
+                            new
+                        };
+                        if noted {
+                            state.save();
+                        }
+                    }
+                    self.failed.remove(&f.path);
+                }
+                Err(e) => {
+                    if self.failed.get(&f.path) != Some(&e) {
+                        log::info!("lighting: {id}: the colour did not reach it: {e}");
+                        self.failed.insert(f.path.clone(), e);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Its rainbow back on.
+    fn back(&mut self, state: &LightingState, f: &Found) {
+        let id = royal::device_id(f.product);
+        match royal_send(f, Look::Rainbow) {
+            Ok(()) => log::info!("lighting: {id}: its rainbow back on"),
+            Err(e) => log::info!("lighting: {id}: its rainbow not put back: {e}"),
+        }
+        self.held.remove(&f.path);
+        self.pace.remove(&f.path);
+        let others = self
+            .found
+            .iter()
+            .any(|o| o.path != f.path && self.held.contains(&o.path) && o.product == f.product);
+        if !others {
+            lock(&state.stored).royal.retain(|r| *r != id);
+            state.save();
+        }
+    }
+
+    /// Every keyboard in Clokrix's colour, its rainbow back on.
+    fn release(&mut self, state: &LightingState) {
+        for f in self.found.clone() {
+            if self.held.contains(&f.path) {
+                self.back(state, &f);
+            }
+        }
+    }
+
+    /// The keyboards as the view lists them, each model once.
+    fn listed(&self, picked: &[String]) -> Vec<LightDevice> {
+        let mut seen = HashSet::new();
+        self.found
+            .iter()
+            .filter(|f| seen.insert(f.product))
+            .filter_map(|f| {
+                let mut d = royal::info(f.product, picked)?;
+                if let Some(e) = self
+                    .found
+                    .iter()
+                    .filter(|o| o.product == f.product)
+                    .find_map(|o| self.failed.get(&o.path))
+                {
+                    // Flagged as not following, as MSI Center's refused lights are; it can be
+                    // unticked, and is tried again at its pace.
+                    d.direct = false;
+                    d.note = Some(format!("Clokrix's colour did not reach it ({e})"));
+                }
+                Some(d)
+            })
+            .collect()
+    }
+}
+
 /// Whether a game is in front (for the Auto speed).
 fn game_in_front(app: &AppHandle) -> bool {
     crate::gaming::game_in_front(app)
@@ -468,6 +695,10 @@ fn run(app: &AppHandle) {
     let mut mystic = MysticStatus::default();
     let mut mystic_sent: Option<(Vec<String>, Rgb8, Instant)> = None;
     let mut mystic_failed: Option<String> = None;
+    // Royal Kludge keyboards (2.6.5): looked for then; the keyboards and mice nothing lights.
+    let mut royal = Royal::default();
+    let mut royal_at = Instant::now();
+    let mut unlit: Vec<lighting::UnlitDevice> = Vec::new();
     let mut picker = Picker::new();
     let mut target: Option<Target> = None;
     let mut stepped = Instant::now();
@@ -615,6 +846,23 @@ fn run(app: &AppHandle) {
             }
         }
 
+        // Royal Kludge keyboards, and the keyboards and mice nothing lights (named while OpenRGB
+        // answers, as its devices count among those lit).
+        if tick >= royal_at {
+            royal_at = tick + REREAD;
+            royal.look();
+            unlit = if client.is_some() {
+                let reached: HashSet<String> = devices
+                    .iter()
+                    .filter_map(|d| location_ids(&d.location))
+                    .chain(royal.found.iter().map(|f| royal::ids(f.product)))
+                    .collect();
+                lighting::unlit(&crate::device_watch::last(app), &reached)
+            } else {
+                Vec::new()
+            };
+        }
+
         // The owner's Set: a header's LED count, then the device read again for its new count.
         if let Some(c) = client.as_mut().filter(|_| !lock(&state.sizes).is_empty()) {
             let asked = std::mem::take(&mut *lock(&state.sizes));
@@ -742,13 +990,17 @@ fn run(app: &AppHandle) {
                         .map(|a| mystic::info(a, &settings.devices)),
                 );
             }
+            status.devices.extend(royal.listed(&settings.devices));
+            status.unlit.clone_from(&unlit);
         }
 
         // The screen: looked at only while a device takes its colour, or the view shows it.
         let mut thumb: Option<Thumb> = None;
         let mut held: Option<String> = None;
-        let wanted =
-            !direct.is_empty() || !to_mystic.is_empty() || Instant::now() < *lock(&state.watched);
+        let wanted = !direct.is_empty()
+            || !to_mystic.is_empty()
+            || royal.wanted(&settings.devices)
+            || Instant::now() < *lock(&state.watched);
         let yielded = *lock(&state.yielded) == Some(settings.monitor);
         if !wanted {
             #[cfg(windows)]
@@ -884,6 +1136,8 @@ fn run(app: &AppHandle) {
                 }
             }
         }
+        // Royal Kludge keyboards picked: the colour at their careful pace; unpicked, rainbow.
+        royal.drive(&state, &settings.devices, colour);
         {
             let mut status = lock(&state.status);
             status.colour = colour;
@@ -903,6 +1157,7 @@ fn run(app: &AppHandle) {
             let _ = api.mystic_release();
         }
     }
+    royal.release(&state);
     state.holding.store(false, Ordering::SeqCst);
     log::info!("lighting: off");
 }

@@ -12,7 +12,7 @@ mod bounded;
 mod control;
 pub mod hid;
 #[cfg(windows)]
-mod hid_win;
+pub(crate) mod hid_win;
 #[cfg(any(windows, test))]
 mod watch;
 #[cfg(windows)]
@@ -176,6 +176,9 @@ pub struct DeviceInfo {
     pub parent: Option<String>,
     /// Connect and Disconnect, for a paired Bluetooth device.
     pub control: Option<Control>,
+    /// Its vendor and product ids as "VVVV:PPPP" in hex (USB's, or Bluetooth's), where Windows
+    /// gives them (2.6.5: Lighting names the keyboards and mice it cannot light by them).
+    pub ids: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -798,7 +801,7 @@ fn charge_battery(c: Option<hid::Charge>, source: BatterySource) -> Option<Batte
 
 /// A controller's vendor and product from its hardware ids: "VID_045E&PID_0B12" (USB and HID)
 /// or "VID&02045e_PID&0b13" (Bluetooth, with a two-digit source before the vendor).
-fn vid_pid(ids: &[String]) -> Option<(u16, u16)> {
+pub fn vid_pid(ids: &[String]) -> Option<(u16, u16)> {
     let hex = |s: &str| u16::from_str_radix(s.get(..4)?, 16).ok();
     ids.iter().find_map(|id| {
         let id = id.to_ascii_uppercase();
@@ -810,6 +813,11 @@ fn vid_pid(ids: &[String]) -> Option<(u16, u16)> {
         let at = id.find("PID_").or_else(|| id.find("PID&"))?;
         Some((vid, hex(&id[at + 4..])?))
     })
+}
+
+/// Vendor and product ids as the views show them: "VVVV:PPPP", in hex.
+pub fn ids_text((vendor, product): (u16, u16)) -> String {
+    format!("{vendor:04X}:{product:04X}")
 }
 
 /// A Bluetooth device's audio connection is what Settings connects and disconnects; anything
@@ -947,7 +955,12 @@ pub fn build(raw: &Raw) -> Devices {
             .then(|| nodes.iter().filter_map(|n| n.problem).find(|p| *p != 0))
             .flatten();
         let lname = name.to_ascii_lowercase();
+        let hardware: Vec<String> = nodes
+            .iter()
+            .flat_map(|n| n.hardware_ids.iter().cloned())
+            .collect();
         devices.push(DeviceInfo {
+            ids: vid_pid(&hardware).map(ids_text),
             id: key(&id),
             wireless: bluetooth || kind == DeviceKind::Receiver || lname.contains("wireless"),
             name,
@@ -1001,6 +1014,7 @@ pub fn build(raw: &Raw) -> Devices {
             problem: None,
             parent: Some(receiver),
             control: None,
+            ids: None,
         });
     }
 
@@ -1054,6 +1068,7 @@ pub fn build(raw: &Raw) -> Devices {
                 problem: None,
                 parent: None,
                 control: None,
+                ids: p.ids.map(ids_text),
             });
         }
     }

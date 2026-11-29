@@ -476,6 +476,28 @@ async function sweepLighting(browser, theme, width) {
     .catch(() => problem(at('Lighting, through MSI Center'), 'the steps do not end in "follow the screen"'));
   await axe(page, at('Lighting, through MSI Center'));
   await noSidewaysScroll(page, at('Lighting, through MSI Center'));
+
+  // 2.6.5: the owner's Royal Kludge RK61, lit by Clokrix itself, and the keyboards and mice
+  // nothing lights, named with their USB ids.
+  await page.goto(`${BASE}/?royal`);
+  await page.waitForTimeout(1200);
+  await tab(page, 'Lighting');
+  await page.getByRole('switch', { name: "Light my devices with the screen's colour" }).check();
+  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*every 2 seconds at most/ });
+  checks++;
+  await rk.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, Royal Kludge'), 'the RK61 is not listed with its pace'));
+  await rk.check();
+  checks++;
+  if (!(await rk.isChecked())) problem(at('Lighting, Royal Kludge'), 'the RK61 does not stay ticked');
+  checks++;
+  if ((await page.getByText('By Clokrix itself').count()) === 0) problem(at('Lighting, Royal Kludge'), 'its group is not named');
+  checks++;
+  await page
+    .getByText('USB ID 1A2C:0042', { exact: false })
+    .waitFor({ timeout: 3000 })
+    .catch(() => problem(at('Lighting, not lit yet'), 'a mouse nothing lights is not named with its USB ID'));
+  await axe(page, at('Lighting, Royal Kludge'));
+  await noSidewaysScroll(page, at('Lighting, Royal Kludge'));
   await ctx.close();
 }
 

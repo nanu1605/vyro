@@ -5,6 +5,7 @@ import type { MysticStatus } from "./MysticStatus";
 import type { OtherLighting } from "./OtherLighting";
 import type { Rgb8 } from "./Rgb8";
 import type { SetupStep } from "./SetupStep";
+import type { UnlitDevice } from "./UnlitDevice";
 
 /**
  * What the Lighting view shows.
@@ -46,4 +47,8 @@ msiCenter: boolean,
 /**
  * OpenRGB lists an MSI device (2.6.4: likewise).
  */
-msiDevice: boolean, };
+msiDevice: boolean, 
+/**
+ * Keyboards and mice Windows lists that nothing here lights (2.6.5).
+ */
+unlit: Array<UnlitDevice>, };

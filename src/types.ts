@@ -248,3 +248,4 @@ export type { SetupStep } from './bindings/SetupStep';
 export type { LightSpeed } from './bindings/LightSpeed';
 export type { NoColour } from './bindings/NoColour';
 export type { Rgb8 } from './bindings/Rgb8';
+export type { UnlitDevice } from './bindings/UnlitDevice';

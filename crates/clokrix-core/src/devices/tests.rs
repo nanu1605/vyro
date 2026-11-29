@@ -1199,3 +1199,30 @@ fn one_action_per_device_in_a_while() {
     assert!(t.allow("b", now + Duration::from_secs(1)));
     assert!(t.allow("a", now + Throttle::GAP));
 }
+
+#[test]
+fn a_usb_device_carries_its_vendor_and_product_ids() {
+    // The owner's RK61 (2.6.5): Lighting names it by these when nothing lights it.
+    let mut usb = node("k", "USB", "USB");
+    usb.hardware_ids = vec![
+        "USB\\VID_258A&PID_004A&REV_0105".into(),
+        "USB\\VID_258A&PID_004A".into(),
+    ];
+    let keys = node("k", "Keyboard", "HID");
+    let d = one(&Raw {
+        containers: vec![container("k", "RK61")],
+        nodes: vec![usb, keys],
+        ..Raw::default()
+    });
+    assert_eq!(
+        (d.kind, d.ids.as_deref()),
+        (DeviceKind::Keyboard, Some("258A:004A"))
+    );
+    // Without hardware ids, none.
+    let d = one(&Raw {
+        containers: vec![container("k", "Keyboard")],
+        nodes: vec![node("k", "Keyboard", "HID")],
+        ..Raw::default()
+    });
+    assert_eq!(d.ids, None);
+}
