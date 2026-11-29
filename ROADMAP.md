@@ -5795,8 +5795,11 @@ Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
       tests, and the accessibility sweep. Its new MSI Center pass sets up MSI lighting in the
       preview, sees "MSI Center answers" and ticks JRAINBOW1. Its only problems were the
       preview's `/favicon.ico` 404s in the local Chromium, as in 2.6.3.
-- [ ] **CI**.
-- [ ] **2.6.4 released**: on the owner's "release 2.6.4".
+- [x] **CI** (run 46235508602 on 6a0b12f, every job green): Windows clippy, core, service and
+      app tests, the installer's clean install with the service's probe (protocol 16), the
+      upgrade, and OpenRGB's set-up as before. Its runner has no MSI Center, so MSI's kit is
+      tried only in the field check.
+- [ ] **2.6.4 released**: on the owner's "release 2.6.4", and only once MSI's kit is pinned.
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
 ## Risks
