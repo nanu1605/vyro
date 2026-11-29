@@ -143,6 +143,7 @@ pub fn run(
                 poller: PollerConfig::default(),
                 fan_control: true,
                 gpu_tune: true,
+                mystic: true,
             },
             providers,
             clients,

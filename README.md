@@ -12,9 +12,9 @@ third-party monitoring app or library).
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 2.6.3. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
+**Status:** 2.6.4. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
 mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
-sets up for you; and [the phone
+sets up for you, or from 2.6.4 through MSI Center's Mystic Light; and [the phone
 wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with pedals that the PC plays
 as an Xbox controller in driving games. New in 2.2: the new name, Clokrix, and its logo; an
 installed Vyro updates to it and keeps its settings and history ([the relay](docs/remote.md#the-relays-new-address-22) has
@@ -123,6 +123,11 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   them; Clokrix never stops another program itself. A board's header for fans or a strip has
   no LEDs, and stays dark, until its LED count is set: from 2.6.3 type it in the Lighting view
   and press Set (OpenRGB keeps it, as its own Edit Zone does).
+- **Through MSI Center** (2.6.4): where OpenRGB's colours don't reach MSI lights but MSI
+  Center's Mystic Light does, the Lighting view offers Set up MSI lighting. Clokrix's service
+  then downloads MSI's own lighting kit from MSI once, checks it is exactly the file Clokrix
+  knows, and lights the areas you tick through MSI Center, which must be installed with Mystic
+  Light. Each goes back to its own Mystic Light effect when lighting stops.
 - **Set up OpenRGB** (2.6.1): without OpenRGB on the PC, the Lighting view offers to set it up.
   Clokrix then downloads OpenRGB 1.1's own installer from its release page, checks it is exactly
   the file Clokrix knows (its SHA-256), and installs it after one Windows prompt for an

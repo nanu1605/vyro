@@ -60,7 +60,7 @@ P11, driver part) are replaced by **PawnIO** — see decisions 10–11 and the P
 | 43 | Settings sections in a window | A section named in Settings' list opens in a centred window over the page, growing out of its name and shrinking back into it; Ctrl K and the links that name a section open it the same way (2.5; the owner, 2026-11-13: "That section should pop out of the screen also add animations to it", and chose the centred window) | decided |
 | 44 | Glass | Every theme turns to iOS-like glass: see-through panes over a more colourful wash, lit along their top edge, with layers that float over content (menus, toasts, the top bar, the phone's bars and sheets) frosting what is under them, and windows solid panes lit the same way (decision 45); cards do not blur, since the soft wash under them would look the same. On Windows 11 (build 22523 and later) the window itself turns see-through, with Windows' Acrylic frosting the desktop behind it; AMOLED's black stays black. Settings → Appearance → Glass effects, on by default, turns it off, as do Windows' Transparency effects and a system's request for less transparency; off is 2.4's look exactly. Desktop widgets, the game overlay, the phone app, the LAN page and the checkout page take it too (2.5; the owner, 2026-11-14: "Add IOS like glass effect in whole clokrix including relay, which will make clokrix to look premium.", and chose the see-through window on Windows 11 and all six themes with a switch) | decided |
 | 45 | Settings as tiles | Settings is a search box and six tiles (Appearance; Gaming and overlay; Phone and remote; Startup and units; Updates; Clokrix Pro), each saying its state in a line; a tile opens its group in decision 43's window, grown out of the tile. The search finds any one setting by its name or a word it goes by, and opens its window on it, ringed; Ctrl K too. A setting says what it does in a line, the rest behind "More"; the less used ones are under "Advanced"; Phone and remote is in tabs. Windows (every dialog) are solid panes with glass's sheen and lit edge, frosting nothing: the blur was redone at every frame they grew (2.5; the owner, 2026-11-15: "The settings pop out animation is very laggy." and "The setting page attached in the screenshot has too much on the page which makes the settings page very user-unfriendly. Please share ideas to make it more user-friendly.", and chose tiles that pop out with all four tidy-ups: six groups, shorter text, the advanced parts folded, search). The tiles fill the page's width, 3, 2 or 1 across by the page's own width, and grow a little on a wide screen (the owner, the same day: "the settings page is now good but the cards are in the left aligned which does not look good, make the cards size dynamic so they covers the screen according to the screen size.", and chose "Fill the width") | decided |
-| 46 | Ambient lighting through OpenRGB | The owner's RGB devices take the colour glowing most on the screen (2.6; the owner, 2026-11-27: "Whatever is glowing in the screen, the most the RGB of the keyboard or mouse or any other devices which is connected to the computer, should change automatically with the colour which is glowing most on the screen. Clokrix should intelligently figure out which colour is glowing the most or which colour to send to the devices", and chose OpenRGB). Clokrix drives them through OpenRGB, never bundled. From 2.6.1 Clokrix sets OpenRGB up when the owner asks (the owner, 2026-11-27: "install OpenRGB  with the installer", choosing to download it at set-up): OpenRGB's own official installer, downloaded from its release page by the Lighting view's Set up OpenRGB, checked against a pinned SHA-256 and run with one administrator prompt; its service then runs the SDK server on 127.0.0.1 only. Clokrix talks to it with a client of its own written from OpenRGB's protocol document, no GPL code copied: Direct mode only, never save-mode, each device's mode put back when lighting stops. The screen is captured only while lighting is on, made small on the GPU and kept as one colour in memory; a phone screen session on the same monitor takes it over. Another lighting program that takes the lights back is named in the Lighting view, with how to stop it, while it runs; Clokrix never stops or changes it (2.6.2; the owner, 2026-11-28: "lights are not working", with MSI Center's Mystic Light on the PC, and chose "Name it, I close it"). A board's header for fans or a strip gets its LED count from Clokrix only when the owner types it and presses Set in the Lighting view: kept within the zone's bounds and sent as OpenRGB's own resize request, which OpenRGB keeps in its settings (2.6.3; the owner, 2026-11-28: "i uninstalled msi center then too openRGB not able change colors. There is no colors on the CPU.", and chose "Clokrix sets it (Recommended)"). Clokrix Pro | decided |
+| 46 | Ambient lighting through OpenRGB | The owner's RGB devices take the colour glowing most on the screen (2.6; the owner, 2026-11-27: "Whatever is glowing in the screen, the most the RGB of the keyboard or mouse or any other devices which is connected to the computer, should change automatically with the colour which is glowing most on the screen. Clokrix should intelligently figure out which colour is glowing the most or which colour to send to the devices", and chose OpenRGB). Clokrix drives them through OpenRGB, never bundled. From 2.6.1 Clokrix sets OpenRGB up when the owner asks (the owner, 2026-11-27: "install OpenRGB  with the installer", choosing to download it at set-up): OpenRGB's own official installer, downloaded from its release page by the Lighting view's Set up OpenRGB, checked against a pinned SHA-256 and run with one administrator prompt; its service then runs the SDK server on 127.0.0.1 only. Clokrix talks to it with a client of its own written from OpenRGB's protocol document, no GPL code copied: Direct mode only, never save-mode, each device's mode put back when lighting stops. The screen is captured only while lighting is on, made small on the GPU and kept as one colour in memory; a phone screen session on the same monitor takes it over. Another lighting program that takes the lights back is named in the Lighting view, with how to stop it, while it runs; Clokrix never stops or changes it (2.6.2; the owner, 2026-11-28: "lights are not working", with MSI Center's Mystic Light on the PC, and chose "Name it, I close it"). A board's header for fans or a strip gets its LED count from Clokrix only when the owner types it and presses Set in the Lighting view: kept within the zone's bounds and sent as OpenRGB's own resize request, which OpenRGB keeps in its settings (2.6.3; the owner, 2026-11-28: "i uninstalled msi center then too openRGB not able change colors. There is no colors on the CPU.", and chose "Clokrix sets it (Recommended)"). Where OpenRGB's colours don't reach MSI lights, Clokrix lights them through MSI Center's Mystic Light (2.6.4; the owner, 2026-11-29: "openRGB Still can't change the color neither clokrix. Is there any other option to achieve this?", and chose "Through MSI Center (Recommended)"): MSI's own Mystic Light kit, downloaded from MSI only when the owner presses Set up MSI lighting, checked against pinned SHA-256s and kept in the service's data folder, nothing of it shipped. The service runs it, as it needs administrator rights, and drives only the areas ticked: Steady, at most 10 colours a second, each area's style and colour put back when lighting stops, the app is silent for 5 s, or the service stops or restarts after a crash. If MSI's kit does not answer from the service, nothing more is built until the owner's field check shows why. Clokrix Pro | decided |
 | 47 | The phone wheel | A phone the owner allowed ("Steers games", off by default, set on the PC) steers games as an Xbox 360 controller (2.6; the owner, 2026-11-27: "can we use the mobile phones gyro behaviour and drive any driving games like Euro truck simulator 2 or Snowrunner, etc using a phone just like it's a Moza wheel? Also there should be no lag.", and chose ViGEmBus installed on first use). Its packets go only over the direct connection, unordered and never resent; the relay is too slow and never carries them. ViGEmBus's signed installer comes in the MSI and runs only when the owner sets the wheel up on the PC, with one administrator prompt there, never from the phone; Clokrix talks to it with a client of its own, and the controller exists only while a phone steers. Clokrix Pro | decided |
 | 48 | The owner's dashboard | The owner sees every key on the website's `/dashboard`, signed in with the key page's passkeys (2.6; the owner, 2026-11-27: "Make an admin panel dashboard where i can see keys which are currently in use and also including the system the key is in use and names of the person who owns that key. I need a full dashboard."). The buyer's name is asked at checkout and goes to Razorpay with the order; the dashboard reads names, emails and phones from Razorpay as it opens and the website never keeps them. A 2.6 app tells the checkout its PC's name, processor, graphics card and Windows and Clokrix versions, which the ledger keeps for that key's PC only. The owner can cancel a key (its PC turns Free at its next weekly check), restore one they cancelled, free one from its PC, name it, and give one to a named person | decided |
 
@@ -5718,8 +5718,75 @@ runs a 2.6.2 build and the updater offers only a higher version. On `claude/vyro
 - [x] **CI** (run 46122713913 on 3acf67f, every job green): the Windows job's clippy, core and
       app tests, install checks and OpenRGB set-up as before. Its runner has no RGB devices, so
       a real header is set only in the field check.
-- [ ] **2.6.3 released**: on the owner's "release 2.6.3".
+- [ ] **Released within 2.6.4**: 2.6.3 is not released on its own.
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 3.
+
+### 2.6.4 — through MSI Center
+
+The owner (2026-11-29), after 2.6.3's advice:
+
+> openRGB Still can't change the color neither clokrix. Is there any other option to achieve
+> this?
+
+Their answers:
+- Could MSI Center's Mystic Light change the case fans before it was removed: "Yes, it changed
+  them".
+- The fans while the PC starts, before Windows: "Dark all the time".
+- The case's LED button: "Button changes them".
+- How Clokrix should drive them: "Through MSI Center (Recommended)" (decision 46).
+
+What that means, and what was found:
+- **The fans' wiring:** they run on the case's own hub, which the button drives. Its 3-pin cable
+  reaches the board's JARGB_V2 header, and in its sync mode the hub follows the board. Mystic
+  Light could set them, so the board's side works with MSI's own software.
+- **OpenRGB:** OpenRGB 1.1 finds the board's controller, but its colours don't reach the fans.
+  Its tracker has the same unresolved symptom on sibling MSI boards: #4968, PRO Z890-S WIFI
+  "detected, but cannot change color"; #3578; #4175.
+- **Windows' Dynamic Lighting:** MSI's page lists only some graphics cards; motherboards are
+  planned. It is no way today.
+- **MSI's Mystic Light SDK** (`MysticLight_SDK_x64.dll`), a separate download from MSI. It sets
+  styles and colours through MSI Center, and needs MSI Center with Mystic Light running and
+  administrator rights. Read for behaviour, no code copied, from meskill's mystic-light-sdk
+  README and RGB.NET.Devices.Msi, which use the same DLL.
+- **The risk:** nobody documents the kit called from a service. Developers also report its
+  device list timing out (-2) on some Mystic Light 3 boards. So every answer of MSI's kit is
+  logged, and the view says when it does not answer.
+
+The owner's steps meanwhile, in chat:
+1. Reinstall MSI Center with Mystic Light.
+2. Hold the case's LED button until the fans blink, to hand them back to the board.
+3. Set a colour in Mystic Light.
+4. Keep Clokrix's lighting off until 2.6.4.
+
+Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
+
+- [ ] **MSI's kit pinned**: download `https://download.msi.com/uti_exe/Mystic_light_SDK.zip`
+      once, pin its size and SHA-256 and its DLL's, and read its licence text. Blocked: this
+      session's network refuses `download.msi.com`. Until the pins are in, Set up MSI lighting
+      is refused before any download ("This version of Clokrix can't set up MSI lighting yet"),
+      and 2.6.4 is not released.
+- [x] **The service runs MSI's kit** (`lighting::mystic`):
+      - Set up MSI lighting downloads the kit, checks both pins and keeps only the DLL, in the
+        data folder.
+      - The DLL is checked again before it loads, by its full path, on a thread of its own.
+      - Each area's style and colour are noted (`mystic-saved.json`), then it is set to Steady
+        and takes the colour, at most 10 a second.
+      - They are put back on release, after 5 s without the app, at the service's stop, or at
+        its next start after a crash.
+      - The pipe's protocol is 16: `MysticStatus`, `SetUpMystic`, `MysticColour` and
+        `MysticRelease`.
+- [x] **The app and the view:**
+      - Every 2 s the app asks the service about MSI Center.
+      - Where there are MSI lights (MSI Center runs, or OpenRGB lists an MSI device), the view
+        offers Set up MSI lighting, with what it downloads.
+      - While MSI Center answers, its areas are listed under Devices "through MSI Center", and
+        those ticked follow the screen.
+      - OpenRGB's MSI motherboard is then neither listed nor driven, so the two don't fight,
+        and MSI Center is no longer named as a program taking the lights.
+      - Lighting runs without OpenRGB.
+- [ ] **Locally** and **CI**, once pinned.
+- [ ] **2.6.4 released**: on the owner's "release 2.6.4".
+- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
 ## Risks
 

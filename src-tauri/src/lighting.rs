@@ -21,6 +21,13 @@
 //! set, so its lights stay dark. The owner types the count in the view and presses Set; the
 //! thread sends it to OpenRGB (within the zone's bounds), which keeps it, and reads the device
 //! again. A size set in OpenRGB itself tells no client, so the devices are read again every 10 s.
+//!
+//! MSI Center's Mystic Light (2.6.4, `lighting::mystic`): MSI's kit needs administrator rights,
+//! so the service runs it and the app asks the service for its areas every 2 s. While it answers,
+//! its areas are listed with OpenRGB's devices, and those picked get the colour through the
+//! service: when it changes (at most 10 a second) and at least once a second, or the service puts
+//! them back. OpenRGB's MSI motherboard is then neither listed nor driven, as the two would fight
+//! for its controller, and MSI Center is not named as a program taking the lights.
 
 use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -29,13 +36,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use clokrix_core::engine::EngineApi;
 use clokrix_core::lighting::colour::{Picker, Rgb8, Target, Thumb};
+use clokrix_core::lighting::mystic::{self, MysticState, MysticStatus};
 use clokrix_core::lighting::openrgb::{Client, Controller, PORT};
-use clokrix_core::lighting::others::OtherLighting;
+use clokrix_core::lighting::others::{OtherLighting, MSI_CENTER};
 use clokrix_core::lighting::setup::{self, Next};
 use clokrix_core::lighting::{
-    self, device_id, info, interval, restore_mode, saved_mode, LightLink, LightingSettings,
-    LightingStatus, SavedMode, SetupStep, ZoneSize,
+    self, device_id, info, interval, is_msi, is_msi_board, restore_mode, saved_mode, LightDevice,
+    LightLink, LightingSettings, LightingStatus, SavedMode, SetupStep, ZoneSize,
 };
 use clokrix_core::{files, lock};
 use serde::{Deserialize, Serialize};
@@ -56,6 +65,11 @@ const OTHERS: Duration = Duration::from_secs(10);
 const REREAD: Duration = Duration::from_secs(10);
 /// The owner's Sets waiting for the thread, at most.
 const SIZES: usize = 16;
+/// MSI Center's Mystic Light is asked about this often, through the service.
+const MYSTIC_LOOK: Duration = Duration::from_secs(2);
+/// The colour goes to MSI Center's areas at least this often: silent for 5 s, the service puts
+/// them back.
+const MYSTIC_KEEP: Duration = Duration::from_secs(1);
 
 /// What is kept: the settings, and the modes to put back.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -87,6 +101,8 @@ pub struct LightingState {
     fresh: AtomicBool,
     /// The owner's Sets of a header's LED count, for the thread to send (2.6.3).
     sizes: Mutex<Vec<ZoneSize>>,
+    /// MSI's kit was just set up: the thread asks about it at once (2.6.4).
+    mystic_look: AtomicBool,
 }
 
 impl LightingState {
@@ -110,6 +126,7 @@ impl LightingState {
             setting_up: Mutex::new(None),
             fresh: AtomicBool::new(false),
             sizes: Mutex::new(Vec::new()),
+            mystic_look: AtomicBool::new(false),
         }
     }
 
@@ -395,6 +412,25 @@ fn others_named(found: &[OtherLighting]) -> Vec<String> {
         .collect()
 }
 
+/// The engine: the service's, or the app's own (which has no MSI Center).
+fn engine(app: &AppHandle) -> Option<Arc<dyn EngineApi>> {
+    app.try_state::<crate::engine::Engine>()
+        .map(|e| Arc::clone(&e.api))
+}
+
+/// MSI Center's areas picked that take one colour, while it answers.
+fn mystic_picked(m: &MysticStatus, picked: &[String]) -> Vec<String> {
+    if m.state != MysticState::Answering {
+        return Vec::new();
+    }
+    m.areas
+        .iter()
+        .filter(|a| a.steady)
+        .map(|a| mystic::area_id(&a.kind, a.index))
+        .filter(|id| picked.contains(id))
+        .collect()
+}
+
 /// Whether a game is in front (for the Auto speed).
 fn game_in_front(app: &AppHandle) -> bool {
     crate::gaming::game_in_front(app)
@@ -423,6 +459,13 @@ fn run(app: &AppHandle) {
     // Devices in Direct now, and what each was last sent.
     let mut direct: HashSet<String> = HashSet::new();
     let mut sent: HashMap<String, (Rgb8, Instant)> = HashMap::new();
+    // OpenRGB's devices as the view lists them.
+    let mut listed: Vec<LightDevice> = Vec::new();
+    // MSI Center's Mystic Light: asked about then, as it was, and what its areas were last sent.
+    let mut mystic_at = Instant::now();
+    let mut mystic = MysticStatus::default();
+    let mut mystic_sent: Option<(Vec<String>, Rgb8, Instant)> = None;
+    let mut mystic_failed: Option<String> = None;
     let mut picker = Picker::new();
     let mut target: Option<Target> = None;
     let mut stepped = Instant::now();
@@ -435,10 +478,40 @@ fn run(app: &AppHandle) {
         let tick = Instant::now();
         let settings = state.settings();
 
+        // MSI Center's Mystic Light, through the service.
+        if tick >= mystic_at || state.mystic_look.swap(false, Ordering::SeqCst) {
+            mystic_at = tick + MYSTIC_LOOK;
+            let now =
+                engine(app).map_or_else(|| Ok(MysticStatus::default()), |api| api.mystic_status());
+            let now = now.unwrap_or_else(|e| {
+                if mystic_failed.as_deref() != Some(e.as_str()) {
+                    log::info!("lighting: MSI Center's Mystic Light: {e}");
+                    mystic_failed = Some(e);
+                }
+                MysticStatus::default()
+            });
+            if (now.state, &now.note) != (mystic.state, &mystic.note) {
+                log::info!(
+                    "lighting: MSI Center's Mystic Light: {:?}{}{}",
+                    now.state,
+                    now.note.as_deref().map_or("", |_| ": "),
+                    now.note.as_deref().unwrap_or("")
+                );
+            }
+            mystic = now;
+            lock(&state.status).mystic = mystic.clone();
+        }
+        let answering = mystic.state == MysticState::Answering;
+
         // Other lighting programs, which take the lights back: named, never touched.
         if tick >= others_at {
             others_at = tick + OTHERS;
-            let found = other_lighting();
+            let mut found = other_lighting();
+            let msi_center = found.iter().any(|o| o.name == MSI_CENTER);
+            // Where the service can drive through it, MSI Center is offered, not named.
+            if mystic.state != MysticState::NoService {
+                found.retain(|o| o.name != MSI_CENTER);
+            }
             let named = others_named(&found);
             if named != others_logged {
                 if named.is_empty() {
@@ -451,7 +524,9 @@ fn run(app: &AppHandle) {
                 }
                 others_logged = named;
             }
-            lock(&state.status).others = found;
+            let mut status = lock(&state.status);
+            status.others = found;
+            status.msi_center = msi_center;
         }
 
         // OpenRGB.
@@ -577,10 +652,24 @@ fn run(app: &AppHandle) {
             }
         }
 
-        // The devices picked, in Direct (their mode noted first); those unpicked, put back.
+        // The devices picked, in Direct (their mode noted first); those unpicked, put back. An MSI
+        // board is MSI Center's while it answers.
+        let boards: HashSet<String> = if answering {
+            devices
+                .iter()
+                .filter(|d| is_msi_board(d))
+                .map(device_id)
+                .collect()
+        } else {
+            HashSet::new()
+        };
         if let Some(c) = &mut client {
             let picked: HashSet<String> = settings.devices.iter().cloned().collect();
-            let unpicked: HashSet<String> = direct.difference(&picked).cloned().collect();
+            let unpicked: HashSet<String> = direct
+                .iter()
+                .filter(|d| !picked.contains(*d) || boards.contains(*d))
+                .cloned()
+                .collect();
             if !unpicked.is_empty() {
                 restore_all(&state, c, &devices, Some(&unpicked));
                 for d in &unpicked {
@@ -590,7 +679,7 @@ fn run(app: &AppHandle) {
             }
             for d in &devices {
                 let id = device_id(d);
-                if !picked.contains(&id) || direct.contains(&id) {
+                if !picked.contains(&id) || direct.contains(&id) || boards.contains(&id) {
                     continue;
                 }
                 let Some(m) = d.direct_mode() else { continue };
@@ -631,13 +720,33 @@ fn run(app: &AppHandle) {
             } else {
                 LightLink::NotRunning
             };
-            status.devices = devices.iter().map(|d| info(d, &settings.devices)).collect();
+            status.msi_device = devices.iter().any(is_msi);
+            listed = devices
+                .iter()
+                .filter(|d| !boards.contains(&device_id(d)))
+                .map(|d| info(d, &settings.devices))
+                .collect();
+        }
+        // The view's list: OpenRGB's devices, then MSI Center's areas.
+        let to_mystic = mystic_picked(&mystic, &settings.devices);
+        {
+            let mut status = lock(&state.status);
+            status.devices = listed.clone();
+            if answering {
+                status.devices.extend(
+                    mystic
+                        .areas
+                        .iter()
+                        .map(|a| mystic::info(a, &settings.devices)),
+                );
+            }
         }
 
         // The screen: looked at only while a device takes its colour, or the view shows it.
         let mut thumb: Option<Thumb> = None;
         let mut held: Option<String> = None;
-        let wanted = !direct.is_empty() || Instant::now() < *lock(&state.watched);
+        let wanted =
+            !direct.is_empty() || !to_mystic.is_empty() || Instant::now() < *lock(&state.watched);
         let yielded = *lock(&state.yielded) == Some(settings.monitor);
         if !wanted {
             #[cfg(windows)]
@@ -747,6 +856,32 @@ fn run(app: &AppHandle) {
                 sent.insert(id, (colour, Instant::now()));
             }
         }
+        // MSI Center's areas picked: the colour through the service, when it changes and at least
+        // once a second; none picked any more, back as they were.
+        if to_mystic.is_empty() {
+            if mystic_sent.take().is_some() {
+                if let Some(api) = engine(app) {
+                    let _ = api.mystic_release();
+                }
+            }
+        } else if let Some(colour) = colour {
+            let due = mystic_sent.as_ref().is_none_or(|(ids, was, at)| {
+                *ids != to_mystic
+                    || (*was != colour && at.elapsed() >= mystic::GAP)
+                    || at.elapsed() >= MYSTIC_KEEP
+            });
+            if let (true, Some(api)) = (due, engine(app)) {
+                match api.mystic_colour(to_mystic.clone(), colour) {
+                    Ok(()) => mystic_sent = Some((to_mystic, colour, Instant::now())),
+                    Err(e) => {
+                        if mystic_failed.as_deref() != Some(e.as_str()) {
+                            log::info!("lighting: MSI Center's Mystic Light: {e}");
+                            mystic_failed = Some(e);
+                        }
+                    }
+                }
+            }
+        }
         {
             let mut status = lock(&state.status);
             status.colour = colour;
@@ -760,6 +895,11 @@ fn run(app: &AppHandle) {
     // Every device back as it was.
     if let Some(c) = &mut client {
         restore_all(&state, c, &devices, None);
+    }
+    if mystic_sent.is_some() {
+        if let Some(api) = engine(app) {
+            let _ = api.mystic_release();
+        }
     }
     state.holding.store(false, Ordering::SeqCst);
     log::info!("lighting: off");
@@ -870,6 +1010,23 @@ pub async fn set_up_openrgb(app: AppHandle) -> Result<String, String> {
             Err(e)
         }
     }
+}
+
+/// "Set up MSI lighting" (2.6.4): the service downloads MSI's kit, checks it against its pin and
+/// keeps its DLL, in the background; the view sees how it went in the status.
+#[tauri::command]
+pub async fn set_up_mystic(app: AppHandle) -> Result<(), String> {
+    if !crate::edition::full(&app) {
+        return Err("Ambient lighting is part of Clokrix Pro.".into());
+    }
+    let api = engine(&app).ok_or("Clokrix is starting.")?;
+    tauri::async_runtime::spawn_blocking(move || api.set_up_mystic())
+        .await
+        .map_err(|e| e.to_string())??;
+    if let Some(state) = app.try_state::<LightingState>() {
+        state.mystic_look.store(true, Ordering::SeqCst);
+    }
+    Ok(())
 }
 
 /// The download, then the install.

@@ -77,6 +77,7 @@ fn engine(
             poller: PollerConfig::default(),
             fan_control: false,
             gpu_tune: false,
+            mystic: false,
         },
         vec![Box::new(SimProvider::new())],
         ClientPids::default(),

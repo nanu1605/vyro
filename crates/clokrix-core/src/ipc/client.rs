@@ -22,6 +22,8 @@ use crate::gpu_tune::{Settings as TuneSettings, Trial, TuneConfig, TuneEvent, Tu
 use crate::health::HealthEvent;
 use crate::history::WindowSeries;
 use crate::info::{DriveInfo, PawnIoStatus};
+use crate::lighting::colour::Rgb8;
+use crate::lighting::mystic::MysticStatus;
 use crate::profiles::Profile;
 use crate::{lock, HistoryRange, HistorySeries, SensorSnapshot, SensorTree, SnapshotSink};
 
@@ -489,6 +491,22 @@ impl EngineApi for RemoteEngine {
         })
     }
 
+    fn mystic_status(&self) -> Result<MysticStatus, String> {
+        self.call(&Request::MysticStatus)
+    }
+
+    fn set_up_mystic(&self) -> Result<(), String> {
+        self.call(&Request::SetUpMystic)
+    }
+
+    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String> {
+        self.call(&Request::MysticColour { areas, colour })
+    }
+
+    fn mystic_release(&self) -> Result<(), String> {
+        self.call(&Request::MysticRelease)
+    }
+
     /// Stops reconnecting; the service keeps running.
     fn shutdown(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);
@@ -536,6 +554,7 @@ mod tests {
                     },
                     fan_control: false,
                     gpu_tune: false,
+                    mystic: false,
                 },
                 vec![Box::new(SimProvider::with_seed(9))],
                 ClientPids::default(),

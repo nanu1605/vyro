@@ -49,23 +49,36 @@ About an hour.
    shows that many LEDs and the fans light in the screen's colour. In OpenRGB, the board's
    **Edit Zone** for that header shows the same count, and it stays after a restart. Change it
    there instead: Clokrix shows the new count within 10 s.
-4. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
+4. **Through MSI Center** (2.6.4), where OpenRGB's colours don't reach the fans:
+   1. Install MSI Center with Mystic Light in its Features. If the fans are on a case hub with
+      an LED button, hold it until they blink, so the hub follows the board. In Mystic Light, a
+      colour you pick lights the fans.
+   2. In Clokrix's Lighting view, "MSI Center is running" offers **Set up MSI lighting**. Press
+      it: "Downloading MSI's lighting kit…", then "MSI Center answers" with its lights (note
+      their names).
+   3. Under Devices, tick the board's headers "through MSI Center". The fans follow the screen
+      within a moment; Mystic Light shows them as Steady.
+   4. Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
+   5. If it says "MSI Center isn't answering", note its words and send
+      `C:\ProgramData\Clokrix\service.log`: its "mystic light" lines say what MSI's kit
+      answered.
+5. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
    "neon sign" will do), full screen: the devices go red within a moment. A grey document or the
    desktop with no colour: white (or Clokrix blue or off, as "When the screen has no colour"
    says).
-5. **A film** (Speed: Smooth or Auto): the devices follow the scenes without flicker or
+6. **A film** (Speed: Smooth or Auto): the devices follow the scenes without flicker or
    flashing, even in a film's fast cuts or explosions.
-6. **A game** (Speed: Auto): the devices follow quickly. Write down:
+7. **A game** (Speed: Auto): the devices follow quickly. Write down:
    - Clokrix's CPU use in Task Manager (Details, `clokrix.exe`), lighting on and then off;
    - the game's frame rate and its present mode (Clokrix's overlay, or PresentMon), lighting on
      and then off. They should be the same.
-7. **HDR**, if your monitor has it: Windows' HDR on, the same picture and film: the colours are
+8. **HDR**, if your monitor has it: Windows' HDR on, the same picture and film: the colours are
    the same as without HDR, not washed out.
-8. **A phone screen session** while lighting is on (the phone's Screen tab): the screen shows
+9. **A phone screen session** while lighting is on (the phone's Screen tab): the screen shows
    on the phone as before, and the devices keep following the screen. Stop it: lighting goes on.
-9. **Off.** Turn lighting off: every device goes back to the effect it had before. Turn it on
+10. **Off.** Turn lighting off: every device goes back to the effect it had before. Turn it on
    again and quit Clokrix from the tray: back to their effects again.
-10. **Memory devices** (RGB RAM sticks), if you have them: their colour changes a little more
+11. **Memory devices** (RGB RAM sticks), if you have them: their colour changes a little more
     slowly; the Dashboard's readings stay smooth.
 
 ## 2. The phone wheel

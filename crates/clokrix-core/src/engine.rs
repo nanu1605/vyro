@@ -25,6 +25,8 @@ use crate::health::{self, HealthEvent};
 use crate::history::WindowSeries;
 use crate::info::{DriveInfo, PawnIoStatus};
 use crate::intel::{Insights, Intel};
+use crate::lighting::colour::Rgb8;
+use crate::lighting::mystic::{self, Mystic, MysticStatus};
 use crate::poller::{EVENT_ALERT, EVENT_HEALTH};
 use crate::profiles::Profile;
 use crate::sio::control;
@@ -173,6 +175,16 @@ pub trait EngineApi: Send + Sync {
     fn gpu_trial(&self, trial: Option<Trial>) -> Result<(), String>;
     /// How a stability test went; settings that passed are kept as tested.
     fn gpu_tested(&self, settings: TuneSettings, passed: bool, note: String) -> Result<(), String>;
+    /// MSI Center's Mystic Light (2.6.4): where MSI's kit is, and its areas while it answers.
+    /// Only the service runs it; the app's own engine says there is no service.
+    fn mystic_status(&self) -> Result<MysticStatus, String>;
+    /// Downloads MSI's kit, checks it against its pin and keeps its DLL, in the background.
+    fn set_up_mystic(&self) -> Result<(), String>;
+    /// `colour` on the areas named by `mystic::area_id`. The app sends it at least once a second
+    /// while lighting is on; silent for 5 s, every area goes back.
+    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String>;
+    /// Every area back in its own style and colour.
+    fn mystic_release(&self) -> Result<(), String>;
     /// Stops polling and flushes history. Safe to call more than once.
     fn shutdown(&self);
 }
@@ -187,6 +199,9 @@ pub struct EngineConfig {
     pub fan_control: bool,
     /// Tune the GPU (the service only).
     pub gpu_tune: bool,
+    /// Drive lights through MSI Center's Mystic Light (2.6.4; the service only: MSI's kit needs
+    /// administrator rights).
+    pub mystic: bool,
 }
 
 /// The engine running in this process.
@@ -202,6 +217,7 @@ pub struct LocalEngine {
     tune: Arc<TuneControl>,
     intel: Arc<Intel>,
     bluetooth: crate::devices::Throttle,
+    mystic: Option<Mystic>,
 }
 
 impl LocalEngine {
@@ -260,6 +276,10 @@ impl LocalEngine {
             tune,
             intel,
             bluetooth: crate::devices::Throttle::default(),
+            mystic: cfg
+                .mystic
+                .then(|| dir.map(|d| Mystic::new(d.to_owned(), mystic::Hooks::real())))
+                .flatten(),
         })
     }
 
@@ -792,16 +812,51 @@ impl EngineApi for LocalEngine {
         self.tune.tested(settings, passed, &note)
     }
 
+    fn mystic_status(&self) -> Result<MysticStatus, String> {
+        Ok(self
+            .mystic
+            .as_ref()
+            .map_or_else(MysticStatus::default, Mystic::status))
+    }
+
+    fn set_up_mystic(&self) -> Result<(), String> {
+        self.mystic
+            .as_ref()
+            .ok_or_else(|| NO_MYSTIC.to_owned())?
+            .set_up()
+    }
+
+    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String> {
+        self.mystic
+            .as_ref()
+            .ok_or_else(|| NO_MYSTIC.to_owned())?
+            .colour(&areas, colour)
+    }
+
+    fn mystic_release(&self) -> Result<(), String> {
+        if let Some(m) = &self.mystic {
+            m.release();
+        }
+        Ok(())
+    }
+
     fn shutdown(&self) {
         // Fans and the GPU first: back to the BIOS and to stock while the sensors still run.
+        // Lights through MSI Center back too.
         self.fans.shutdown();
         self.tune.shutdown();
+        if let Some(m) = &self.mystic {
+            m.shutdown();
+        }
         self.gaming.stop();
         if let Some(poller) = lock(&self.poller).take() {
             poller.stop();
         }
     }
 }
+
+/// Why MSI Center's lighting is refused without the service.
+const NO_MYSTIC: &str = "Lighting through MSI Center needs Clokrix's service: reinstall Clokrix.";
 
 impl Drop for LocalEngine {
     fn drop(&mut self) {
@@ -866,6 +921,7 @@ mod tests {
             poller: fast(),
             fan_control: false,
             gpu_tune: false,
+            mystic: false,
         };
         let engine = LocalEngine::start(
             cfg,

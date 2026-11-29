@@ -21,6 +21,16 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '2.6.4',
+    items: [
+      {
+        icon: 'lighting',
+        title: 'Light your fans through MSI Center',
+        text: 'Where OpenRGB’s colours don’t reach your MSI lights but MSI Center’s Mystic Light does, the Lighting view offers Set up MSI lighting. Clokrix downloads MSI’s own lighting kit once, checks it is the one it knows, and lights the headers you tick through MSI Center. They go back to your Mystic Light effect when lighting is off.',
+      },
+    ],
+  },
+  {
     version: '2.6.3',
     items: [
       {

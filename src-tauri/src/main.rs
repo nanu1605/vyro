@@ -238,6 +238,7 @@ fn main() {
             lighting::watch_lighting,
             lighting::set_up_openrgb,
             lighting::set_light_zone,
+            lighting::set_up_mystic,
             wheel::get_wheel_status,
             wheel::stop_wheel,
             wheel::set_wheel_options,

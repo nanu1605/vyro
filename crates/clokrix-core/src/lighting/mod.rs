@@ -1,6 +1,7 @@
 //! Ambient lighting (2.6): the colour glowing most on the screen ([`colour`]) on the keyboard,
-//! mouse and other RGB devices, through OpenRGB ([`openrgb`]). The app captures the screen and
-//! drives the lights; nothing of the screen leaves the PC, and it is kept only as one colour.
+//! mouse and other RGB devices, through OpenRGB ([`openrgb`]), and since 2.6.4 through MSI
+//! Center's Mystic Light ([`mystic`], in the service). The app captures the screen and drives the
+//! lights; nothing of the screen leaves the PC, and it is kept only as one colour.
 //!
 //! What may be written (docs/control-safety.md, "Lighting through OpenRGB"): only devices the
 //! owner picks, only in their "Direct" mode (colours sent, nothing saved to the device), at most
@@ -9,6 +10,7 @@
 //! back when lighting stops, Clokrix closes, or at the next start after a crash.
 
 pub mod colour;
+pub mod mystic;
 pub mod openrgb;
 pub mod others;
 pub mod setup;
@@ -118,6 +120,8 @@ pub struct LightDevice {
     /// Its headers for fans or strips, whose LED count is the owner's to set (2.6.3; at 0, none
     /// of their LEDs takes a colour): names and counts only.
     pub zones: Vec<LightZone>,
+    /// What drives it, when not OpenRGB: "MSI Center" (2.6.4, [`mystic`]).
+    pub through: Option<String>,
 }
 
 /// A zone whose LED count is the owner's to set: a board's header for fans or a strip (2.6.3).
@@ -162,6 +166,12 @@ pub struct LightingStatus {
     pub offer: Option<String>,
     /// Other lighting programs running, which take the lights back (2.6.2).
     pub others: Vec<others::OtherLighting>,
+    /// MSI Center's Mystic Light, through Clokrix's service (2.6.4).
+    pub mystic: mystic::MysticStatus,
+    /// MSI Center's Mystic Light runs on this PC (2.6.4: the view offers to drive through it).
+    pub msi_center: bool,
+    /// OpenRGB lists an MSI device (2.6.4: likewise).
+    pub msi_device: bool,
 }
 
 /// A device's lasting name: a hash of its name, maker and where it is, so the same device keeps
@@ -180,6 +190,20 @@ pub fn on_memory_bus(c: &Controller) -> bool {
     c.location
         .get(..3)
         .is_some_and(|l| l.eq_ignore_ascii_case("i2c"))
+}
+
+/// An MSI device, as OpenRGB names it (2.6.4).
+pub fn is_msi(c: &Controller) -> bool {
+    c.vendor.trim().eq_ignore_ascii_case("msi")
+        || c.name
+            .get(..4)
+            .is_some_and(|n| n.eq_ignore_ascii_case("msi "))
+}
+
+/// An MSI motherboard in OpenRGB, which MSI Center drives instead while it answers (2.6.4): the
+/// two would fight for its controller.
+pub fn is_msi_board(c: &Controller) -> bool {
+    c.kind == 0 && is_msi(c)
 }
 
 /// How often a device takes a colour at most.
@@ -235,6 +259,7 @@ pub fn info(c: &Controller, picked: &[String]) -> LightDevice {
                 max: z.max,
             })
             .collect(),
+        through: None,
     }
 }
 
@@ -324,6 +349,24 @@ mod tests {
         assert!(!on_memory_bus(&usb));
         assert!(interval(&usb) <= Duration::from_millis(34));
         assert!(!on_memory_bus(&device("")));
+    }
+
+    #[test]
+    fn knows_an_msi_board_from_openrgb_s_names() {
+        let mut b = parse_controller(&board(VERSION), 1, VERSION).unwrap();
+        let k = device("USB: 1-2");
+        assert!(!is_msi(&k) && !is_msi_board(&k));
+        b.vendor = "MSI".into();
+        assert!(is_msi(&b) && is_msi_board(&b));
+        b.vendor = "Micro-Star".into();
+        b.name = "MSI B650M GAMING PLUS WIFI (MS-7E24)".into();
+        assert!(is_msi_board(&b));
+        b.name = "MSIX Board".into();
+        assert!(!is_msi(&b));
+        let mut mouse = device("USB: 1-3");
+        mouse.name = "MSI Clutch GM41".into();
+        mouse.kind = 6;
+        assert!(is_msi(&mouse) && !is_msi_board(&mouse));
     }
 
     #[test]

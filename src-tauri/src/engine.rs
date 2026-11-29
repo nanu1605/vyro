@@ -346,6 +346,7 @@ fn start_local(app: &AppHandle, shown: &Arc<AtomicBool>) -> std::io::Result<Loca
             poller: PollerConfig::default(),
             fan_control: false,
             gpu_tune: false,
+            mystic: false,
         },
         providers,
         clients,

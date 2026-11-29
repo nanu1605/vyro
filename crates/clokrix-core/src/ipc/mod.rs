@@ -28,6 +28,7 @@ use crate::diag::DiagAppInfo;
 use crate::fan::FanConfig;
 use crate::gaming::{CaptureTarget, GameContext};
 use crate::gpu_tune::{Settings as TuneSettings, Trial, TuneConfig};
+use crate::lighting::colour::Rgb8;
 use crate::profiles::Profile;
 use crate::HistoryRange;
 
@@ -46,8 +47,9 @@ pub use transport::{connect, default_endpoint, Conn, Listener};
 /// `BenchmarkRun`, `DeleteBenchmark`. 13: diagnostics (P21): `RunDiagnostics`, `DiagnosticRuns`,
 /// `DiagnosticRun`, `DeleteDiagnostic`. 14: Bluetooth Disconnect (1.3): `BluetoothDisconnect`.
 /// 15: GPU tuning (1.6): `GpuTuneStatus`, `SetGpuTune`, `RestoreGpu`, `GpuTuneEvents`,
-/// `SetGpuTuneProfile`, `GpuTrial`, `GpuTested`, and `SensorSnapshot::gpu_tune`.
-pub const PROTOCOL_VERSION: u32 = 15;
+/// `SetGpuTuneProfile`, `GpuTrial`, `GpuTested`, and `SensorSnapshot::gpu_tune`. 16: lighting
+/// through MSI Center (2.6.4): `MysticStatus`, `SetUpMystic`, `MysticColour`, `MysticRelease`.
+pub const PROTOCOL_VERSION: u32 = 16;
 /// Windows service name (installed by the MSI).
 pub const SERVICE_NAME: &str = "ClokrixService";
 /// Largest request the server accepts (alert rules are the biggest, a few KB).
@@ -222,6 +224,15 @@ pub enum Request {
         passed: bool,
         note: String,
     },
+    MysticStatus,
+    SetUpMystic,
+    /// The colour on the areas named by `lighting::mystic::area_id`.
+    #[serde(rename_all = "camelCase")]
+    MysticColour {
+        areas: Vec<String>,
+        colour: Rgb8,
+    },
+    MysticRelease,
 }
 
 /// The answer to a [`Request`]: the method's result as JSON, or an error message.
@@ -316,6 +327,17 @@ mod tests {
         assert_eq!(
             json(&Request::SetPollInterval { millis: 500 }),
             r#"{"method":"setPollInterval","params":{"millis":500}}"#
+        );
+        assert_eq!(
+            json(&Request::MysticColour {
+                areas: vec!["mystic:MSI_MB:1".into()],
+                colour: Rgb8 { r: 1, g: 2, b: 3 }
+            }),
+            r#"{"method":"mysticColour","params":{"areas":["mystic:MSI_MB:1"],"colour":{"r":1,"g":2,"b":3}}}"#
+        );
+        assert_eq!(
+            json(&Request::MysticRelease),
+            r#"{"method":"mysticRelease"}"#
         );
         assert_eq!(
             json(&Request::SetVisible { visible: true }),
@@ -421,7 +443,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hello).unwrap(),
-            r#"{"protocol":15,"role":"snapshots","session":7,"pid":42,"visible":false}"#
+            r#"{"protocol":16,"role":"snapshots","session":7,"pid":42,"visible":false}"#
         );
         let reply: Reply = Err("nope".into());
         assert_eq!(serde_json::to_string(&reply).unwrap(), r#"{"Err":"nope"}"#);

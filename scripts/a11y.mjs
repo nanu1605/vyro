@@ -437,6 +437,29 @@ async function sweepLighting(browser, theme, width) {
     .catch(() => problem(at('Lighting, header set'), 'the header does not show its 36 LEDs'));
   await axe(page, at('Lighting, header set'));
   await noSidewaysScroll(page, at('Lighting, header set'));
+
+  // 2.6.4: MSI Center runs, and Clokrix lights through it once MSI's kit is set up.
+  await page.goto(`${BASE}/?mystic`);
+  await page.waitForTimeout(1200);
+  await tab(page, 'Lighting');
+  await page.getByRole('switch', { name: "Light my devices with the screen's colour" }).check();
+  const msiButton = page.getByRole('button', { name: 'Set up MSI lighting' });
+  checks++;
+  await msiButton.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, MSI Center'), 'no Set up MSI lighting while MSI Center runs'));
+  await axe(page, at('Lighting, MSI Center offered'));
+  await noSidewaysScroll(page, at('Lighting, MSI Center offered'));
+  await msiButton.click();
+  checks++;
+  await page
+    .getByText('MSI Center answers')
+    .waitFor({ timeout: 6000 })
+    .catch(() => problem(at('Set up MSI lighting'), 'MSI Center does not answer after it'));
+  const area = page.getByRole('checkbox', { name: /^JRAINBOW1/ });
+  await area.check();
+  checks++;
+  if (!(await area.isChecked())) problem(at('Lighting, through MSI Center'), 'JRAINBOW1 does not stay ticked');
+  await axe(page, at('Lighting, through MSI Center'));
+  await noSidewaysScroll(page, at('Lighting, through MSI Center'));
   await ctx.close();
 }
 

@@ -1257,6 +1257,13 @@ export async function setLightZone(size: ZoneSize): Promise<void> {
   return invoke<void>('set_light_zone', { size });
 }
 
+/** "Set up MSI lighting" (2.6.4): the service downloads MSI's lighting kit, checks it against its
+ * pin and keeps its DLL, in the background; the status says how it went. */
+export async function setUpMystic(): Promise<void> {
+  if (!inTauri) return (await import('./sim-lighting')).simSetUpMystic();
+  return invoke<void>('set_up_mystic');
+}
+
 export async function onLightingStatus(cb: (s: LightingStatus) => void): Promise<() => void> {
   if (!inTauri) return (await import('./sim-lighting')).simOnLighting(cb);
   return listen<LightingStatus>('lighting-status', (e) => cb(e.payload));

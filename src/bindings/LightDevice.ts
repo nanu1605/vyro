@@ -17,4 +17,8 @@ slow: boolean, picked: boolean,
  * Its headers for fans or strips, whose LED count is the owner's to set (2.6.3; at 0, none
  * of their LEDs takes a colour): names and counts only.
  */
-zones: Array<LightZone>, };
+zones: Array<LightZone>, 
+/**
+ * What drives it, when not OpenRGB: "MSI Center" (2.6.4, [`mystic`]).
+ */
+through: string | null, };

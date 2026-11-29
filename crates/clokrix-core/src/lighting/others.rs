@@ -23,6 +23,9 @@ pub struct Program {
     pub remedy: &'static str,
 }
 
+/// MSI Center's Mystic Light, as named; since 2.6.4 Clokrix can drive the lights through it.
+pub const MSI_CENTER: &str = "MSI Center's Mystic Light";
+
 /// The programs recognised.
 pub const KNOWN: &[Program] = &[Program {
     // MSI Center's Mystic Light, and Dragon Center's and Mystic Light's own before it. Services:
@@ -30,7 +33,7 @@ pub const KNOWN: &[Program] = &[Program {
     // MSI_Case_Service and Mystic_Light_Service to Manual) and py_rgb's README (stop
     // Mystic_Light_Service, MSI_Case_Service and LightKeeperService: they hold the controller).
     // Processes: SignalRGB's forum (Mystic Light starts LEDKeeper2) and MSI's own file names.
-    name: "MSI Center's Mystic Light",
+    name: MSI_CENTER,
     services: &[
         "mystic_light",
         "mystic light",

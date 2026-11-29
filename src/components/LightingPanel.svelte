@@ -2,13 +2,14 @@
   // Ambient lighting (2.6; the owner: "Whatever is glowing in the screen ... the RGB of the
   // keyboard or mouse or any other devices ... should change automatically with the colour which
   // is glowing most on the screen"). The colour glowing most on the screen, on the devices picked,
-  // through OpenRGB. The colour and OpenRGB's state come live while the view is open.
+  // through OpenRGB, and since 2.6.4 through MSI Center's Mystic Light (Clokrix's service runs MSI's
+  // kit). The colour and OpenRGB's and MSI Center's states come live while the view is open.
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
   import LoadState from './LoadState.svelte';
   import More from './More.svelte';
-  import { getLighting, onLightingStatus, setLighting, setLightZone, setUpOpenRgb, watchLighting, type LightingView } from '../ipc';
+  import { getLighting, onLightingStatus, setLighting, setLightZone, setUpMystic, setUpOpenRgb, watchLighting, type LightingView } from '../ipc';
   import type { LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8 } from '../types';
 
   interface Props {
@@ -28,6 +29,9 @@
   let drafts = $state<Record<string, string>>({});
   let sizing = $state<string | null>(null);
   let zoneNote = $state<{ device: string; text: string } | null>(null);
+  // Set up MSI lighting (2.6.4): pressed, and what came of it when it was refused.
+  let settingMystic = $state(false);
+  let mysticNote = $state<string | null>(null);
 
   const CARDS: CardItem[] = [
     { id: 'light-main', title: 'Ambient lighting', w: 2 },
@@ -80,6 +84,19 @@
       setupNote = String(e);
     } finally {
       settingUp = false;
+      status = await watchLighting().catch(() => status);
+    }
+  }
+
+  async function setUpMsi(): Promise<void> {
+    settingMystic = true;
+    mysticNote = null;
+    try {
+      await setUpMystic();
+    } catch (e) {
+      mysticNote = String(e);
+    } finally {
+      settingMystic = false;
       status = await watchLighting().catch(() => status);
     }
   }
@@ -140,6 +157,10 @@
   const settings = $derived(lv?.settings);
   const speed = $derived(SPEEDS.find((s) => s.id === settings?.speed));
   const picked = $derived(status?.devices.filter((d) => d.picked && d.direct).length ?? 0);
+  // MSI Center (2.6.4): it answers; its lights listed and picked.
+  const answering = $derived(status?.mystic.state === 'answering');
+  const msiLights = $derived(status?.devices.filter((d) => d.through === 'MSI Center') ?? []);
+  const sources = $derived([status?.link === 'connected' ? 'OpenRGB' : null, answering ? 'MSI Center' : null].filter((x): x is string => x !== null));
 </script>
 
 {#if !lv || !settings}
@@ -165,7 +186,7 @@
             <div class="now">
               <span class="swatch" style:background={status.colour ? hex(status.colour) : 'transparent'} aria-hidden="true"></span>
               <div>
-                {#if status.link === 'missing' && status.offer}
+                {#if status.link === 'missing' && status.offer && !answering}
                   <p><b>OpenRGB isn't on this PC.</b> Clokrix drives your lights through it.</p>
                   <p class="note">
                     Set up OpenRGB {status.offer} (free, open source): Clokrix downloads it from OpenRGB's release page, checks
@@ -181,7 +202,7 @@
                 {:else if status.link === 'starting'}
                   <p role="status"><b>Starting OpenRGB…</b></p>
                   <p class="note">It looks for every device first, which can take a minute.</p>
-                {:else if status.link === 'missing' || status.link === 'notRunning'}
+                {:else if (status.link === 'missing' || status.link === 'notRunning') && !answering}
                   <p><b>OpenRGB is not answering.</b></p>
                   <p class="note">
                     Install OpenRGB (free, from <code>openrgb.org</code>) and open it. In its <b>SDK Server</b> tab, choose
@@ -195,9 +216,54 @@
                 {:else}
                   <p class="note">Starting…</p>
                 {/if}
+                {#if answering && status.link === 'missing' && status.offer}
+                  <p class="note">OpenRGB isn't on this PC: Clokrix needs it only for lights MSI Center doesn't drive.</p>
+                  <button type="button" disabled={settingUp} onclick={() => void setUp()}>Set up OpenRGB</button>
+                {/if}
                 {#if setupNote}<p class="note" role="status">{setupNote}</p>{/if}
               </div>
             </div>
+            <!-- 2.6.4: MSI Center's Mystic Light, through Clokrix's service, where there are MSI lights. -->
+            {@const m = status.mystic}
+            {#if m.state !== 'noService' && (m.state !== 'notSetUp' || status.msiCenter || status.msiDevice)}
+              <div class="mystic">
+                {#if m.state === 'notSetUp'}
+                  <p>
+                    <b>{status.msiCenter ? 'MSI Center is running.' : 'This PC has MSI lights.'}</b> Clokrix can light them through
+                    MSI Center's Mystic Light, the way MSI's own software does.
+                  </p>
+                  <p class="note">
+                    Set up MSI lighting downloads MSI's own lighting kit once, from MSI, and checks it is the one Clokrix knows.
+                    Clokrix's service then uses it, with no Windows prompt. MSI Center must be installed with Mystic Light in its
+                    Features. To use OpenRGB instead, remove Mystic Light in MSI Center's Features: otherwise it takes the lights
+                    back from OpenRGB.
+                  </p>
+                  {#if m.note}<p class="note" role="status">{m.note}</p>{/if}
+                  <button type="button" class="primary" disabled={settingMystic} onclick={() => void setUpMsi()}>Set up MSI lighting</button>
+                {:else if m.state === 'settingUp'}
+                  <p role="status"><b>Downloading MSI's lighting kit…</b></p>
+                {:else if m.state === 'starting'}
+                  <p role="status"><b>Asking MSI Center…</b></p>
+                {:else if m.state === 'answering'}
+                  <p role="status">
+                    <b>MSI Center answers</b> with {msiLights.length} light{msiLights.length === 1 ? '' : 's'}, listed under
+                    Devices{msiLights.some((d) => d.picked) ? '' : ': tick those to follow the screen'}.
+                  </p>
+                  <p class="note">
+                    While Clokrix lights them, Mystic Light shows them as Steady in the screen's colour. They go back to your own
+                    Mystic Light effect when this is off.
+                  </p>
+                {:else if m.state === 'notAnswering'}
+                  <p role="status"><b>MSI Center isn't answering.</b></p>
+                  {#if m.note}<p class="note">{m.note}</p>{/if}
+                  <p class="note">
+                    Open MSI Center and check that Mystic Light is installed in its Features and changes your lights. Clokrix asks
+                    again every 30 seconds.
+                  </p>
+                {/if}
+                {#if mysticNote}<p class="note" role="status">{mysticNote}</p>{/if}
+              </div>
+            {/if}
             <!-- 2.6.2: another lighting program writes over OpenRGB's colours. Named, never touched. -->
             {#each status.others as o (o.name)}
               <div class="other" role="status">
@@ -217,8 +283,8 @@
           <div class="row">
             <p class="note">
               Each picture of the screen is made small on the graphics card and kept only as one colour: nothing of it is
-              saved or leaves this PC. Close the lighting in iCUE, Synapse, G HUB, Armoury Crate, MSI Center or SignalRGB, or
-              they fight OpenRGB for the devices. Turn this off before trying colours in OpenRGB itself: while it is on,
+              saved or leaves this PC. Close the lighting in iCUE, Synapse, G HUB, Armoury Crate, SignalRGB, or MSI Center
+              unless Clokrix lights through it, or they fight OpenRGB for the devices. Turn this off before trying colours in OpenRGB itself: while it is on,
               Clokrix sends its colour to the devices ticked here.
             </p>
             <More about="ambient lighting">
@@ -226,14 +292,17 @@
               game lights red. It follows the screen's brightness, and never flashes more than 3 times a second whatever the
               screen does. Devices go into OpenRGB's Direct mode while lighting is on, and back to their own mode when it goes
               off, when Clokrix closes, or at its next start after a crash; nothing is saved to a device. A header's LED
-              count you set here goes to OpenRGB, which keeps it in its own settings, as its Edit Zone does.
+              count you set here goes to OpenRGB, which keeps it in its own settings, as its Edit Zone does. Through MSI
+              Center, the lights ticked are set to Steady and take the screen's colour at most 10 times a second; they go back
+              to their own style and colour when lighting goes off, when Clokrix closes, or 5 seconds after Clokrix stops
+              asking.
             </More>
           </div>
         </Card>
       {:else if id === 'light-devices'}
-        <Card title="Devices" id="light-devices" subtitle={status?.link === 'connected' ? 'From OpenRGB' : null}>
+        <Card title="Devices" id="light-devices" subtitle={sources.length > 0 ? `From ${list(sources)}` : null}>
           {#if !settings.on}
-            <p class="note">Turn ambient lighting on to see OpenRGB's devices.</p>
+            <p class="note">Turn ambient lighting on to see your devices.</p>
           {:else if !status || status.devices.length === 0}
             <p class="note">{status?.link === 'connected' ? 'OpenRGB has no devices.' : status?.link === 'missing' ? 'Once OpenRGB is set up, its devices are listed here.' : 'Waiting for OpenRGB.'}</p>
           {:else}
@@ -245,9 +314,13 @@
                     <span>
                       {d.name}
                       <small>
-                        {d.kind} · {d.leds} LED{d.leds === 1 ? '' : 's'}{d.slow ? ' · on the memory bus: 5 colours a second at most' : ''}{d.direct
-                          ? ''
-                          : ' · no Direct mode in OpenRGB, so it cannot follow the screen'}
+                        {#if d.through}
+                          {d.kind} · through {d.through}{d.direct ? '' : ': it takes no single colour, so it cannot follow the screen'}
+                        {:else}
+                          {d.kind} · {d.leds} LED{d.leds === 1 ? '' : 's'}{d.slow ? ' · on the memory bus: 5 colours a second at most' : ''}{d.direct
+                            ? ''
+                            : ' · no Direct mode in OpenRGB, so it cannot follow the screen'}
+                        {/if}
                       </small>
                     </span>
                   </label>
@@ -399,6 +472,19 @@
   }
   .other p {
     margin: 0.1rem 0;
+  }
+  .mystic {
+    margin: 0.6rem 0;
+    padding: 0.5rem 0.7rem;
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .mystic p {
+    margin: 0.1rem 0;
+  }
+  .mystic button {
+    margin-top: 0.4rem;
   }
   .devices {
     margin: 0;
