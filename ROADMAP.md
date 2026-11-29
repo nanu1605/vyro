@@ -6075,6 +6075,14 @@ them (read for behaviour only, no code copied).
       at most every 350 ms, so no second holds more than 3, WCAG 2.3.1's flash limit
       (`royal::STEP`, `royal::A_SECOND`, `royal::PACE`). A fade from red to blue now takes a few
       colours, not one every 50 ms, and a still picture none. The fans keep up to 30 a second.
+- [x] **Locally:** core tests (988), among them
+      `takes_a_colour_only_as_the_screen_s_visibly_changes_up_to_three_a_second`; clippy for
+      Windows (core, app and service) and Linux; the front end's types and tests (323). In the
+      preview, the RK61's row says "up to 3 a second so its lights don't flicker", and the More
+      text says why.
+- [x] **CI**: run 46287602976 on 3878e7b, every job green; its test build is
+      `clokrix-windows-3878e7b…`. Whether the keys still flicker, and typing, are the field
+      check's (§1 step 5).
 
 ## Risks
 
