@@ -6098,6 +6098,17 @@ mode's number is 14 in kludgeknight's notes and rkcu's unused list but 0 in klud
 list. No project found sends colours live. Asked of the owner: "Test custom mode (Recommended)",
 over "Jump, no fade" and "Keep it as now".
 
+The owner (2026-11-30), with a 6-second video of the keys following the screen at up to 3
+colours a second:
+
+> this is how color changes on the keyboard
+
+Measured frame by frame (30 a second): between colours the keys hold steady; each new colour
+shows as one frame in which the red drops, and in that frame, caught row by row as the phone's
+camera reads it, the top row is still the old pink, the middle row green and the bottom row
+blue or dark. So each report sends the keyboard through other colours for a moment before the
+new one: not a fade the app can smooth, but the keyboard's own way of taking the report.
+
 - [x] **The fade test** (`royal::Test`, `Royal::run_test`, `royal_test`), under the RK61's row:
       on the owner's press only, its custom mode (0x0E) and every key red, then 20 steps to
       blue 100 ms apart, 7 reports each (148 reports at most); then, once it has been unplugged
