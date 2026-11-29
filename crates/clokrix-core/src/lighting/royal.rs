@@ -122,8 +122,8 @@ pub fn report(look: Look) -> [u8; REPORT_LEN] {
 /// Every key in `c` in the keyboard's custom mode: the [`CUSTOM_REPORTS`] reports, in order.
 pub fn custom_reports(c: Rgb8) -> [[u8; REPORT_LEN]; CUSTOM_REPORTS] {
     let mut colours = [0u8; CUSTOM_BYTES];
-    for key in colours.chunks_exact_mut(3) {
-        key.copy_from_slice(&[c.r, c.g, c.b]);
+    for key in colours.as_chunks_mut::<3>().0 {
+        *key = [c.r, c.g, c.b];
     }
     let mut out = [[0u8; REPORT_LEN]; CUSTOM_REPORTS];
     let mut at = 0;
@@ -533,8 +533,10 @@ mod tests {
             .collect();
         assert_eq!(bytes.len(), 431);
         assert_eq!(KEYS, 143);
-        for key in bytes[..429].chunks(3) {
-            assert_eq!(key, [0x12, 0x34, 0x56]);
+        let (keys, rest) = bytes[..429].as_chunks::<3>();
+        assert!(rest.is_empty());
+        for key in keys {
+            assert_eq!(*key, [0x12, 0x34, 0x56]);
         }
         assert_eq!(bytes[429..], [0, 0]);
     }
