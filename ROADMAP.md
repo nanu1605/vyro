@@ -6127,10 +6127,17 @@ new one: not a fade the app can smooth, but the keyboard's own way of taking the
 - [x] **CI**: run 46302428723 on 95c6115, every job green; its test build is
       `clokrix-windows-95c6115…`. The first run, 46298873015 on 38271ca, stopped only at Rust
       1.100's new clippy lint `chunks_exact_to_as_chunks`, now met with `as_chunks`.
-- [ ] **The owner's answer** (field check §1 step 5.7): smooth or blinking, red or green, what
-      Check shows. Then, if it fades without blinking and keeps nothing, the screen's colour
-      goes through custom mode; otherwise the choice between jumping and small steps comes back
-      to the owner. The test comes out of the view either way before 2.6.5 is released.
+- [x] **The owner's answer** (field check §1 step 5.7). The owner (2026-11-30), after Check:
+
+      > the keys were blur after the check
+
+      Read as "blue": unplugged and plugged back in, the keyboard still had the fade's last
+      colour in its custom mode, so it keeps per-key colours in its memory. Sending them up to 3
+      times a second (7 reports each) could wear that memory, so the screen's colour does not go
+      through custom mode. The lighting report, which it keeps none of, stays the only way in,
+      and each still blinks the keys; how often comes back to the owner.
+- [ ] **The owner's choice** between fewer, bigger changes and the small steps now. The test
+      comes out of the view before 2.6.5 is released.
 
 ## Risks
 
