@@ -5784,7 +5784,18 @@ Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
       - OpenRGB's MSI motherboard is then neither listed nor driven, so the two don't fight,
         and MSI Center is no longer named as a program taking the lights.
       - Lighting runs without OpenRGB.
-- [ ] **Locally** and **CI**, once pinned.
+- [x] **Locally:** core tests (976), among them:
+      - the kit's pins, an unpinned kit never downloaded, and only the DLL taken out of a zip;
+      - set-up end to end with a stand-in kit;
+      - areas noted, put in Steady and sent at most 10 a second, then put back, a crash's
+        notes too;
+      - the worker through its channel.
+
+      Also clippy for Windows (core, app and service) and Linux, the front end's types and
+      tests, and the accessibility sweep. Its new MSI Center pass sets up MSI lighting in the
+      preview, sees "MSI Center answers" and ticks JRAINBOW1. Its only problems were the
+      preview's `/favicon.ico` 404s in the local Chromium, as in 2.6.3.
+- [ ] **CI**.
 - [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
