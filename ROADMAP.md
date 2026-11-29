@@ -6052,7 +6052,10 @@ What was found:
       before. Three small fixes after it were checked in the preview, and CI's sweep covers
       them: a press on the label's words closes an open list, the list's width is rounded up so
       its widest option doesn't wrap, and an option too long for the window wraps.
-- [ ] **CI.**
+- [x] **CI**: run 46273093940 on ab126c9, every job green (the sweep with the new passes and
+      the three fixes, the clean install and the upgrade); its test build is
+      `clokrix-windows-ab126c9…`. CI's runner has no RK61 or MSI board, and its WebView2 isn't
+      the owner's, so the fades and the dropdowns on the PC are the field check's.
 
 ## Risks
 
