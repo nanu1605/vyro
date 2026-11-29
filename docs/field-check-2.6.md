@@ -49,19 +49,25 @@ About an hour.
    shows that many LEDs and the fans light in the screen's colour. In OpenRGB, the board's
    **Edit Zone** for that header shows the same count, and it stays after a restart. Change it
    there instead: Clokrix shows the new count within 10 s.
-4. **Through MSI Center** (2.6.4), where OpenRGB's colours don't reach the fans:
-   1. Install MSI Center with Mystic Light in its Features. If the fans are on a case hub with
-      an LED button, hold it until they blink, so the hub follows the board. In Mystic Light, a
-      colour you pick lights the fans.
-   2. In Clokrix's Lighting view, "MSI Center is running" offers **Set up MSI lighting**. Press
-      it: "Downloading MSI's lighting kit…" (about 1 MB), then "MSI Center answers" with its
-      lights (note their names).
-   3. Under Devices, tick the board's headers "through MSI Center". The fans follow the screen
-      within a moment; Mystic Light shows them as Steady.
-   4. Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
-   5. If it says "MSI Center isn't answering", or a header says it takes no single colour, note
-      its words and send `C:\ProgramData\Clokrix\service.log`: its "mystic light" lines say what
-      MSI's kit answered, and each light's styles.
+4. **Through MSI Center** (2.6.4), where OpenRGB's colours don't reach the fans. Turn lighting on:
+   the Lighting view shows "Light your MSI lights through MSI Center" in numbered steps. Follow
+   them:
+   1. **MSI Center with Mystic Light:** a tick once MSI Center runs; if not, **Open MSI's page**
+      opens MSI's MSI Center page in the browser. Install it with Mystic Light in its Features.
+   2. **Fans on the case's own hub:** hold its LED button until they blink. In Mystic Light, a
+      colour you pick lights them.
+   3. **Set up MSI lighting:** press it; "Downloading MSI's lighting kit… (about 1 MB)", then a
+      tick.
+   4. **MSI Center answers:** a tick, with its lights named (note them).
+   5. **Tick the lights your fans are on:** under Devices, "Through MSI Center", tick the headers
+      it names (JARGB_V2_1 and JARGB_V2_2 on the owner's board). The fans follow the screen
+      within a moment, and the steps fold into "Your MSI lights follow the screen". Mystic Light
+      shows them in one colour.
+   - Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
+   - If a header can't be ticked, its row says what MSI Center offers for it: a screenshot of
+     Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center
+     refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
+     lines say more.
 5. **A still picture.** Open a mostly dark picture with one bright red sign (a search for
    "neon sign" will do), full screen: the devices go red within a moment. A grey document or the
    desktop with no colour: white (or Clokrix blue or off, as "When the screen has no colour"

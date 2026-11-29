@@ -445,7 +445,7 @@ pub fn edition_seen(app: AppHandle, state: tauri::State<'_, EditionState>) -> Ed
 }
 
 #[cfg(windows)]
-fn open_in_browser(url: &str) -> Result<(), String> {
+pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
     use windows::core::{w, HSTRING};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -469,7 +469,7 @@ fn open_in_browser(url: &str) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn open_in_browser(url: &str) -> Result<(), String> {
+pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
     log::info!("edition: open {url}");
     Ok(())
 }

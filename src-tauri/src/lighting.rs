@@ -418,14 +418,16 @@ fn engine(app: &AppHandle) -> Option<Arc<dyn EngineApi>> {
         .map(|e| Arc::clone(&e.api))
 }
 
-/// MSI Center's areas picked that take one colour, while it answers.
+/// MSI Center's areas picked that take one colour, while it answers. One that refused stays in:
+/// the service leaves it alone until lighting is released, so leaving it out (and releasing
+/// when it was the only one) would only have it tried again and again.
 fn mystic_picked(m: &MysticStatus, picked: &[String]) -> Vec<String> {
     if m.state != MysticState::Answering {
         return Vec::new();
     }
     m.areas
         .iter()
-        .filter(|a| a.steady)
+        .filter(|a| a.single.is_some())
         .map(|a| mystic::area_id(&a.kind, a.index))
         .filter(|id| picked.contains(id))
         .collect()
@@ -1027,6 +1029,16 @@ pub async fn set_up_mystic(app: AppHandle) -> Result<(), String> {
         state.mystic_look.store(true, Ordering::SeqCst);
     }
     Ok(())
+}
+
+/// MSI's own page for MSI Center, where Mystic Light comes from.
+const MSI_CENTER_PAGE: &str = "https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download";
+
+/// "Open MSI's page" in the Lighting view's steps (2.6.4): MSI's page, in the browser. Only this
+/// one address: none comes from the page.
+#[tauri::command]
+pub fn open_msi_center_page() -> Result<(), String> {
+    crate::edition::open_in_browser(MSI_CENTER_PAGE)
 }
 
 /// The download, then the install.

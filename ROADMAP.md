@@ -5815,6 +5815,69 @@ Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
       upgrade, and OpenRGB's set-up as before. Its runner has no MSI Center, so MSI's kit is
       tried only in the field check. With the kit pinned: run 46238339222 on 2409e91, every job
       green; its test build is `clokrix-windows-2409e91…`.
+
+#### The first try on the owner's PC
+
+The owner (2026-11-29), on build 2409e91, with a screenshot of the Lighting view:
+
+> not able to tick the devices, also mention clearly the steps in clokrix so user can easily
+> proceed without any hindrance
+
+What the screenshot showed:
+- **MSI's kit works from the service:** MSI Center answered with 4 lights, JRGB1, JRGB2,
+  JARGB_V2_1 and JARGB_V2_2. That was the riskiest unknown.
+- **None could be ticked:** each said "it takes no single colour, so it cannot follow the
+  screen". Clokrix took only a style named exactly "Steady", and none of the 4 lists one; even
+  JRGB1, a 12 V header that always has a fixed colour, was greyed out.
+- **The cause:** MSI's own C++ sample, in the pinned kit, puts a light back in "white color and
+  no animation style" (`No animation`). meskill's wrapper sets `NoAnimation` and refuses any
+  name a light doesn't list. Read for behaviour, no code copied. So boards name the one-colour
+  style differently.
+
+- [x] **MSI's single-colour style by any of its names** (`mystic::single`, `SINGLE`):
+      - "Steady", then "NoAnimation", then "Static", ignoring case, spaces, `_` and `-` (so "No
+        animation" too). The name MSI's kit listed is sent back as it is.
+      - Each area carries its single style, its styles (for the view) and a problem.
+      - The service log names each area's single style on answering, and lists its styles.
+- [x] **One refusing light, put back, and the others go on** (`Driver::colour`):
+      - A light whose style or colour MSI Center refuses is put back at once and left alone
+        until lighting is released or the kit restarts. Its row says so.
+      - The others keep following the screen.
+      - Only "did not answer" and "not started" still mean the kit itself is down.
+- [x] **Each light says why it can't follow:** `LightDevice.note`, from `mystic::why_not`. With
+      no single-colour style, it names what MSI Center offers ("it offers: …"), so a screenshot
+      shows the next step. A ticked one that can no longer follow can still be unticked.
+- [x] **The steps in Clokrix**, in the Lighting view: "Light your MSI lights through MSI
+      Center", numbered, each done (✓), next (marked) or still to do:
+      1. MSI Center with Mystic Light, with **Open MSI's page**: one fixed address, MSI's MSI
+         Center page, opened by the app (`open_msi_center_page`).
+      2. Fans on the case's own hub: hold its LED button until they blink (a tip).
+      3. Set up MSI lighting (about 1 MB).
+      4. MSI Center answers, with its lights named.
+      5. Tick the lights your fans are on, naming the JARGB and JRAINBOW headers for 3-pin fans
+         and a case's hub.
+
+      When the lights follow, the steps fold into one line, "Your MSI lights follow the
+      screen", with the steps under "Steps". With lighting off: "Turn this on to set up your
+      lights and pick them". Devices are grouped "Through MSI Center" and "Through OpenRGB".
+- [x] **Locally:**
+      - core tests (979), among them `picks_msi_s_single_colour_style_by_any_of_its_names`,
+        `one_refusing_area_is_put_back_and_the_others_go_on`,
+        `says_why_a_light_cannot_follow_the_screen`, and the worker leaving a refused light
+        alone until released;
+      - clippy for Windows (core, app and service) and Linux;
+      - the front end's types and tests.
+
+      In the preview (`?mystic`: the owner's 4 headers with constructed styles, and JCORSAIR1
+      with none; `?mystic=refuse`), screenshots at 1280 in midnight and at 390 in daylight:
+      - each step's state, all 4 headers tickable, and JCORSAIR1 saying what it offers;
+      - a refused JARGB_V2_2 flagged, while JARGB_V2_1 still follows.
+
+      The sweep's MSI pass now checks the steps, ticks JARGB_V2_1, finds JCORSAIR1 greyed out
+      with what it offers, and sees the steps end in "follow the screen". The whole sweep (2377
+      checks, on a fresh build) found only the preview's `/favicon.ico` 404s in the local
+      Chromium, as before.
+- [ ] **CI** for the second try.
 - [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 

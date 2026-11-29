@@ -9,6 +9,14 @@ export type MysticArea = {
  */
 kind: string, index: number, name: string, 
 /**
- * It has the "Steady" style, so it takes one colour.
+ * Its single-colour style, exactly as MSI's kit names it: then it can follow the screen.
  */
-steady: boolean, };
+single: string | null, 
+/**
+ * The styles it lists, cleaned for the view (at most 32).
+ */
+styles: Array<string>, 
+/**
+ * Why it refused the screen's colour, in words, until lighting is released.
+ */
+problem: string | null, };

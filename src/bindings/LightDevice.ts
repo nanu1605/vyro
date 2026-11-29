@@ -21,4 +21,9 @@ zones: Array<LightZone>,
 /**
  * What drives it, when not OpenRGB: "MSI Center" (2.6.4, [`mystic`]).
  */
-through: string | null, };
+through: string | null, 
+/**
+ * Why it cannot follow the screen, in words, where its route says (2.6.4: MSI Center's
+ * lights, [`mystic::why_not`]).
+ */
+note: string | null, };

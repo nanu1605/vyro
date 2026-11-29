@@ -9,7 +9,17 @@
   import CardGrid, { type CardItem } from './CardGrid.svelte';
   import LoadState from './LoadState.svelte';
   import More from './More.svelte';
-  import { getLighting, onLightingStatus, setLighting, setLightZone, setUpMystic, setUpOpenRgb, watchLighting, type LightingView } from '../ipc';
+  import {
+    getLighting,
+    onLightingStatus,
+    openMsiCenterPage,
+    setLighting,
+    setLightZone,
+    setUpMystic,
+    setUpOpenRgb,
+    watchLighting,
+    type LightingView,
+  } from '../ipc';
   import type { LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8 } from '../types';
 
   interface Props {
@@ -101,6 +111,15 @@
     }
   }
 
+  async function openMsi(): Promise<void> {
+    mysticNote = null;
+    try {
+      await openMsiCenterPage();
+    } catch (e) {
+      mysticNote = String(e);
+    }
+  }
+
   // The owner's Set: the count typed for header `z` of device `d`, sent to OpenRGB.
   async function setZone(d: LightDevice, z: LightZone): Promise<void> {
     const key = `${d.id}/${z.name}`;
@@ -161,6 +180,23 @@
   const answering = $derived(status?.mystic.state === 'answering');
   const msiLights = $derived(status?.devices.filter((d) => d.through === 'MSI Center') ?? []);
   const sources = $derived([status?.link === 'connected' ? 'OpenRGB' : null, answering ? 'MSI Center' : null].filter((x): x is string => x !== null));
+  // The steps to light through MSI Center (2.6.4; the owner: "mention clearly the steps in
+  // clokrix so user can easily proceed without any hindrance"), each done, now, or to come.
+  type StepState = 'done' | 'now' | 'todo';
+  const STATE_WORDS: Record<StepState, string> = { done: 'Done', now: 'Next', todo: 'Still to do' };
+  const msiTicked = $derived(msiLights.filter((d) => d.picked && d.direct));
+  const msiRefused = $derived(msiLights.filter((d) => d.picked && !d.direct));
+  const msiTickable = $derived(msiLights.filter((d) => d.direct));
+  // Headers for 3-pin (5 V addressable) fans and strips, which a case's hub uses.
+  const msiArgb = $derived(msiTickable.filter((d) => /ARGB|RAINBOW/i.test(d.name)).map((d) => d.name));
+  const msiSteps = $derived.by(() => {
+    const m = status?.mystic.state ?? 'noService';
+    const center: StepState = status?.msiCenter || m === 'starting' || m === 'answering' ? 'done' : 'now';
+    const setUp: StepState = m === 'notSetUp' || m === 'settingUp' ? (center === 'done' ? 'now' : 'todo') : 'done';
+    const answers: StepState = m === 'answering' ? 'done' : setUp === 'done' ? 'now' : 'todo';
+    const tick: StepState = m !== 'answering' ? 'todo' : msiTicked.length > 0 && msiRefused.length === 0 ? 'done' : 'now';
+    return { center, setUp, answers, tick };
+  });
 </script>
 
 {#if !lv || !settings}
@@ -182,6 +218,9 @@
             />
             <span>Light my devices with the screen's colour</span>
           </label>
+          {#if !settings.on}
+            <p class="note">Turn this on to set up your lights and pick them.</p>
+          {/if}
           {#if settings.on && status}
             <div class="now">
               <span class="swatch" style:background={status.colour ? hex(status.colour) : 'transparent'} aria-hidden="true"></span>
@@ -223,43 +262,113 @@
                 {#if setupNote}<p class="note" role="status">{setupNote}</p>{/if}
               </div>
             </div>
-            <!-- 2.6.4: MSI Center's Mystic Light, through Clokrix's service, where there are MSI lights. -->
+            <!-- 2.6.4: MSI Center's Mystic Light, through Clokrix's service, where there are MSI lights:
+                 numbered steps, each done, next or still to do. -->
             {@const m = status.mystic}
             {#if m.state !== 'noService' && (m.state !== 'notSetUp' || status.msiCenter || status.msiDevice)}
+              {#snippet msiList()}
+                <ol class="steps">
+                  <li class={msiSteps.center}>
+                    <span class="mark" aria-hidden="true">{msiSteps.center === 'done' ? '✓' : '1'}</span>
+                    <div>
+                      <p><b>MSI Center with Mystic Light</b><span class="sr-only">: {STATE_WORDS[msiSteps.center]}</span></p>
+                      {#if msiSteps.center === 'done'}
+                        <p class="note">MSI Center is running.</p>
+                      {:else}
+                        <p class="note">Install MSI Center from MSI's site, add <b>Mystic Light</b> in its Features, and open it once.</p>
+                        <button type="button" class="primary" onclick={() => void openMsi()}>Open MSI's page</button>
+                      {/if}
+                    </div>
+                  </li>
+                  <li class="tip">
+                    <span class="mark" aria-hidden="true">2</span>
+                    <div>
+                      <p><b>Fans on the case's own hub?</b><span class="sr-only">: a tip</span></p>
+                      <p class="note">
+                        Hold the case's LED button until the fans blink, so they follow the board. A colour you pick in Mystic
+                        Light should then light them: if it does, Clokrix can too.
+                      </p>
+                    </div>
+                  </li>
+                  <li class={msiSteps.setUp}>
+                    <span class="mark" aria-hidden="true">{msiSteps.setUp === 'done' ? '✓' : '3'}</span>
+                    <div>
+                      <p><b>Set up MSI lighting</b><span class="sr-only">: {STATE_WORDS[msiSteps.setUp]}</span></p>
+                      {#if m.state === 'notSetUp'}
+                        <p class="note">
+                          Clokrix downloads MSI's own lighting kit (about 1 MB) once, from MSI, and checks it is the one it knows.
+                          Its service then uses it, with no Windows prompt.
+                        </p>
+                        {#if m.note}<p class="note" role="status">{m.note}</p>{/if}
+                        <button
+                          type="button"
+                          class={msiSteps.setUp === 'now' ? 'primary' : ''}
+                          disabled={settingMystic}
+                          onclick={() => void setUpMsi()}>Set up MSI lighting</button
+                        >
+                      {:else if m.state === 'settingUp'}
+                        <p class="note" role="status">Downloading MSI's lighting kit… (about 1 MB)</p>
+                      {:else}
+                        <p class="note">MSI's lighting kit is set up.</p>
+                      {/if}
+                    </div>
+                  </li>
+                  <li class={msiSteps.answers}>
+                    <span class="mark" aria-hidden="true">{msiSteps.answers === 'done' ? '✓' : '4'}</span>
+                    <div>
+                      <p><b>MSI Center answers</b><span class="sr-only">: {STATE_WORDS[msiSteps.answers]}</span></p>
+                      {#if m.state === 'answering'}
+                        <p class="note">With {msiLights.length} light{msiLights.length === 1 ? '' : 's'}: {list(msiLights.map((d) => d.name))}.</p>
+                      {:else if m.state === 'starting'}
+                        <p class="note" role="status">Asking MSI Center…</p>
+                      {:else if m.state === 'notAnswering'}
+                        <p class="note" role="status"><b>MSI Center isn't answering.</b> {m.note ?? ''}</p>
+                        <p class="note">
+                          Open MSI Center and check that Mystic Light is installed in its Features and changes your lights.
+                          Clokrix asks again every 30 seconds.
+                        </p>
+                      {:else}
+                        <p class="note">Once it is set up, Clokrix asks MSI Center for its lights.</p>
+                      {/if}
+                    </div>
+                  </li>
+                  <li class={msiSteps.tick}>
+                    <span class="mark" aria-hidden="true">{msiSteps.tick === 'done' ? '✓' : '5'}</span>
+                    <div>
+                      <p><b>Tick the lights your fans are on</b>, under Devices<span class="sr-only">: {STATE_WORDS[msiSteps.tick]}</span></p>
+                      {#if m.state !== 'answering'}
+                        <p class="note">MSI Center's lights are listed under Devices once it answers.</p>
+                      {:else if msiTickable.length === 0 && msiRefused.length === 0}
+                        <p class="note">None of MSI Center's lights takes a single colour: under Devices, each says what MSI Center offers.</p>
+                      {:else}
+                        <p class="note">
+                          {#if msiArgb.length > 0}Fans and strips with 3-pin plugs, and a case's hub, are on {list(msiArgb)}.{/if}
+                          {#if msiTickable.some((d) => /^JRGB/i.test(d.name))}4-pin 12 V ones are on JRGB headers.{/if}
+                          Not sure? Tick them all: a header with nothing on it does no harm.
+                        </p>
+                        {#if msiRefused.length > 0}
+                          <p class="note" role="status">
+                            MSI Center refused a colour for {list(msiRefused.map((d) => d.name))}: Devices says why. The others go on.
+                          </p>
+                        {/if}
+                      {/if}
+                    </div>
+                  </li>
+                </ol>
+              {/snippet}
               <div class="mystic">
-                {#if m.state === 'notSetUp'}
-                  <p>
-                    <b>{status.msiCenter ? 'MSI Center is running.' : 'This PC has MSI lights.'}</b> Clokrix can light them through
-                    MSI Center's Mystic Light, the way MSI's own software does.
-                  </p>
-                  <p class="note">
-                    Set up MSI lighting downloads MSI's own lighting kit (about 1 MB) once, from MSI, and checks it is the one Clokrix knows.
-                    Clokrix's service then uses it, with no Windows prompt. MSI Center must be installed with Mystic Light in its
-                    Features. To use OpenRGB instead, remove Mystic Light in MSI Center's Features: otherwise it takes the lights
-                    back from OpenRGB.
-                  </p>
-                  {#if m.note}<p class="note" role="status">{m.note}</p>{/if}
-                  <button type="button" class="primary" disabled={settingMystic} onclick={() => void setUpMsi()}>Set up MSI lighting</button>
-                {:else if m.state === 'settingUp'}
-                  <p role="status"><b>Downloading MSI's lighting kit…</b></p>
-                {:else if m.state === 'starting'}
-                  <p role="status"><b>Asking MSI Center…</b></p>
-                {:else if m.state === 'answering'}
+                {#if msiSteps.tick === 'done'}
                   <p role="status">
-                    <b>MSI Center answers</b> with {msiLights.length} light{msiLights.length === 1 ? '' : 's'}, listed under
-                    Devices{msiLights.some((d) => d.picked) ? '' : ': tick those to follow the screen'}.
+                    <b>Your MSI lights follow the screen</b> through MSI Center: {list(msiTicked.map((d) => d.name))}. Mystic Light
+                    shows them in one colour meanwhile; they go back to your own effect when this is off.
                   </p>
-                  <p class="note">
-                    While Clokrix lights them, Mystic Light shows them as Steady in the screen's colour. They go back to your own
-                    Mystic Light effect when this is off.
-                  </p>
-                {:else if m.state === 'notAnswering'}
-                  <p role="status"><b>MSI Center isn't answering.</b></p>
-                  {#if m.note}<p class="note">{m.note}</p>{/if}
-                  <p class="note">
-                    Open MSI Center and check that Mystic Light is installed in its Features and changes your lights. Clokrix asks
-                    again every 30 seconds.
-                  </p>
+                  <details>
+                    <summary>Steps</summary>
+                    {@render msiList()}
+                  </details>
+                {:else}
+                  <p><b>Light your MSI lights through MSI Center</b>, the way MSI's own software does:</p>
+                  {@render msiList()}
                 {/if}
                 {#if mysticNote}<p class="note" role="status">{mysticNote}</p>{/if}
               </div>
@@ -293,9 +402,10 @@
               screen does. Devices go into OpenRGB's Direct mode while lighting is on, and back to their own mode when it goes
               off, when Clokrix closes, or at its next start after a crash; nothing is saved to a device. A header's LED
               count you set here goes to OpenRGB, which keeps it in its own settings, as its Edit Zone does. Through MSI
-              Center, the lights ticked are set to Steady and take the screen's colour at most 10 times a second; they go back
-              to their own style and colour when lighting goes off, when Clokrix closes, or 5 seconds after Clokrix stops
-              asking.
+              Center, the lights ticked are set to their single-colour style (Steady or No animation, as MSI Center names it)
+              and take the screen's colour at most 10 times a second; they go back to their own style and colour when lighting
+              goes off, when Clokrix closes, or 5 seconds after Clokrix stops asking. A light MSI Center refuses is put back and
+              left alone until lighting is turned off and on.
             </More>
           </div>
         </Card>
@@ -306,16 +416,29 @@
           {:else if !status || status.devices.length === 0}
             <p class="note">{status?.link === 'connected' ? 'OpenRGB has no devices.' : status?.link === 'missing' ? 'Once OpenRGB is set up, its devices are listed here.' : 'Waiting for OpenRGB.'}</p>
           {:else}
+            <!-- 2.6.4: grouped by what drives them, MSI Center's first, when both answer. -->
+            {@const groups = [
+              { title: 'Through MSI Center', items: status.devices.filter((d) => d.through === 'MSI Center') },
+              { title: 'Through OpenRGB', items: status.devices.filter((d) => d.through !== 'MSI Center') },
+            ].filter((g) => g.items.length > 0)}
+            {#each groups as g (g.title)}
+            {#if groups.length > 1}<h3 class="group">{g.title}</h3>{/if}
             <ul class="devices">
-              {#each status.devices as d (d.id)}
+              {#each g.items as d (d.id)}
                 <li>
                   <label class="check">
-                    <input type="checkbox" checked={d.picked} disabled={busy || !d.direct} onchange={(e) => pick(d.id, e.currentTarget.checked)} />
+                    <!-- One ticked that can no longer follow can still be unticked. -->
+                    <input
+                      type="checkbox"
+                      checked={d.picked}
+                      disabled={busy || (!d.direct && !d.picked)}
+                      onchange={(e) => pick(d.id, e.currentTarget.checked)}
+                    />
                     <span>
                       {d.name}
-                      <small>
+                      <small class:dark={d.note !== null && d.picked}>
                         {#if d.through}
-                          {d.kind} · through {d.through}{d.direct ? '' : ': it takes no single colour, so it cannot follow the screen'}
+                          {d.kind} · through {d.through}{d.note ? `: ${d.note}` : ''}
                         {:else}
                           {d.kind} · {d.leds} LED{d.leds === 1 ? '' : 's'}{d.slow ? ' · on the memory bus: 5 colours a second at most' : ''}{d.direct
                             ? ''
@@ -367,6 +490,7 @@
                 </li>
               {/each}
             </ul>
+            {/each}
           {/if}
         </Card>
       {:else if id === 'light-look'}
@@ -485,6 +609,70 @@
   }
   .mystic button {
     margin-top: 0.4rem;
+  }
+  .mystic details summary {
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  /* The numbered steps (2.6.4): done in green with a tick, the next one marked in the accent,
+     those still to come dimmed. */
+  .steps {
+    margin: 0.5rem 0 0.2rem;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.35rem 0.4rem;
+    border-radius: 6px;
+  }
+  .steps li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .steps .mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .steps li.done .mark {
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+  .steps li.now {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .steps li.now .mark {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .steps li.todo > div {
+    opacity: 0.75;
+  }
+  .steps li.tip .mark {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .group {
+    margin: 0.6rem 0 0.1rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .check small.dark {
+    color: var(--warn);
   }
   .devices {
     margin: 0;

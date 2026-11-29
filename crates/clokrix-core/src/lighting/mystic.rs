@@ -12,8 +12,14 @@
 //!
 //! What may be written (docs/control-safety.md, "Lighting through MSI's Mystic Light kit"):
 //! - only the areas the owner ticks;
-//! - their style set to "Steady", then colours, at most 10 a second and only when the colour
-//!   changes.
+//! - their style set to the single-colour style MSI's kit lists for each ([`SINGLE`]), then
+//!   colours, at most 10 a second and only when the colour changes;
+//! - an area that refuses is put back and left alone; the others go on.
+//!
+//! The first try on the owner's PC (2026-11-29: "not able to tick the devices"): MSI Center
+//! answered from the service with 4 lights, but none listed a style named "Steady". MSI's own
+//! sample names the single-colour style "No animation", and meskill's wrapper "NoAnimation", so
+//! any of those names is taken.
 //!
 //! Each area's style and colour are noted (`mystic-saved.json`) before its first change. They are
 //! put back when lighting stops, when the app has not asked for 5 s, when the service stops, or
@@ -61,8 +67,13 @@ pub const DLL_SHA256: &str = "ad1bd5a464c120f086839631cf9cb7a56e8e7373209158e66c
 pub const FOLDER: &str = "mystic-light";
 /// The styles and colours to put back, in the service's data folder.
 pub const SAVED: &str = "mystic-saved.json";
-/// The style that takes one colour.
-pub const STEADY: &str = "Steady";
+/// The names of the style that takes one colour, the first an area lists winning: "Steady"
+/// (Mystic Light's own word, and RGB.NET's), "NoAnimation" (meskill's wrapper; MSI's sample
+/// writes "No animation") and "Static". Case, spaces, `_` and `-` are ignored.
+pub const SINGLE: [&str; 3] = ["Steady", "NoAnimation", "Static"];
+/// An area's styles kept for the view, at most, and each name's length.
+const MAX_STYLES: usize = 32;
+const MAX_NAME: usize = 32;
 /// A colour an area takes at most this often: 10 a second. Constructed: MSI's documentation gives
 /// no limit.
 pub const GAP: Duration = Duration::from_millis(100);
@@ -138,23 +149,59 @@ pub struct MysticArea {
     pub kind: String,
     pub index: u32,
     pub name: String,
-    /// It has the "Steady" style, so it takes one colour.
-    pub steady: bool,
+    /// Its single-colour style, exactly as MSI's kit names it: then it can follow the screen.
+    pub single: Option<String>,
+    /// The styles it lists, cleaned for the view (at most 32).
+    pub styles: Vec<String>,
+    /// Why it refused the screen's colour, in words, until lighting is released.
+    pub problem: Option<String>,
 }
 
-/// An area as MSI's kit names it, its name cleaned for the view.
+/// `s` without control characters, trimmed, at most `max` characters.
+fn clean(s: &str, max: usize) -> String {
+    let s: String = s.chars().filter(|c| !c.is_control()).take(max).collect();
+    s.trim().to_owned()
+}
+
+/// A style name as compared: lower case, letters and digits only ("No animation" is
+/// "noanimation").
+fn plain(style: &str) -> String {
+    style
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// The single-colour style among `styles`, as MSI's kit names it ([`SINGLE`], in that order).
+pub fn single(styles: &[String]) -> Option<String> {
+    SINGLE.iter().find_map(|want| {
+        styles
+            .iter()
+            .find(|s| s.chars().count() <= 64 && plain(s) == plain(want))
+            .cloned()
+    })
+}
+
+/// An area as MSI's kit names it, its name and styles cleaned for the view.
 pub fn area(kind: &str, index: u32, name: &str, styles: &[String]) -> MysticArea {
-    let name: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
-    let name = name.trim();
+    let name = clean(name, 64);
     MysticArea {
         kind: kind.to_owned(),
         index,
         name: if name.is_empty() {
             format!("Light {}", index + 1)
         } else {
-            name.to_owned()
+            name
         },
-        steady: styles.iter().any(|s| s.trim().eq_ignore_ascii_case(STEADY)),
+        single: single(styles),
+        styles: styles
+            .iter()
+            .map(|s| clean(s, MAX_NAME))
+            .filter(|s| !s.is_empty())
+            .take(MAX_STYLES)
+            .collect(),
+        problem: None,
     }
 }
 
@@ -186,19 +233,43 @@ pub fn kind_words(kind: &str) -> &'static str {
     }
 }
 
+/// Why an area cannot follow the screen, in words for the view, if it cannot.
+pub fn why_not(a: &MysticArea) -> Option<String> {
+    if let Some(p) = &a.problem {
+        return Some(format!(
+            "MSI Center refused its colour ({}); turn lighting off and on to try again",
+            p.trim_end_matches('.')
+        ));
+    }
+    if a.single.is_some() {
+        return None;
+    }
+    Some(if a.styles.is_empty() {
+        "MSI Center lists no styles for it, so it cannot follow the screen".into()
+    } else {
+        format!(
+            "MSI Center offers no single-colour style for it, so it cannot follow the screen \
+             (it offers: {})",
+            a.styles.join(", ")
+        )
+    })
+}
+
 /// An area as the Lighting view lists it.
 pub fn info(a: &MysticArea, picked: &[String]) -> LightDevice {
     let id = area_id(&a.kind, a.index);
+    let note = why_not(a);
     LightDevice {
         picked: picked.contains(&id),
         id,
         name: a.name.clone(),
         kind: kind_words(&a.kind).to_owned(),
         leds: 0,
-        direct: a.steady,
+        direct: note.is_none(),
         slow: false,
         zones: Vec::new(),
         through: Some("MSI Center".into()),
+        note,
     }
 }
 
@@ -399,11 +470,17 @@ fn put_back_one(sdk: &mut dyn Sdk, s: &SavedArea) -> Result<(), i32> {
     Ok(())
 }
 
-/// The areas Clokrix drives: what each was before, those in Steady now, and what each was sent.
+/// Codes that say MSI's kit itself is not answering, rather than one area refusing.
+fn kit_down(code: i32) -> bool {
+    matches!(code, TIMEOUT | NOT_INITIALIZED)
+}
+
+/// The areas Clokrix drives: what each was before, those in their single-colour style now, and
+/// what each was sent.
 #[derive(Debug, Default)]
 pub struct Driver {
     pub saved: Vec<SavedArea>,
-    steady: HashSet<Key>,
+    held: HashSet<Key>,
     sent: HashMap<Key, (Rgb8, Instant)>,
 }
 
@@ -416,54 +493,78 @@ impl Driver {
         }
     }
 
-    /// Some area is in Clokrix's Steady now.
+    /// Some area is in Clokrix's single colour now.
     pub fn holding(&self) -> bool {
-        !self.steady.is_empty()
+        !self.held.is_empty()
     }
 
-    /// `colour` on `areas`: each noted and put in Steady first, then sent when it changed and its
-    /// gap has passed. Areas no longer asked for go back.
+    /// `colour` on `areas`, each with its single-colour style: each noted and put in that style
+    /// first, then sent when it changed and its gap has passed. Areas no longer asked for go back.
+    /// An area that refuses is put back and returned with its code, and the others go on; a code
+    /// that says the kit itself is not answering ends it all.
     pub fn colour(
         &mut self,
         sdk: &mut dyn Sdk,
-        areas: &[Key],
+        areas: &[(Key, String)],
         colour: Rgb8,
         now: Instant,
-    ) -> Result<(), i32> {
+    ) -> Result<Vec<(Key, i32)>, i32> {
         let gone: Vec<Key> = self
-            .steady
+            .held
             .iter()
-            .filter(|k| !areas.contains(k))
+            .filter(|k| !areas.iter().any(|(a, _)| a == *k))
             .cloned()
             .collect();
         if !gone.is_empty() {
             self.put_back(sdk, Some(&gone));
         }
-        for k in areas {
-            if !self.steady.contains(k) {
-                // A note a crash left is the one to keep: it is from before Clokrix's Steady.
-                if !self.saved.iter().any(|s| s.key() == *k) {
-                    let style = sdk.style(&k.0, k.1)?;
-                    let was = sdk.colour(&k.0, k.1).ok();
-                    self.saved.push(SavedArea {
-                        kind: k.0.clone(),
-                        index: k.1,
-                        style,
-                        colour: was,
-                    });
+        let mut refused = Vec::new();
+        for (k, style) in areas {
+            if let Err(code) = self.drive(sdk, k, style, colour, now) {
+                if kit_down(code) {
+                    return Err(code);
                 }
-                sdk.set_style(&k.0, k.1, STEADY)?;
-                log::info!("mystic light: {} {} in Steady", k.0, k.1);
-                self.steady.insert(k.clone());
-                self.sent.remove(k);
+                log::info!("mystic light: {} {} refused: {}", k.0, k.1, words(code));
+                self.put_back(sdk, Some(std::slice::from_ref(k)));
+                refused.push((k.clone(), code));
             }
-            let due = self.sent.get(k).is_none_or(|(was, at)| {
-                *was != colour && now.saturating_duration_since(*at) >= GAP
-            });
-            if due {
-                sdk.set_colour(&k.0, k.1, colour)?;
-                self.sent.insert(k.clone(), (colour, now));
+        }
+        Ok(refused)
+    }
+
+    /// One area: noted, put in `style`, and sent `colour` when due.
+    fn drive(
+        &mut self,
+        sdk: &mut dyn Sdk,
+        k: &Key,
+        style: &str,
+        colour: Rgb8,
+        now: Instant,
+    ) -> Result<(), i32> {
+        if !self.held.contains(k) {
+            // A note a crash left is the one to keep: it is from before Clokrix's style.
+            if !self.saved.iter().any(|s| s.key() == *k) {
+                let was_style = sdk.style(&k.0, k.1)?;
+                let was = sdk.colour(&k.0, k.1).ok();
+                self.saved.push(SavedArea {
+                    kind: k.0.clone(),
+                    index: k.1,
+                    style: was_style,
+                    colour: was,
+                });
             }
+            self.held.insert(k.clone());
+            self.sent.remove(k);
+            sdk.set_style(&k.0, k.1, style)?;
+            log::info!("mystic light: {} {} in {style}", k.0, k.1);
+        }
+        let due = self
+            .sent
+            .get(k)
+            .is_none_or(|(was, at)| *was != colour && now.saturating_duration_since(*at) >= GAP);
+        if due {
+            sdk.set_colour(&k.0, k.1, colour)?;
+            self.sent.insert(k.clone(), (colour, now));
         }
         Ok(())
     }
@@ -477,7 +578,7 @@ impl Driver {
                 kept.push(s);
                 continue;
             }
-            self.steady.remove(&k);
+            self.held.remove(&k);
             self.sent.remove(&k);
             match put_back_one(sdk, &s) {
                 Ok(()) => log::info!("mystic light: {} {} back in {}", s.kind, s.index, s.style),
@@ -725,6 +826,13 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
     let mut asked = Instant::now();
     let mut heard = Instant::now();
     let mut failed: Option<String> = None;
+    // Areas that refused, with why, left alone until lighting is released or the kit restarts.
+    let mut refused: HashMap<Key, String> = HashMap::new();
+    let show_refused = |refused: &HashMap<Key, String>| {
+        for a in &mut lock(status).areas {
+            a.problem = refused.get(&(a.kind.clone(), a.index)).cloned();
+        }
+    };
     loop {
         // The newest colour wins; a stop, a set-up and a release are each kept.
         let mut stop = false;
@@ -798,12 +906,19 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
                             "mystic light: MSI Center answers: {}",
                             areas
                                 .iter()
-                                .map(|a| format!("{} {} {}", a.kind, a.index, a.name))
+                                .map(|a| format!(
+                                    "{} {} {} ({})",
+                                    a.kind,
+                                    a.index,
+                                    a.name,
+                                    a.single.as_deref().unwrap_or("no single-colour style")
+                                ))
                                 .collect::<Vec<_>>()
                                 .join(", ")
                         );
                         ready = true;
                         failed = None;
+                        refused.clear();
                         set(MysticState::Answering, areas, None);
                         // What a crash left, back first.
                         driver.put_back(s.as_mut(), None);
@@ -824,9 +939,28 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
         if let (true, Some(s)) = (ready, sdk.as_mut()) {
             if let Some((keys, c)) = colour {
                 heard = now;
-                if let Err(code) = driver.colour(s.as_mut(), &keys, c, now) {
-                    log::info!("mystic light: {}", words(code));
-                    if matches!(code, TIMEOUT | NOT_INITIALIZED | ERROR) {
+                // Each area asked for with its single-colour style, as MSI's kit listed it; those
+                // without one, or that refused, are left alone.
+                let areas: Vec<(Key, String)> = {
+                    let st = lock(status);
+                    keys.iter()
+                        .filter(|k| !refused.contains_key(*k))
+                        .filter_map(|k| {
+                            let a = st.areas.iter().find(|a| a.kind == k.0 && a.index == k.1)?;
+                            Some((k.clone(), a.single.clone()?))
+                        })
+                        .collect()
+                };
+                match driver.colour(s.as_mut(), &areas, c, now) {
+                    Ok(no) if no.is_empty() => {}
+                    Ok(no) => {
+                        for (k, code) in no {
+                            refused.insert(k, words(code));
+                        }
+                        show_refused(&refused);
+                    }
+                    Err(code) => {
+                        log::info!("mystic light: {}", words(code));
                         ready = false;
                         set(MysticState::NotAnswering, Vec::new(), Some(words(code)));
                         retry_at = now + RETRY;
@@ -837,6 +971,10 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
             if release || stop || disconnected || (silent && driver.holding()) {
                 driver.put_back(s.as_mut(), None);
             }
+        }
+        if release && !refused.is_empty() {
+            refused.clear();
+            show_refused(&refused);
         }
         if driver.saved != written {
             write_saved(dir, &driver.saved);
@@ -1016,8 +1154,8 @@ mod native {
                             log::info!("mystic light: {kind} {index}: code {code}");
                             continue;
                         }
-                        // Its styles, for the field check: an area without "Steady" is not
-                        // driven, and this says what it has instead.
+                        // Its styles, for the field check: an area without a single-colour style
+                        // is not driven, and this says what it has instead.
                         log::info!(
                             "mystic light: {kind} {index} {name}: styles {}",
                             styles.join(", ")
@@ -1091,24 +1229,32 @@ mod tests {
         calls: Arc<Mutex<Vec<String>>>,
         /// `start` answers this code until it is cleared.
         fail: Option<i32>,
+        /// Areas whose style cannot be set to a single colour: they answer this code.
+        refuse: HashMap<Key, i32>,
     }
 
     fn mb(i: u32) -> Key {
         ("MSI_MB".into(), i)
     }
 
+    fn names(s: &[&str]) -> Vec<String> {
+        s.iter().map(|&s| s.to_owned()).collect()
+    }
+
     impl Kit {
+        /// Three headers: one with "Steady", one with MSI's sample's "No animation", one with
+        /// no single-colour style (names constructed).
         fn board() -> Self {
             let mut k = Self {
                 areas: vec![
-                    area("MSI_MB", 0, "JRGB1", &["Steady".into(), "Breathing".into()]),
+                    area("MSI_MB", 0, "JRGB1", &names(&["Steady", "Breathing"])),
                     area(
                         "MSI_MB",
                         1,
-                        "JRAINBOW1",
-                        &["Rainbow".into(), "Steady".into()],
+                        "JARGB_V2_1",
+                        &names(&["Rainbow", "No animation"]),
                     ),
-                    area("MSI_MB", 2, "JCORSAIR1", &["Rainbow".into()]),
+                    area("MSI_MB", 2, "JCORSAIR1", &names(&["Rainbow"])),
                 ],
                 ..Self::default()
             };
@@ -1137,9 +1283,15 @@ mod tests {
             self.styles.get(&k).cloned().ok_or(DEVICE_NOT_FOUND)
         }
         fn set_style(&mut self, kind: &str, index: u32, style: &str) -> Result<(), i32> {
+            let k = (kind.to_owned(), index);
+            if let Some(&code) = self.refuse.get(&k) {
+                if single(&[style.to_owned()]).is_some() {
+                    self.log(format!("refused {kind} {index} {style}"));
+                    return Err(code);
+                }
+            }
             self.log(format!("style {kind} {index} {style}"));
-            self.styles
-                .insert((kind.to_owned(), index), style.to_owned());
+            self.styles.insert(k, style.to_owned());
             Ok(())
         }
         fn colour(&mut self, kind: &str, index: u32) -> Result<Rgb8, i32> {
@@ -1149,12 +1301,9 @@ mod tests {
                 .ok_or(DEVICE_NOT_FOUND)
         }
         fn set_colour(&mut self, kind: &str, index: u32, c: Rgb8) -> Result<(), i32> {
-            if self
-                .styles
-                .get(&(kind.to_owned(), index))
-                .map(String::as_str)
-                != Some("Steady")
-            {
+            // Only a single-colour style takes a colour.
+            let now = self.styles.get(&(kind.to_owned(), index)).cloned();
+            if single(&now.into_iter().collect::<Vec<_>>()).is_none() {
                 return Err(NOT_SUPPORTED);
             }
             self.log(format!("colour {kind} {index} {} {} {}", c.r, c.g, c.b));
@@ -1180,19 +1329,68 @@ mod tests {
             "MSI_MB",
             1,
             " JRAINBOW1\u{7}\n",
-            &["Rainbow".into(), "steady".into()],
+            &names(&["Rainbow", "steady", " Meteor\u{7}"]),
         );
-        assert_eq!((a.name.as_str(), a.steady), ("JRAINBOW1", true));
-        assert_eq!(area("MSI_MB", 2, "", &["Rainbow".into()]).name, "Light 3");
-        assert!(!area("MSI_MB", 2, "JCORSAIR1", &["Rainbow".into()]).steady);
+        assert_eq!(
+            (a.name.as_str(), a.single.as_deref()),
+            ("JRAINBOW1", Some("steady"))
+        );
+        assert_eq!(a.styles, ["Rainbow", "steady", "Meteor"]);
+        assert_eq!(area("MSI_MB", 2, "", &names(&["Rainbow"])).name, "Light 3");
+        assert_eq!(
+            area("MSI_MB", 2, "JCORSAIR1", &names(&["Rainbow"])).single,
+            None
+        );
         let d = info(&a, &["mystic:MSI_MB:1".into()]);
-        assert!(d.picked && d.direct && !d.slow);
+        assert!(d.picked && d.direct && !d.slow && d.note.is_none());
         assert_eq!(
             (d.kind.as_str(), d.through.as_deref()),
             ("Motherboard", Some("MSI Center"))
         );
         assert_eq!(kind_words("MSI_VGA"), "Graphics card");
         assert_eq!(kind_words("MSI_SPEAKER"), "MSI device");
+    }
+
+    #[test]
+    fn picks_msi_s_single_colour_style_by_any_of_its_names() {
+        // The first try's lesson: not every board calls it "Steady". The name is kept exactly
+        // as MSI's kit gave it, to be sent back.
+        for (styles, want) in [
+            (&["Rainbow", "NoAnimation"][..], Some("NoAnimation")),
+            (&["Rainbow", "No animation"], Some("No animation")),
+            (&["no_animation", "Breathing"], Some("no_animation")),
+            (&["NoAnimation", "STEADY"], Some("STEADY")),
+            (&["Breathing", "static"], Some("static")),
+            (&["Static", "No-Animation"], Some("No-Animation")),
+            (&["Rainbow", "Breathing", "Off"], None),
+            (&[], None),
+        ] {
+            assert_eq!(single(&names(styles)).as_deref(), want, "{styles:?}");
+        }
+        // A name past what MSI's kit could mean is not taken.
+        assert_eq!(single(&[format!("Steady{}", " ".repeat(80))]), None);
+    }
+
+    #[test]
+    fn says_why_a_light_cannot_follow_the_screen() {
+        let none = area("MSI_MB", 2, "JCORSAIR1", &names(&["Rainbow", "Meteor"]));
+        let d = info(&none, &[]);
+        assert!(!d.direct);
+        assert_eq!(
+            d.note.as_deref(),
+            Some(
+                "MSI Center offers no single-colour style for it, so it cannot follow the \
+                 screen (it offers: Rainbow, Meteor)"
+            )
+        );
+        let empty = area("MSI_MB", 3, "JRGB2", &[]);
+        assert!(info(&empty, &[]).note.unwrap().contains("lists no styles"));
+        let mut refused = area("MSI_MB", 1, "JARGB_V2_1", &names(&["NoAnimation"]));
+        assert!(info(&refused, &[]).direct);
+        refused.problem = Some(words(NOT_SUPPORTED));
+        let d = info(&refused, &["mystic:MSI_MB:1".into()]);
+        assert!(!d.direct && d.picked);
+        assert!(d.note.unwrap().contains("refused its colour"));
     }
 
     #[test]
@@ -1317,32 +1515,44 @@ mod tests {
         assert!(p.verify(&tampered).unwrap_err().contains("not 1030509"));
     }
 
+    /// Area `i` asked for in `style`.
+    fn on(i: u32, style: &str) -> (Key, String) {
+        (mb(i), style.to_owned())
+    }
+
     #[test]
-    fn notes_each_area_then_drives_it_steady_and_not_too_often() {
+    fn drives_each_area_in_the_style_msi_lists_for_it_and_not_too_often() {
         let mut kit = Kit::board();
         let calls = Arc::clone(&kit.calls);
         let mut d = Driver::default();
         let t = Instant::now();
-        d.colour(&mut kit, &[mb(1)], RED, t).unwrap();
-        assert_eq!(
-            d.saved,
-            [SavedArea {
-                kind: "MSI_MB".into(),
-                index: 1,
-                style: "Rainbow".into(),
-                colour: Some(BLUE)
-            }]
-        );
+        let both = [on(0, "Steady"), on(1, "No animation")];
+        assert_eq!(d.colour(&mut kit, &both, RED, t), Ok(Vec::new()));
+        let saved = |i: u32| SavedArea {
+            kind: "MSI_MB".into(),
+            index: i,
+            style: "Rainbow".into(),
+            colour: Some(BLUE),
+        };
+        assert_eq!(d.saved, [saved(0), saved(1)]);
+        // Each in its own style, named exactly as MSI's kit listed it.
         assert_eq!(
             *lock(&calls),
-            ["style MSI_MB 1 Steady", "colour MSI_MB 1 255 0 0"]
+            [
+                "style MSI_MB 0 Steady",
+                "colour MSI_MB 0 255 0 0",
+                "style MSI_MB 1 No animation",
+                "colour MSI_MB 1 255 0 0"
+            ]
         );
         // The same colour again, or a new one within the gap: nothing sent.
-        d.colour(&mut kit, &[mb(1)], RED, t + GAP).unwrap();
-        d.colour(&mut kit, &[mb(1)], BLUE, t + GAP / 2).unwrap();
-        assert_eq!(lock(&calls).len(), 2);
-        d.colour(&mut kit, &[mb(1)], BLUE, t + GAP).unwrap();
-        assert_eq!(lock(&calls).last().unwrap(), "colour MSI_MB 1 0 0 255");
+        d.colour(&mut kit, &both[1..], RED, t + GAP).unwrap();
+        assert_eq!(kit.styles[&mb(0)], "Rainbow", "unticked: back at once");
+        lock(&calls).clear();
+        d.colour(&mut kit, &both[1..], BLUE, t + GAP / 2).unwrap();
+        assert!(lock(&calls).is_empty());
+        d.colour(&mut kit, &both[1..], BLUE, t + GAP).unwrap();
+        assert_eq!(*lock(&calls), ["colour MSI_MB 1 0 0 255"]);
         assert!(d.holding());
         // Unticked: back in its own style and colour, its note forgotten.
         d.colour(&mut kit, &[], RED, t + GAP * 3).unwrap();
@@ -1351,10 +1561,49 @@ mod tests {
     }
 
     #[test]
-    fn puts_back_what_a_crash_left_without_noting_clokrix_s_own_steady() {
+    fn one_refusing_area_is_put_back_and_the_others_go_on() {
         let mut kit = Kit::board();
-        // The service stopped while JRAINBOW1 was in Clokrix's Steady.
-        kit.styles.insert(mb(1), "Steady".into());
+        kit.refuse.insert(mb(0), NOT_SUPPORTED);
+        let calls = Arc::clone(&kit.calls);
+        let mut d = Driver::default();
+        let t = Instant::now();
+        let both = [on(0, "Steady"), on(1, "No animation")];
+        assert_eq!(
+            d.colour(&mut kit, &both, RED, t),
+            Ok(vec![(mb(0), NOT_SUPPORTED)])
+        );
+        // The refused one is as it was, its note gone; the other follows the screen.
+        assert_eq!(kit.styles[&mb(0)], "Rainbow");
+        assert_eq!(d.saved.len(), 1);
+        assert!(lock(&calls).contains(&"colour MSI_MB 1 255 0 0".to_owned()));
+        // MSI's kit itself not answering ends it all.
+        struct Down;
+        impl Sdk for Down {
+            fn start(&mut self) -> Result<Vec<MysticArea>, i32> {
+                Err(TIMEOUT)
+            }
+            fn style(&mut self, _: &str, _: u32) -> Result<String, i32> {
+                Err(TIMEOUT)
+            }
+            fn set_style(&mut self, _: &str, _: u32, _: &str) -> Result<(), i32> {
+                Err(TIMEOUT)
+            }
+            fn colour(&mut self, _: &str, _: u32) -> Result<Rgb8, i32> {
+                Err(TIMEOUT)
+            }
+            fn set_colour(&mut self, _: &str, _: u32, _: Rgb8) -> Result<(), i32> {
+                Err(TIMEOUT)
+            }
+        }
+        let mut d = Driver::default();
+        assert_eq!(d.colour(&mut Down, &both, RED, t), Err(TIMEOUT));
+    }
+
+    #[test]
+    fn puts_back_what_a_crash_left_without_noting_clokrix_s_own_style() {
+        let mut kit = Kit::board();
+        // The service stopped while JARGB_V2_1 was in Clokrix's single colour.
+        kit.styles.insert(mb(1), "No animation".into());
         kit.colours.insert(mb(1), RED);
         let left = vec![SavedArea {
             kind: "MSI_MB".into(),
@@ -1363,7 +1612,8 @@ mod tests {
             colour: Some(BLUE),
         }];
         let mut d = Driver::new(left.clone());
-        d.colour(&mut kit, &[mb(1)], RED, Instant::now()).unwrap();
+        d.colour(&mut kit, &[on(1, "No animation")], RED, Instant::now())
+            .unwrap();
         assert_eq!(d.saved, left);
         d.put_back(&mut kit, None);
         // Rainbow takes no colour: its style alone goes back, and the note is done.
@@ -1537,18 +1787,46 @@ mod tests {
         assert_eq!(s.note.as_deref(), Some(words(TIMEOUT).as_str()));
         drop(m);
 
-        // MSI Center answers now.
+        // MSI Center answers now. JRGB1 refuses a single colour; JCORSAIR1 has none.
         lock(&kit).as_mut().unwrap().fail = None;
+        lock(&kit)
+            .as_mut()
+            .unwrap()
+            .refuse
+            .insert(mb(0), NOT_SUPPORTED);
         let m = Mystic::new(dir.path().to_owned(), hooks(Arc::clone(&kit), Vec::new()));
         let s = wait_for(&m, MysticState::Answering);
         assert_eq!(s.areas.len(), 3);
-        m.colour(&["mystic:MSI_MB:1".into(), "0123abcd".into()], RED)
-            .unwrap();
+        let ids: Vec<String> = (0..3)
+            .map(|i| area_id("MSI_MB", i))
+            .chain(["0123abcd".into()])
+            .collect();
+        m.colour(&ids, RED).unwrap();
         let until = Instant::now() + Duration::from_secs(5);
-        while !lock(&calls).iter().any(|c| c == "colour MSI_MB 1 255 0 0") {
+        while !lock(&calls).iter().any(|c| c == "colour MSI_MB 1 255 0 0")
+            || m.status().areas[0].problem.is_none()
+        {
             assert!(Instant::now() < until, "{:?}", lock(&calls));
             std::thread::sleep(Duration::from_millis(20));
         }
+        assert_eq!(
+            m.status().areas[0].problem.as_deref(),
+            Some(words(NOT_SUPPORTED).as_str())
+        );
+        assert!(!lock(&calls).iter().any(|c| c.contains("MSI_MB 2")));
+        // Refused, it is left alone while lighting stays on (the app asks again each second;
+        // here each 50 ms, past the gap).
+        let until = Instant::now() + Duration::from_secs(5);
+        while !lock(&calls).iter().any(|c| c == "colour MSI_MB 1 0 0 255") {
+            assert!(Instant::now() < until, "{:?}", lock(&calls));
+            m.colour(&ids, BLUE).unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let tries = lock(&calls)
+            .iter()
+            .filter(|c| c.starts_with("refused"))
+            .count();
+        assert_eq!(tries, 1);
         // Its note is kept on disk while it is driven, for a crash.
         let until = Instant::now() + Duration::from_secs(5);
         while read_saved(dir.path()).is_empty() {
@@ -1567,6 +1845,12 @@ mod tests {
             "{:?}",
             lock(&calls)
         );
+        // Released: the refusal is forgotten, to be tried again next time.
+        let until = Instant::now() + Duration::from_secs(5);
+        while m.status().areas[0].problem.is_some() {
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(20));
+        }
         m.shutdown();
     }
 }

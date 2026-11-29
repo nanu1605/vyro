@@ -438,7 +438,8 @@ async function sweepLighting(browser, theme, width) {
   await axe(page, at('Lighting, header set'));
   await noSidewaysScroll(page, at('Lighting, header set'));
 
-  // 2.6.4: MSI Center runs, and Clokrix lights through it once MSI's kit is set up.
+  // 2.6.4: MSI Center runs, and Clokrix lights through it once MSI's kit is set up, in numbered
+  // steps (the owner: "mention clearly the steps in clokrix").
   await page.goto(`${BASE}/?mystic`);
   await page.waitForTimeout(1200);
   await tab(page, 'Lighting');
@@ -446,18 +447,33 @@ async function sweepLighting(browser, theme, width) {
   const msiButton = page.getByRole('button', { name: 'Set up MSI lighting' });
   checks++;
   await msiButton.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, MSI Center'), 'no Set up MSI lighting while MSI Center runs'));
+  checks++;
+  if ((await page.getByText('Light your MSI lights through MSI Center').count()) === 0) {
+    problem(at('Lighting, MSI Center'), 'the numbered steps are not shown');
+  }
   await axe(page, at('Lighting, MSI Center offered'));
   await noSidewaysScroll(page, at('Lighting, MSI Center offered'));
   await msiButton.click();
   checks++;
   await page
-    .getByText('MSI Center answers')
+    .getByText(/^With 5 lights/)
     .waitFor({ timeout: 6000 })
     .catch(() => problem(at('Set up MSI lighting'), 'MSI Center does not answer after it'));
-  const area = page.getByRole('checkbox', { name: /^JRAINBOW1/ });
+  await axe(page, at('Lighting, MSI Center answers'));
+  // The owner's fan header, whose one-colour style MSI names "NoAnimation": it ticks.
+  const area = page.getByRole('checkbox', { name: /^JARGB_V2_1/ });
   await area.check();
   checks++;
-  if (!(await area.isChecked())) problem(at('Lighting, through MSI Center'), 'JRAINBOW1 does not stay ticked');
+  if (!(await area.isChecked())) problem(at('Lighting, through MSI Center'), 'JARGB_V2_1 does not stay ticked');
+  checks++;
+  if (!(await page.getByRole('checkbox', { name: /^JCORSAIR1.*it offers: Rainbow, Meteor/ }).isDisabled())) {
+    problem(at('Lighting, through MSI Center'), 'a light with no single-colour style can be ticked, or does not say what it offers');
+  }
+  checks++;
+  await page
+    .getByText('Your MSI lights follow the screen')
+    .waitFor({ timeout: 3000 })
+    .catch(() => problem(at('Lighting, through MSI Center'), 'the steps do not end in "follow the screen"'));
   await axe(page, at('Lighting, through MSI Center'));
   await noSidewaysScroll(page, at('Lighting, through MSI Center'));
   await ctx.close();

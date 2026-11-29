@@ -49,6 +49,8 @@ pub use transport::{connect, default_endpoint, Conn, Listener};
 /// 15: GPU tuning (1.6): `GpuTuneStatus`, `SetGpuTune`, `RestoreGpu`, `GpuTuneEvents`,
 /// `SetGpuTuneProfile`, `GpuTrial`, `GpuTested`, and `SensorSnapshot::gpu_tune`. 16: lighting
 /// through MSI Center (2.6.4): `MysticStatus`, `SetUpMystic`, `MysticColour`, `MysticRelease`.
+/// `MysticArea` gained `single`, `styles` and `problem` before 2.6.4 was released, without a
+/// bump: only CI test builds ever had 16, and the app and service install together.
 pub const PROTOCOL_VERSION: u32 = 16;
 /// Windows service name (installed by the MSI).
 pub const SERVICE_NAME: &str = "ClokrixService";

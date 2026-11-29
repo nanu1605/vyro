@@ -4,6 +4,8 @@
 // `?others=msi` (2.6.2): MSI Center's Mystic Light runs, and a board's fan header has no LEDs set,
 // until its count is set (2.6.3). `?mystic` (2.6.4): MSI Center's Mystic Light runs and the
 // service can drive through it once MSI's kit is set up; its areas then replace OpenRGB's board.
+// The owner's four headers, with constructed style lists, and JCORSAIR1 (constructed) with no
+// single-colour style. `?mystic=refuse`: JARGB_V2_2 refuses its colour once ticked.
 
 import type { LightDevice, LightingSettings, LightingStatus, LightLink, MysticArea, MysticState, OtherLighting, Rgb8, SetupStep, ZoneSize } from './types';
 import type { LightingView } from './ipc';
@@ -18,10 +20,10 @@ let settings: LightingSettings = {
 };
 
 const DEVICES: Array<Omit<LightDevice, 'picked'>> = [
-  { id: 'a1b2c3d4e5f60718', name: 'Constructed RGB Keyboard', kind: 'Keyboard', leds: 104, direct: true, slow: false, zones: [], through: null },
-  { id: 'b2c3d4e5f6071829', name: 'Constructed Gaming Mouse', kind: 'Mouse', leds: 3, direct: true, slow: false, zones: [], through: null },
-  { id: 'c3d4e5f607182930', name: 'Constructed DDR5 Module', kind: 'Memory', leds: 8, direct: true, slow: true, zones: [], through: null },
-  { id: 'd4e5f60718293041', name: 'Constructed Light Strip', kind: 'LED strip', leds: 30, direct: false, slow: false, zones: [], through: null },
+  { id: 'a1b2c3d4e5f60718', name: 'Constructed RGB Keyboard', kind: 'Keyboard', leds: 104, direct: true, slow: false, zones: [], through: null, note: null },
+  { id: 'b2c3d4e5f6071829', name: 'Constructed Gaming Mouse', kind: 'Mouse', leds: 3, direct: true, slow: false, zones: [], through: null, note: null },
+  { id: 'c3d4e5f607182930', name: 'Constructed DDR5 Module', kind: 'Memory', leds: 8, direct: true, slow: true, zones: [], through: null, note: null },
+  { id: 'd4e5f60718293041', name: 'Constructed Light Strip', kind: 'LED strip', leds: 30, direct: false, slow: false, zones: [], through: null, note: null },
 ];
 
 const query = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
@@ -36,14 +38,31 @@ const BOARD: Omit<LightDevice, 'picked'> = {
   slow: false,
   zones: [{ name: 'JRAINBOW1', leds: 0, min: 0, max: 240 }],
   through: null,
+  note: null,
 };
-// MSI Center's areas as MSI's kit lists them (constructed).
+// The single-colour style among an area's styles, as the service picks it (`mystic::single`).
+const SINGLE = ['steady', 'noanimation', 'static'];
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const single = (styles: string[]) => SINGLE.map((w) => styles.find((s) => plain(s) === w)).find((s) => s !== undefined) ?? null;
+const area = (index: number, name: string, styles: string[]): MysticArea => ({ kind: 'MSI_MB', index, name, single: single(styles), styles, problem: null });
+// MSI Center's areas as MSI's kit lists them: the owner's header names, styles constructed.
 const AREAS: MysticArea[] = [
-  { kind: 'MSI_MB', index: 0, name: 'JRGB1', steady: true },
-  { kind: 'MSI_MB', index: 1, name: 'JRAINBOW1', steady: true },
-  { kind: 'MSI_MB', index: 2, name: 'JRAINBOW2', steady: true },
-  { kind: 'MSI_MB', index: 3, name: 'JCORSAIR1', steady: false },
+  area(0, 'JRGB1', ['Off', 'NoAnimation', 'Breathing']),
+  area(1, 'JRGB2', ['Off', 'NoAnimation', 'Breathing']),
+  area(2, 'JARGB_V2_1', ['NoAnimation', 'Rainbow', 'Meteor']),
+  area(3, 'JARGB_V2_2', ['No animation', 'Rainbow', 'Meteor']),
+  area(4, 'JCORSAIR1', ['Rainbow', 'Meteor']),
 ];
+const refusing = query?.get('mystic') === 'refuse';
+let refused = false;
+// Why an area cannot follow the screen, as the service words it (`mystic::why_not`).
+function why(a: MysticArea): string | null {
+  if (a.problem) return `MSI Center refused its colour (${a.problem.replace(/\.$/, '')}); turn lighting off and on to try again`;
+  if (a.single) return null;
+  return a.styles.length === 0
+    ? 'MSI Center lists no styles for it, so it cannot follow the screen'
+    : `MSI Center offers no single-colour style for it, so it cannot follow the screen (it offers: ${a.styles.join(', ')})`;
+}
 let mystic: MysticState = mysticOn ? 'notSetUp' : 'noService';
 const MSI: OtherLighting = {
   name: "MSI Center's Mystic Light",
@@ -66,10 +85,15 @@ function status(): LightingStatus {
   const scene = SCENES[Math.floor(Date.now() / 3000) % SCENES.length]!;
   const connected = settings.on && phase === 'connected';
   const answering = settings.on && mystic === 'answering';
+  const id = (a: MysticArea) => `mystic:${a.kind}:${a.index}`;
+  // A refusal lasts until lighting is released: off, or no MSI light ticked.
+  if (!settings.on || !AREAS.some((a) => settings.devices.includes(id(a)))) refused = false;
+  if (refusing && answering && settings.devices.includes('mystic:MSI_MB:3')) refused = true;
+  const now = AREAS.map((a) => ({ ...a, problem: refused && a.index === 3 ? 'That light does not take this.' : null }));
   const areas: LightDevice[] = answering
-    ? AREAS.map((a) => {
-        const id = `mystic:${a.kind}:${a.index}`;
-        return { id, name: a.name, kind: 'Motherboard', leds: 0, direct: a.steady, slow: false, zones: [], through: 'MSI Center', picked: settings.devices.includes(id) };
+    ? now.map((a) => {
+        const note = why(a);
+        return { id: id(a), name: a.name, kind: 'Motherboard', leds: 0, direct: note === null, slow: false, zones: [], through: 'MSI Center', note, picked: settings.devices.includes(id(a)) };
       })
     : [];
   let link: LightLink = 'off';
@@ -90,7 +114,7 @@ function status(): LightingStatus {
     setup: phase === 'downloading' || phase === 'installing' ? phase : null,
     offer: '1.1',
     others: settings.on && msi && !mysticOn ? [MSI] : [],
-    mystic: { state: settings.on ? mystic : 'noService', areas: answering ? AREAS.map((a) => ({ ...a })) : [], note: null },
+    mystic: { state: settings.on ? mystic : 'noService', areas: answering ? now : [], note: null },
     msiCenter: settings.on && msi,
     msiDevice: connected && msi,
   };

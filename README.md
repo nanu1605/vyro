@@ -124,10 +124,12 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   no LEDs, and stays dark, until its LED count is set: from 2.6.3 type it in the Lighting view
   and press Set (OpenRGB keeps it, as its own Edit Zone does).
 - **Through MSI Center** (2.6.4): where OpenRGB's colours don't reach MSI lights but MSI
-  Center's Mystic Light does, the Lighting view offers Set up MSI lighting. Clokrix's service
-  then downloads MSI's own lighting kit from MSI once, checks it is exactly the file Clokrix
-  knows, and lights the areas you tick through MSI Center, which must be installed with Mystic
-  Light. Each goes back to its own Mystic Light effect when lighting stops.
+  Center's Mystic Light does, the Lighting view takes you through it in numbered steps, from
+  MSI Center itself to ticking the headers your fans are on. Set up MSI lighting has Clokrix's
+  service download MSI's own lighting kit from MSI once and check it is exactly the file
+  Clokrix knows. It then lights the areas you tick through MSI Center, in the single-colour
+  style MSI Center lists for each ("Steady", or "No animation" on some boards). Each goes back
+  to its own Mystic Light effect when lighting stops.
 - **Set up OpenRGB** (2.6.1): without OpenRGB on the PC, the Lighting view offers to set it up.
   Clokrix then downloads OpenRGB 1.1's own installer from its release page, checks it is exactly
   the file Clokrix knows (its SHA-256), and installs it after one Windows prompt for an

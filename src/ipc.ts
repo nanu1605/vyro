@@ -1264,6 +1264,12 @@ export async function setUpMystic(): Promise<void> {
   return invoke<void>('set_up_mystic');
 }
 
+/** "Open MSI's page" (2.6.4): MSI's own MSI Center page in the browser. Nothing in the preview. */
+export async function openMsiCenterPage(): Promise<void> {
+  if (!inTauri) return;
+  return invoke<void>('open_msi_center_page');
+}
+
 export async function onLightingStatus(cb: (s: LightingStatus) => void): Promise<() => void> {
   if (!inTauri) return (await import('./sim-lighting')).simOnLighting(cb);
   return listen<LightingStatus>('lighting-status', (e) => cb(e.payload));

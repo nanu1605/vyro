@@ -122,6 +122,9 @@ pub struct LightDevice {
     pub zones: Vec<LightZone>,
     /// What drives it, when not OpenRGB: "MSI Center" (2.6.4, [`mystic`]).
     pub through: Option<String>,
+    /// Why it cannot follow the screen, in words, where its route says (2.6.4: MSI Center's
+    /// lights, [`mystic::why_not`]).
+    pub note: Option<String>,
 }
 
 /// A zone whose LED count is the owner's to set: a board's header for fans or a strip (2.6.3).
@@ -260,6 +263,7 @@ pub fn info(c: &Controller, picked: &[String]) -> LightDevice {
             })
             .collect(),
         through: None,
+        note: None,
     }
 }
 
