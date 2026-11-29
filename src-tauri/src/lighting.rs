@@ -30,8 +30,9 @@
 //! two would fight for its controller, and MSI Center is not named as a program taking the lights.
 //!
 //! A Royal Kludge keyboard (2.6.5, `lighting::royal`): lit by the app itself over its USB cable,
-//! looked for every 10 s, kept open while it takes the colour: up to 20 a second as the colour
-//! changes (the owner's field check found it keeps none: 2 s apart at first, careful until then).
+//! looked for every 10 s, kept open while it takes the colour: as the colour visibly changes, up
+//! to 3 a second (`royal::Pace`: 20 a second made its keys flicker; 2 s apart at first, careful
+//! until the owner's field check found it keeps none).
 //! Its own effect cannot be read, so its rainbow is what lighting off, unticking, closing or the
 //! next start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
 //! read) that nothing lights are named in the view, while OpenRGB answers.
@@ -516,7 +517,7 @@ fn royal_send(f: &Found, look: Look) -> Result<(), String> {
     }
 }
 
-/// A keyboard kept open while it takes the screen's colour (2.6.5: up to 20 a second).
+/// A keyboard kept open while it takes the screen's colour (2.6.5: up to 3 a second).
 #[cfg(windows)]
 type RoyalLink = royal::native::Link;
 #[cfg(not(windows))]

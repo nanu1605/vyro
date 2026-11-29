@@ -237,6 +237,13 @@ fn from_srgb8(c: Rgb8) -> [f32; 3] {
     ]
 }
 
+/// How far apart two colours look: their distance in OKLab, times 100, so black to white is 100
+/// and 2 is about the least anyone sees.
+pub fn apart(a: Rgb8, b: Rgb8) -> f32 {
+    let (a, b) = (to_oklab(from_srgb8(a)), to_oklab(from_srgb8(b)));
+    100.0 * (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
+}
+
 /// Hues round the wheel.
 const BINS: usize = 24;
 /// Darker than this (OKLab lightness) is black: bars, shadows, an empty background.

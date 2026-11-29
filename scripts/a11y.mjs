@@ -489,7 +489,7 @@ async function sweepLighting(browser, theme, width) {
   await page.waitForTimeout(1200);
   await tab(page, 'Lighting');
   await page.getByRole('switch', { name: "Light my devices with the screen's colour" }).check();
-  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*up to 20 colours a second/ });
+  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*up to 3 a second so its lights don't flicker/ });
   checks++;
   await rk.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, Royal Kludge'), 'the RK61 is not listed with its pace'));
   await rk.check();

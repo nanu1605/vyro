@@ -8,19 +8,26 @@
 //! the sleep time. Nothing reads the keyboard's settings back, so its own effect cannot be noted;
 //! lighting off puts its rainbow on instead (the owner's choice).
 //!
-//! Careful first (the owner's choice), then smooth: neither project says whether the keyboard keeps
-//! each report in its memory, where frequent writes could wear it, so the first build sent a colour
-//! every 2 seconds at most. The owner's field check (2026-11-29) settled it: with the keys in
-//! Clokrix's colour, Clokrix ended and the keyboard unplugged and plugged back in, it came back in
-//! its own rainbow, so it keeps none of them. It now takes the colour as the screen's fades, up to
-//! [`PACE`] apart, whenever it changes (the owner: "The light change on the keyboard and CPU is not
-//! at all smooth"). Only the models in [`MODELS`] are driven, each after its own field check;
-//! another keyboard on the same chip maker's id may take other reports, and the wrong one could
-//! harm it.
+//! Careful first (the owner's choice): neither project says whether the keyboard keeps each report
+//! in its memory, where frequent writes could wear it, so the first build sent a colour every 2
+//! seconds at most. The owner's field check (2026-11-29) settled it: with the keys in Clokrix's
+//! colour, Clokrix ended and the keyboard unplugged and plugged back in, it came back in its own
+//! rainbow, so it keeps none of them.
+//!
+//! Then as smooth as it goes (the owner: "The light change on the keyboard and CPU is not at all
+//! smooth"). The second build sent every step of the screen's fade, up to 20 a second, and the
+//! owner: "the CPU light is fine but the keyboard lights flicker's". The same colours reached the
+//! fans through MSI Center, so the flicker is the keyboard's: each report seems to start its
+//! lighting afresh, which shows. So a keyboard takes a colour only once the screen's has moved by
+//! [`STEP`] from the last it took, and at most [`A_SECOND`] a second: the screen's small shifts and
+//! a fade's last steps make no flicker, and what is left keeps within WCAG 2.3.1's three flashes.
+//!
+//! Only the models in [`MODELS`] are driven, each after its own field check; another keyboard on
+//! the same chip maker's id may take other reports, and the wrong one could harm it.
 
 use std::time::{Duration, Instant};
 
-use super::colour::Rgb8;
+use super::colour::{apart, Rgb8};
 use super::LightDevice;
 
 /// Sino Wealth, the chip maker whose id Royal Kludge's keyboards (and many other makers') carry.
@@ -40,9 +47,15 @@ pub const NEON_STREAM: u8 = 0x01;
 const SPEED: u8 = 3;
 const BRIGHTEST: u8 = 5;
 const SLEEP_NEVER: u8 = 5;
-/// A colour at most this often: 20 a second, smooth to the eye as the colour fades (constructed;
-/// OpenRGB's devices and MSI Center's lights take up to 30).
-pub const PACE: Duration = Duration::from_millis(50);
+/// At most this many colours a second: each seems to start the keyboard's lighting afresh, and
+/// more than three flashes a second is WCAG 2.3.1's limit.
+pub const A_SECOND: u32 = 3;
+/// The least time between two colours, so no second holds more than [`A_SECOND`].
+pub const PACE: Duration = Duration::from_millis(350);
+/// A colour goes only once the screen's has moved this far from the last sent, in [`apart`]'s
+/// measure (constructed: a step anyone sees, so a fade takes a few, and the screen's small shifts
+/// none).
+pub const STEP: f32 = 6.0;
 /// How the keyboard is listed in the view.
 pub const THROUGH: &str = "its USB cable";
 
@@ -107,10 +120,12 @@ pub struct Pace {
 }
 
 impl Pace {
-    /// The first colour at once; after that, [`PACE`] after the last and only when it changed.
+    /// The first colour at once; after that, [`PACE`] after the last and only once it moved by
+    /// [`STEP`].
     pub fn due(&self, colour: Rgb8, now: Instant) -> bool {
-        self.last
-            .is_none_or(|(was, at)| now.saturating_duration_since(at) >= PACE && was != colour)
+        self.last.is_none_or(|(was, at)| {
+            now.saturating_duration_since(at) >= PACE && apart(was, colour) >= STEP
+        })
     }
 
     pub fn sent(&mut self, colour: Rgb8, now: Instant) {
@@ -133,8 +148,8 @@ pub fn info(product: u16, picked: &[String]) -> Option<LightDevice> {
         zones: Vec::new(),
         through: Some(THROUGH.to_owned()),
         note: Some(format!(
-            "up to {} colours a second, kept by it only until it is unplugged",
-            1000 / PACE.as_millis()
+            "a colour as the screen's changes, up to {A_SECOND} a second so its lights don't \
+             flicker, kept by it only until it is unplugged"
         )),
     })
 }
@@ -247,18 +262,59 @@ mod tests {
     }
 
     #[test]
-    fn up_to_twenty_colours_a_second_each_one_new() {
+    fn takes_a_colour_only_as_the_screen_s_visibly_changes_up_to_three_a_second() {
         let t = Instant::now();
         let mut p = Pace::default();
         assert!(p.due(RED, t), "the first at once");
         p.sent(RED, t);
-        // A fade's next step, one level on: sent once 50 ms have passed, not before.
-        let next = Rgb8 { r: 254, g: 1, b: 0 };
-        assert!(!p.due(next, t + Duration::from_millis(49)));
-        assert!(p.due(next, t + PACE));
-        assert_eq!(PACE, Duration::from_millis(50));
-        // The same colour again is never sent.
-        assert!(!p.due(RED, t + Duration::from_secs(60)));
+        // A fade's last steps and the screen's small shifts: never sent, however long they last.
+        for near in [
+            Rgb8 { r: 254, g: 1, b: 0 },
+            Rgb8 { r: 250, g: 4, b: 3 },
+            RED,
+        ] {
+            assert!(!p.due(near, t + Duration::from_secs(60)), "{near:?}");
+        }
+        // A step anyone sees: sent once 350 ms have passed, not before.
+        let orange = Rgb8 {
+            r: 255,
+            g: 90,
+            b: 0,
+        };
+        assert!(apart(RED, orange) >= STEP);
+        assert!(!p.due(orange, t + Duration::from_millis(349)));
+        assert!(p.due(orange, t + PACE));
+        // A dim colour changing hue is seen too.
+        let (dim_red, dim_blue) = (Rgb8 { r: 40, g: 0, b: 0 }, Rgb8 { r: 0, g: 0, b: 40 });
+        assert!(apart(dim_red, dim_blue) >= STEP);
+        // No second holds more than three: the 4th could come only past a second.
+        assert_eq!(A_SECOND, 3);
+        assert!(PACE * A_SECOND > Duration::from_secs(1));
+        // A fade from red to blue, eased over 0.4 s as the lights are (mixed in sRGB here) and
+        // stepped by the lighting loop's frames: a few colours, each at least PACE after the
+        // last, and the keyboard is left within a step of where the fade ends.
+        let blue = Rgb8 { r: 0, g: 0, b: 255 };
+        let (mut p, mut sent) = (Pace::default(), Vec::new());
+        let mut shown = RED;
+        for frame in 0..200u64 {
+            let at = t + Duration::from_millis(frame * 16);
+            let k = 1.0 - (-(frame as f32 * 0.016) / 0.4).exp();
+            let mix = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * k) as u8;
+            shown = Rgb8 {
+                r: mix(RED.r, blue.r),
+                g: 0,
+                b: mix(RED.b, blue.b),
+            };
+            if p.due(shown, at) {
+                p.sent(shown, at);
+                sent.push((shown, at));
+            }
+        }
+        assert!((3..=8).contains(&sent.len()), "{} colours", sent.len());
+        for w in sent.windows(2) {
+            assert!(w[1].1 - w[0].1 >= PACE);
+        }
+        assert!(apart(sent.last().unwrap().0, shown) < STEP);
     }
 
     #[test]
@@ -272,7 +328,10 @@ mod tests {
         assert_eq!(d.through.as_deref(), Some(THROUGH));
         assert_eq!(
             d.note.as_deref(),
-            Some("up to 20 colours a second, kept by it only until it is unplugged")
+            Some(
+                "a colour as the screen's changes, up to 3 a second so its lights don't \
+                 flicker, kept by it only until it is unplugged"
+            )
         );
         assert!(info(0x0060, &[]).is_none());
     }

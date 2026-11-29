@@ -426,8 +426,9 @@
               and take the screen's colour up to 30 times a second; they go back to their own style and colour when lighting
               goes off, when Clokrix closes, or 5 seconds after Clokrix stops asking. A light MSI Center refuses is put back and
               left alone until lighting is turned off and on. A Royal Kludge RK61 (wired), which OpenRGB doesn't know, is lit by
-              Clokrix itself over its cable: one colour on every key, up to 20 times a second. It keeps none of them once
-              unplugged, so its memory isn't worn. Its own effect can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
+              Clokrix itself over its cable: one colour on every key. Each colour seems to start its lighting afresh, so it
+              takes one only as the screen's visibly changes, up to 3 times a second, and doesn't flicker. It keeps none of
+              them once unplugged, so its memory isn't worn. Its own effect can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
             </More>
           </div>
         </Card>

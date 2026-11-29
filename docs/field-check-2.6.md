@@ -72,15 +72,17 @@ About an hour.
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
-   Devices, "By Clokrix itself", **Royal Kludge RK61** says "up to 20 colours a second". If it is
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "up to 3 a second so its lights don't flicker". If it is
    under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
    1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red. If
       they go green, note it: Clokrix has red and green swapped.
-   2. **Smooth:** a film with slow colour changes: the keys fade with it, as the fans do,
-      without visible steps.
+   2. **No flicker** (2.6.5's third try; at 20 colours a second they flickered, the owner,
+      2026-11-29): a film for a few minutes: the keys change colour with it, in a few small
+      steps when it fades (up to 3 a second, so not as smoothly as the fans), and never flicker.
+      A still picture: the keys hold their colour.
    3. **Typing:** type for a minute while the keys follow a film: no key is missed or late.
    4. **It keeps no colour** (reported on the owner's RK61, 2026-11-29, so the pace went from
-      one colour every 2 seconds to 20 a second): with the keys in the screen's colour, end
+      one colour every 2 seconds to up to 20 a second, then 3): with the keys in the screen's colour, end
       Clokrix in Task Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and
       plug it back: back in its rainbow. Start Clokrix again: with lighting on and the RK61
       ticked, it follows the screen again.
