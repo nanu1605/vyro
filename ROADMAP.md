@@ -6158,7 +6158,8 @@ Each colour blinks the keys, so the keyboard takes as few as the screen needs.
       and service) and Linux; the front end's types and tests (323); the accessibility sweep,
       2461 checks, whose only 3 problems were the full Chrome build asking for a favicon the
       preview has none of (the headless build CI runs asks for none).
-- [ ] **CI**.
+- [x] **CI**: run 46307919979 on 04b31f2, every job green, the sweep among them; its test
+      build is `clokrix-windows-04b31f2…`.
 - [ ] **The owner, on the new build**: a film for a few minutes, one blink per scene; typing
       unchanged (field check §1 step 5).
 
