@@ -244,17 +244,6 @@ pub fn apart(a: Rgb8, b: Rgb8) -> f32 {
     100.0 * (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
 }
 
-/// The colour `t` of the way from `a` to `b` (0 to 1), mixed in OKLab as the lights ease.
-pub fn mix(a: Rgb8, b: Rgb8, t: f32) -> Rgb8 {
-    let t = if t.is_finite() {
-        t.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let (a, b) = (to_oklab(from_srgb8(a)), to_oklab(from_srgb8(b)));
-    to_srgb8(from_oklab([0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)))
-}
-
 /// Hues round the wheel.
 const BINS: usize = 24;
 /// Darker than this (OKLab lightness) is black: bars, shadows, an empty background.
@@ -290,6 +279,14 @@ pub struct Target {
     pub rgb: [f32; 3],
     /// The winning hue (0 to 23), or none when the screen has no colour.
     pub hue: Option<usize>,
+}
+
+impl Target {
+    /// The colour itself, not eased: for a light that jumps to each colour it takes, as easing
+    /// would only delay it (a Royal Kludge keyboard).
+    pub fn colour(&self) -> Rgb8 {
+        to_srgb8(self.rgb)
+    }
 }
 
 /// Finds and eases the colour, picture after picture.
@@ -519,6 +516,18 @@ mod tests {
         };
         let dim = settled(&Thumb::solid(RED), &half);
         assert!(reddish(dim) && dim.r < c.r, "{dim:?}");
+    }
+
+    #[test]
+    fn a_jumping_light_gets_the_screen_s_colour_at_once_not_eased() {
+        let s = PickSettings::default();
+        let mut p = Picker::new();
+        let red = p.target(&Thumb::solid(RED), &s);
+        let _ = p.step(&red, 0.033, &s);
+        let blue = p.target(&Thumb::solid(BLUE), &s);
+        let eased = p.step(&blue, 0.033, &s);
+        assert!(!bluish(eased), "{eased:?}");
+        assert!(bluish(blue.colour()), "{:?}", blue.colour());
     }
 
     #[test]

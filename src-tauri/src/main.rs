@@ -240,7 +240,6 @@ fn main() {
             lighting::set_light_zone,
             lighting::set_up_mystic,
             lighting::open_msi_center_page,
-            lighting::royal_test,
             wheel::get_wheel_status,
             wheel::stop_wheel,
             wheel::set_wheel_options,

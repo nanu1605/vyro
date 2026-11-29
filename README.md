@@ -134,9 +134,9 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   a second from 2.6.5, so they fade with the screen. Each goes back to its own Mystic Light
   effect when lighting stops.
 - **A Royal Kludge RK61** (2.6.5, wired), which OpenRGB doesn't know: Clokrix lights it itself
-  over its cable, one colour on every key, as the screen's visibly changes and up to 3 a second
-  (more made its keys flicker). The owner's check showed it keeps none of them once unplugged, so
-  its memory isn't worn. Its own effect can't be read
+  over its cable, one colour on every key, each time the screen's settles on a new one and at
+  most once a second, as its keys blink at each. The owner's check showed it keeps none of them
+  once unplugged, so its memory isn't worn. Its own effect can't be read
   back, so it goes back to its rainbow when lighting stops.
 - **Every keyboard and mouse** (2.6.5): those Windows lists that nothing above can light are
   named in the Lighting view with their USB IDs, so a screenshot says what is needed to add one.

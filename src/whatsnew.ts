@@ -26,7 +26,7 @@ export const NOTES: Release[] = [
       {
         icon: 'lighting',
         title: 'Your Royal Kludge RK61 follows the screen',
-        text: 'OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. It takes a new colour whenever the screen’s visibly changes, up to 3 a second (more made its keys flicker); a check showed it keeps none of them once unplugged, so its memory isn’t worn. It goes back to its rainbow when lighting is off.',
+        text: 'OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. Its keys blink each time it takes a colour, so it takes one each time the screen’s settles on a new one, at most once a second; a check showed it keeps none of them once unplugged, so its memory isn’t worn. It goes back to its rainbow when lighting is off.',
       },
       {
         icon: 'lighting',

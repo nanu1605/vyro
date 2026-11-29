@@ -489,7 +489,7 @@ async function sweepLighting(browser, theme, width) {
   await page.waitForTimeout(1200);
   await tab(page, 'Lighting');
   await page.getByRole('switch', { name: "Light my devices with the screen's colour" }).check();
-  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*up to 3 a second so its lights don't flicker/ });
+  const rk = page.getByRole('checkbox', { name: /^Royal Kludge RK61.*settles on a new one, as each blinks its keys/ });
   checks++;
   await rk.waitFor({ timeout: 5000 }).catch(() => problem(at('Lighting, Royal Kludge'), 'the RK61 is not listed with its pace'));
   await rk.check();
@@ -504,41 +504,6 @@ async function sweepLighting(browser, theme, width) {
     .catch(() => problem(at('Lighting, not lit yet'), 'a mouse nothing lights is not named with its USB ID'));
   await axe(page, at('Lighting, Royal Kludge'));
   await noSidewaysScroll(page, at('Lighting, Royal Kludge'));
-
-  // 2.6.5: its fade test (the owner's choice, "Test custom mode"): the fade, then the check,
-  // each said as it goes; Check only after a fade.
-  const fade = page.getByRole('button', { name: 'Fade red to blue' });
-  const check = page.getByRole('button', { name: 'Check', exact: true });
-  checks++;
-  await fade.waitFor({ timeout: 3000 }).catch(() => problem(at('Lighting, fade test'), 'the test is not offered'));
-  checks++;
-  if (!(await check.isDisabled())) problem(at('Lighting, fade test'), 'Check is offered before a fade');
-  await fade.click();
-  checks++;
-  await page
-    .getByText('Fading red to blue', { exact: false })
-    .waitFor({ timeout: 2000 })
-    .catch(() => problem(at('Lighting, fade test'), 'the fade is not said'));
-  checks++;
-  if (!(await fade.isDisabled())) problem(at('Lighting, fade test'), 'a second fade is offered during one');
-  await page
-    .getByText(/^Faded: 21 colours, each reached the keyboard within 12 ms/)
-    .waitFor({ timeout: 6000 })
-    .catch(() => problem(at('Lighting, fade test'), 'the fade’s end is not said'));
-  await axe(page, at('Lighting, fade test faded'));
-  await check.click();
-  checks++;
-  await page
-    .getByText('Checking: the keys show what the keyboard kept', { exact: false })
-    .waitFor({ timeout: 2000 })
-    .catch(() => problem(at('Lighting, fade test'), 'the check is not said'));
-  checks++;
-  await page
-    .getByText(/^Checked\. The keyboard follows the screen again/)
-    .waitFor({ timeout: 6000 })
-    .catch(() => problem(at('Lighting, fade test'), 'the check’s end is not said'));
-  await axe(page, at('Lighting, fade test checked'));
-  await noSidewaysScroll(page, at('Lighting, fade test'));
 
   // 2.6.5: Clokrix's own dropdown, in place of Windows' list (the owner: "The dropdown in the
   // monitor select does not work, can't select second monitor"): named by its label, open,

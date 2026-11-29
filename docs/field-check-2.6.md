@@ -72,17 +72,18 @@ About an hour.
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
-   Devices, "By Clokrix itself", **Royal Kludge RK61** says "up to 3 a second so its lights don't flicker". If it is
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, as each blinks its keys". If it is
    under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
    1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red. If
       they go green, note it: Clokrix has red and green swapped.
-   2. **No flicker** (2.6.5's third try; at 20 colours a second they flickered, the owner,
-      2026-11-29): a film for a few minutes: the keys change colour with it, in a few small
-      steps when it fades (up to 3 a second, so not as smoothly as the fans), and never flicker.
-      A still picture: the keys hold their colour.
+   2. **One change per scene** (2.6.5's fifth try; the owner chose it, as each colour blinks the
+      keys): a film for a few minutes: the keys take each new scene's colour a moment after it
+      starts, in one change, with one blink; a fade on the screen is one change, about half a
+      second after it ends; never more than one a second. A still picture: the keys hold their
+      colour.
    3. **Typing:** type for a minute while the keys follow a film: no key is missed or late.
    4. **It keeps no colour** (reported on the owner's RK61, 2026-11-29, so the pace went from
-      one colour every 2 seconds to up to 20 a second, then 3): with the keys in the screen's colour, end
+      one colour every 2 seconds to up to 20 a second, then 3, then one per scene): with the keys in the screen's colour, end
       Clokrix in Task Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and
       plug it back: back in its rainbow. Start Clokrix again: with lighting on and the RK61
       ticked, it follows the screen again.
@@ -90,17 +91,6 @@ About an hour.
       lighting off: its rainbow again; and again after quitting Clokrix from the tray.
    6. **Sleep:** Clokrix sets the keyboard's own sleep to "never". Note whether its lights still
       go dark when it is idle, as before.
-   7. **Test smooth fades** (2.6.5's fourth try; the owner chose "Test custom mode"): under the
-      RK61's row, with lighting on.
-      1. Press **Fade red to blue** and watch the keys: red for a second, then a 2-second fade to
-         blue. Note whether it fades smoothly or blinks at each step, whether it starts red or
-         green, and the "Faded: … colours, each reached the keyboard within … ms" line. If the
-         keys don't change at all, note that too: 0x0E is then not its custom mode.
-      2. Unplug the keyboard, plug it back in, press **Check**, and note what the keys show for
-         15 seconds. Blue means it kept the colours, and nothing will stream through custom
-         mode. Anything else (dark, another colour, a pattern) means it kept none.
-      3. After 15 seconds: with the RK61 ticked it follows the screen again; unticked, its
-         rainbow.
    - The app log (`%LOCALAPPDATA%\app.clokrix.monitor\logs`): its lines with `royal-258a-004a`
      say when the colour did not reach the keyboard, and why, and whether a colour took long to
      reach it ("a colour took … ms").

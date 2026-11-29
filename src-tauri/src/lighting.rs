@@ -30,9 +30,9 @@
 //! two would fight for its controller, and MSI Center is not named as a program taking the lights.
 //!
 //! A Royal Kludge keyboard (2.6.5, `lighting::royal`): lit by the app itself over its USB cable,
-//! looked for every 10 s, kept open while it takes the colour: as the colour visibly changes, up
-//! to 3 a second (`royal::Pace`: 20 a second made its keys flicker; 2 s apart at first, careful
-//! until the owner's field check found it keeps none).
+//! looked for every 10 s, kept open while it takes the colour: the screen's, not eased, once it
+//! settles on a new one, at most one a second (`royal::Pace`: each blinks its keys; 2 s apart at
+//! first, careful until the owner's field check found it keeps none).
 //! Its own effect cannot be read, so its rainbow is what lighting off, unticking, closing or the
 //! next start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
 //! read) that nothing lights are named in the view, while OpenRGB answers.
@@ -115,8 +115,6 @@ pub struct LightingState {
     sizes: Mutex<Vec<ZoneSize>>,
     /// MSI's kit was just set up: the thread asks about it at once (2.6.4).
     mystic_look: AtomicBool,
-    /// The owner's ask of the Royal Kludge fade test, for the thread (2.6.5).
-    royal_ask: Mutex<Option<royal::TestAsk>>,
 }
 
 impl LightingState {
@@ -141,7 +139,6 @@ impl LightingState {
             fresh: AtomicBool::new(false),
             sizes: Mutex::new(Vec::new()),
             mystic_look: AtomicBool::new(false),
-            royal_ask: Mutex::new(None),
         }
     }
 
@@ -520,7 +517,7 @@ fn royal_send(f: &Found, look: Look) -> Result<(), String> {
     }
 }
 
-/// A keyboard kept open while it takes the screen's colour (2.6.5: up to 3 a second).
+/// A keyboard kept open while it takes the screen's colour (2.6.5: once per scene).
 #[cfg(windows)]
 type RoyalLink = royal::native::Link;
 #[cfg(not(windows))]
@@ -542,21 +539,6 @@ fn royal_link_send(link: &mut RoyalLink, f: &Found, look: Look) -> Result<(), St
     #[cfg(not(windows))]
     {
         let _ = (link, f, look);
-        Ok(())
-    }
-}
-
-/// The fade test's reports, in order, to a keyboard kept open.
-fn royal_link_reports(
-    link: &mut RoyalLink,
-    f: &Found,
-    reports: &[[u8; royal::REPORT_LEN]],
-) -> Result<(), String> {
-    #[cfg(windows)]
-    return reports.iter().try_for_each(|r| link.send_report(f, r));
-    #[cfg(not(windows))]
-    {
-        let _ = (link, f, reports);
         Ok(())
     }
 }
@@ -584,8 +566,6 @@ struct Royal {
     wait: HashMap<String, Instant>,
     /// A slow colour was logged this run.
     slow: bool,
-    /// The fade test (2.6.5), once the owner runs it.
-    test: Option<royal::Test>,
 }
 
 impl Royal {
@@ -619,109 +599,8 @@ impl Royal {
             .any(|f| picked.contains(&royal::device_id(f.product)))
     }
 
-    /// The owner's ask of the fade test: the keyboards looked for at once, as one may just have
-    /// been plugged back in.
-    fn ask(&mut self, ask: royal::TestAsk) {
-        self.look();
-        royal::Test::ask(&mut self.test, ask, Instant::now());
-        log::info!("lighting: the Royal Kludge fade test: {ask:?}");
-    }
-
-    /// The fade test holds the keyboards: the screen's colour waits.
-    fn testing(&self) -> bool {
-        self.test.as_ref().is_some_and(royal::Test::holds)
-    }
-
-    fn test_status(&self) -> royal::TestStatus {
-        self.test
-            .as_ref()
-            .map(|t| t.status().clone())
-            .unwrap_or_default()
-    }
-
-    /// The fade test's reports to every keyboard found (none: it waits, unplugged). Once it is
-    /// over, each picked keyboard takes the screen's colour at once, and the others their
-    /// rainbow.
-    fn run_test(&mut self, state: &LightingState, picked: &[String]) {
-        let Some(mut test) = self.test.take() else {
-            return;
-        };
-        let was = test.step();
-        if !self.found.is_empty() {
-            let due = test.next(Instant::now());
-            if !due.is_empty() {
-                for f in self.found.clone() {
-                    let started = Instant::now();
-                    let link = match self.links.entry(f.path.clone()) {
-                        Entry::Occupied(e) => Ok(e.into_mut()),
-                        Entry::Vacant(e) => royal_open(&f).map(|l| e.insert(l)),
-                    };
-                    match link.and_then(|l| royal_link_reports(l, &f, &due)) {
-                        Ok(()) => {
-                            test.took(started.elapsed());
-                            self.hold(state, &f);
-                        }
-                        Err(e) => {
-                            self.links.remove(&f.path);
-                            log::info!(
-                                "lighting: {}: the fade test's report did not reach it: {e}",
-                                royal::device_id(f.product)
-                            );
-                            test.failed(e);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        if test.step() != was {
-            let s = test.status();
-            log::info!(
-                "lighting: the Royal Kludge fade test: {:?}, {} colours, the slowest {} ms",
-                s.step,
-                s.colours,
-                s.slowest_ms.map_or("—".to_owned(), |m| m.to_string())
-            );
-        }
-        let over = !test.holds();
-        self.test = Some(test);
-        if over {
-            for f in self.found.clone() {
-                if picked.contains(&royal::device_id(f.product)) {
-                    self.pace.remove(&f.path);
-                } else if self.held.contains(&f.path) {
-                    self.back(state, &f);
-                }
-            }
-        }
-    }
-
-    /// A keyboard in Clokrix's colours: noted, so its rainbow goes back on after a crash.
-    fn hold(&mut self, state: &LightingState, f: &Found) {
-        if self.held.insert(f.path.clone()) {
-            let id = royal::device_id(f.product);
-            log::info!("lighting: {id}: in Clokrix's colours");
-            let noted = {
-                let mut s = lock(&state.stored);
-                let new = !s.royal.contains(&id);
-                if new {
-                    s.royal.push(id.clone());
-                }
-                new
-            };
-            if noted {
-                state.save();
-            }
-        }
-    }
-
     /// The colour to each picked keyboard at its pace; those unpicked, their rainbow back on.
-    /// While the fade test holds them, the test's colours instead.
     fn drive(&mut self, state: &LightingState, picked: &[String], colour: Option<Rgb8>) {
-        if self.testing() {
-            self.run_test(state, picked);
-            return;
-        }
         let now = Instant::now();
         for f in self.found.clone() {
             let id = royal::device_id(f.product);
@@ -761,10 +640,25 @@ impl Royal {
             if sent.is_err() {
                 self.links.remove(&f.path);
                 self.wait.insert(f.path.clone(), now + ROYAL_RETRY);
+                // Asked again with the screen's colour then, whether or not it has moved.
+                self.pace.remove(&f.path);
             }
             match sent {
                 Ok(()) => {
-                    self.hold(state, &f);
+                    if self.held.insert(f.path.clone()) {
+                        log::info!("lighting: {id}: in the screen's colour");
+                        let noted = {
+                            let mut s = lock(&state.stored);
+                            let new = !s.royal.contains(&id);
+                            if new {
+                                s.royal.push(id.clone());
+                            }
+                            new
+                        };
+                        if noted {
+                            state.save();
+                        }
+                    }
                     self.failed.remove(&f.path);
                 }
                 Err(e) => {
@@ -1171,7 +1065,6 @@ fn run(app: &AppHandle) {
         let wanted = !direct.is_empty()
             || !to_mystic.is_empty()
             || royal.wanted(&settings.devices)
-            || royal.testing()
             || Instant::now() < *lock(&state.watched);
         let yielded = *lock(&state.yielded) == Some(settings.monitor);
         if !wanted {
@@ -1308,17 +1201,17 @@ fn run(app: &AppHandle) {
                 }
             }
         }
-        // Royal Kludge keyboards picked: the colour at their pace; unpicked, rainbow. The fade
-        // test, when the owner runs it, before either.
-        if let Some(ask) = lock(&state.royal_ask).take() {
-            royal.ask(ask);
-        }
-        royal.drive(&state, &settings.devices, colour);
+        // Royal Kludge keyboards picked: the screen's colour, not eased, once per scene; unpicked,
+        // rainbow.
+        royal.drive(
+            &state,
+            &settings.devices,
+            target.as_ref().map(Target::colour),
+        );
         {
             let mut status = lock(&state.status);
             status.colour = colour;
             status.held = held;
-            status.royal_test = royal.test_status();
         }
         if told.elapsed() >= TELL {
             told = Instant::now();
@@ -1335,7 +1228,6 @@ fn run(app: &AppHandle) {
         }
     }
     royal.release(&state);
-    lock(&state.status).royal_test = royal::TestStatus::default();
     state.holding.store(false, Ordering::SeqCst);
     log::info!("lighting: off");
 }
@@ -1469,21 +1361,6 @@ const MSI_CENTER_PAGE: &str = "https://www.msi.com/Landing/mystic-light-rgb-gami
 
 /// "Open MSI's page" in the Lighting view's steps (2.6.4): MSI's page, in the browser. Only this
 /// one address: none comes from the page.
-/// The Royal Kludge fade test (2.6.5, the owner's choice "Test custom mode"): "Fade red to
-/// blue", then, once the keyboard has been unplugged and plugged back, "Check". The lighting
-/// thread runs it.
-#[tauri::command]
-pub fn royal_test(
-    state: tauri::State<'_, LightingState>,
-    ask: royal::TestAsk,
-) -> Result<(), String> {
-    if !state.running.load(Ordering::SeqCst) {
-        return Err("Turn ambient lighting on first.".into());
-    }
-    *lock(&state.royal_ask) = Some(ask);
-    Ok(())
-}
-
 #[tauri::command]
 pub fn open_msi_center_page() -> Result<(), String> {
     crate::edition::open_in_browser(MSI_CENTER_PAGE)
