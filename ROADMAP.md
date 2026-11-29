@@ -5978,7 +5978,9 @@ devices, "Name every device (Recommended)". Version 2.6.5, as the owner runs a 2
       group and the USB ID. The whole sweep (2413 checks) found only the preview's
       `/favicon.ico` 404s in the local Chromium, as before; it ran before What's new's 2.6.5
       text was added, which CI's sweep covers.
-- [ ] **CI**.
+- [x] **CI**: run 46262247357 on 1c010c2, every job green (the sweep with What's new's 2.6.5
+      text, the clean install and the upgrade); its test build is `clokrix-windows-1c010c2…`.
+      CI's runner has no RK61, so the keyboard itself is the field check's.
 - [ ] **2.6.5 released**: on the owner's "release 2.6.5".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 steps 4 to 6:
       the RK61's red, its pace, whether it keeps each colour after unplugging, and its rainbow.
