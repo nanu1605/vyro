@@ -5882,6 +5882,33 @@ What the screenshot showed:
 - [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
+#### The second try on the owner's PC
+
+The owner (2026-11-29), on build 5d3a85f:
+
+> it works, fans follow the screen now, but the keyboard doesn't follow the screen.
+
+- [x] **The fans follow the screen through MSI Center.** Field check §1 step 4 up to its tick;
+      that turning lighting off brings Mystic Light's effect back is not reported yet.
+- [ ] **The keyboard.** What is known, from the owner's earlier screenshots (OpenRGB 1.1 and
+      the Lighting view on 2409e91):
+      - OpenRGB lists two "Razer DeathAdder V2 X HyperSpeed" devices of type Keyboard, 110 LEDs
+        and 1 LED, both ticked; Clokrix sent its colour to them ("now on 2 devices").
+      - That mouse is not in OpenRGB 1.1's Razer list. The two come from its HID LampArray
+        detector, which finds devices through Windows' Dynamic Lighting standard (usage page
+        0x59) and names them by the USB product string, so here by the mouse's receiver. A
+        110-lamp keyboard behind it is most likely a Razer HyperSpeed keyboard paired to the same
+        receiver. Read for behaviour, no code copied.
+      - Clokrix puts each in Direct, which OpenRGB turns into "autonomous mode off" for a
+        LampArray before the colours, so the keyboard should take them.
+      - Razer's support says Windows' Dynamic Lighting takes over a Razer device's lighting;
+        Microsoft's says a higher-priority background app (Razer Synapse) does too. Either
+        would undo Clokrix's colour.
+
+      Asked of the owner: the keyboard's make and model, and whether it changes in OpenRGB
+      itself with Clokrix's lighting off, after turning off "Use Dynamic Lighting on my devices"
+      and closing Synapse. Nothing is built until that is known.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
