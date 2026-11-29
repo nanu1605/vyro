@@ -180,6 +180,8 @@ pub struct LightingStatus {
     pub msi_device: bool,
     /// Keyboards and mice Windows lists that nothing here lights (2.6.5).
     pub unlit: Vec<UnlitDevice>,
+    /// The Royal Kludge fade test (2.6.5), where the owner runs it.
+    pub royal_test: royal::TestStatus,
 }
 
 /// A keyboard or mouse Windows lists that no route reaches (2.6.5): named, with its ids, so the

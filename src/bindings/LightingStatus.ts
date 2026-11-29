@@ -4,6 +4,7 @@ import type { LightLink } from "./LightLink";
 import type { MysticStatus } from "./MysticStatus";
 import type { OtherLighting } from "./OtherLighting";
 import type { Rgb8 } from "./Rgb8";
+import type { RoyalTestStatus } from "./RoyalTestStatus";
 import type { SetupStep } from "./SetupStep";
 import type { UnlitDevice } from "./UnlitDevice";
 
@@ -51,4 +52,8 @@ msiDevice: boolean,
 /**
  * Keyboards and mice Windows lists that nothing here lights (2.6.5).
  */
-unlit: Array<UnlitDevice>, };
+unlit: Array<UnlitDevice>, 
+/**
+ * The Royal Kludge fade test (2.6.5), where the owner runs it.
+ */
+royalTest: RoyalTestStatus, };

@@ -14,6 +14,7 @@
     getLighting,
     onLightingStatus,
     openMsiCenterPage,
+    royalTest,
     setLighting,
     setLightZone,
     setUpMystic,
@@ -21,7 +22,7 @@
     watchLighting,
     type LightingView,
   } from '../ipc';
-  import type { LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8 } from '../types';
+  import type { LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8, RoyalTestAsk, RoyalTestStatus } from '../types';
 
   interface Props {
     active: boolean;
@@ -118,6 +119,36 @@
       await openMsiCenterPage();
     } catch (e) {
       mysticNote = String(e);
+    }
+  }
+
+  // 2.6.5: the Royal Kludge fade test (the owner's choice, "Test custom mode"), run by the
+  // lighting thread; what it says as it goes.
+  let testNote = $state<string | null>(null);
+  async function runTest(ask: RoyalTestAsk): Promise<void> {
+    testNote = null;
+    try {
+      await royalTest(ask);
+      status = await watchLighting().catch(() => status);
+    } catch (e) {
+      testNote = String(e);
+    }
+  }
+  function testWords(t: RoyalTestStatus, following: boolean): string {
+    const sent = `${t.colours} colour${t.colours === 1 ? '' : 's'}${t.slowestMs === null ? '' : `, each reached the keyboard within ${t.slowestMs} ms`}`;
+    switch (t.step) {
+      case 'fading':
+        return 'Fading red to blue: watch the keys…';
+      case 'faded':
+        return `Faded: ${sent}. Now unplug the keyboard, plug it back in and press Check.`;
+      case 'checking':
+        return t.checked ? 'Checking: the keys show what the keyboard kept. In 15 seconds it goes back as it was.' : 'Waiting for the keyboard: plug it back in.';
+      case 'done':
+        return t.failed
+          ? `The test stopped: ${t.failed}`
+          : `Checked. The keyboard ${following ? 'follows the screen' : 'has its rainbow'} again: tell us what its keys showed.`;
+      default:
+        return '';
     }
   }
 
@@ -473,6 +504,35 @@
                       </small>
                     </span>
                   </label>
+                  <!-- 2.6.5: the fade test, for a smooth fade through the keyboard's custom mode. -->
+                  {#if d.through === OWN_CABLE}
+                    {@const t = status.royalTest}
+                    {@const running = t.step === 'fading' || t.step === 'checking'}
+                    <section class="rtest" aria-labelledby="rtest-{d.id}">
+                      <h4 id="rtest-{d.id}">Test smooth fades</h4>
+                      <p class="note">
+                        This keyboard blinks each time it takes a colour, so it can't fade as other lights do. Its own custom
+                        mode might take colours without blinking. This test checks that, and that the keyboard doesn't keep
+                        them in its memory, before Clokrix uses it.
+                      </p>
+                      <ol>
+                        <li>
+                          Press <b>Fade red to blue</b> and watch the keys: red for a second, then a 2-second fade to blue.
+                          <button type="button" class:primary={t.colours === 0} disabled={busy || running} onclick={() => runTest('fade')}>Fade red to blue</button>
+                        </li>
+                        <li>
+                          Unplug the keyboard and plug it back in, then press <b>Check</b>. Clokrix turns on its custom mode
+                          without sending a colour, for 15 seconds.
+                          <button type="button" class:primary={t.step === 'faded'} disabled={busy || running || t.colours === 0} onclick={() => runTest('check')}>Check</button>
+                        </li>
+                        <li>
+                          Tell us whether the fade was smooth or blinked, whether it started red or green, and what the keys
+                          showed after Check. Blue means the keyboard kept the colours.
+                        </li>
+                      </ol>
+                      <p class="note" role="status">{testNote ?? testWords(t, d.picked && d.direct)}</p>
+                    </section>
+                  {/if}
                   <!-- 2.6.3: a header for fans or a strip has no LEDs until its count is set. -->
                   {#if d.zones.length > 0}
                     <div class="zones">
@@ -737,6 +797,26 @@
   }
   .zones {
     margin: -0.3rem 0 0.7rem 1.6rem;
+  }
+  /* 2.6.5: the fade test, under the keyboard's row. */
+  .rtest {
+    margin: -0.2rem 0 0.8rem 1.6rem;
+    font-size: 0.85rem;
+  }
+  .rtest h4 {
+    margin: 0 0 0.2rem;
+    font-size: 0.85rem;
+  }
+  .rtest ol {
+    margin: 0.4rem 0;
+    padding-left: 1.2rem;
+  }
+  .rtest li {
+    margin: 0.3rem 0;
+  }
+  .rtest button {
+    display: block;
+    margin-top: 0.3rem;
   }
   .zone {
     display: flex;

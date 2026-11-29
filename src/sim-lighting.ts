@@ -8,9 +8,10 @@
 // single-colour style. `?mystic=refuse`: JARGB_V2_2 refuses its colour once ticked.
 // `?royal` (2.6.5): the owner's Royal Kludge RK61, lit by Clokrix itself, and a constructed mouse
 // nothing lights. `?royal=other`: an RK61 Clokrix doesn't drive yet (constructed id), named
-// among the devices nothing lights.
+// among the devices nothing lights. Its fade test (2.6.5) runs as the app's does, its times
+// shortened for the check (constructed).
 
-import type { LightDevice, LightingSettings, LightingStatus, LightLink, MysticArea, MysticState, OtherLighting, Rgb8, SetupStep, UnlitDevice, ZoneSize } from './types';
+import type { LightDevice, LightingSettings, LightingStatus, LightLink, MysticArea, MysticState, OtherLighting, Rgb8, RoyalTestAsk, RoyalTestStatus, SetupStep, UnlitDevice, ZoneSize } from './types';
 import type { LightingView } from './ipc';
 
 let settings: LightingSettings = {
@@ -100,10 +101,33 @@ const SCENES: Rgb8[] = [
   { r: 255, g: 170, b: 20 },
 ];
 
+// The fade test, as `royal::Test` runs it: 21 colours over 3 seconds, then the check.
+const NO_TEST: RoyalTestStatus = {
+  step: null,
+  colours: 0,
+  slowestMs: null,
+  checked: false,
+  failed: null,
+};
+let test: RoyalTestStatus = { ...NO_TEST };
+
+export async function simRoyalTest(ask: RoyalTestAsk): Promise<void> {
+  if (!settings.on) throw new Error('Turn ambient lighting on first.');
+  if (test.step === 'fading' || test.step === 'checking') return;
+  if (ask === 'fade') {
+    test = { ...NO_TEST, step: 'fading' };
+    setTimeout(() => (test = { ...test, step: 'faded', colours: 21, slowestMs: 12 }), 3000);
+  } else if (test.colours > 0) {
+    test = { ...test, step: 'checking', checked: true, failed: null };
+    setTimeout(() => (test = { ...test, step: 'done' }), 3000);
+  }
+}
+
 type Phase = 'missing' | SetupStep | 'starting' | 'connected';
 let phase: Phase = query?.get('openrgb') === 'missing' ? 'missing' : 'connected';
 
 function status(): LightingStatus {
+  if (!settings.on) test = { ...NO_TEST };
   const scene = SCENES[Math.floor(Date.now() / 3000) % SCENES.length]!;
   const connected = settings.on && phase === 'connected';
   const answering = settings.on && mystic === 'answering';
@@ -147,6 +171,7 @@ function status(): LightingStatus {
     msiCenter: settings.on && msi,
     msiDevice: connected && msi,
     unlit: connected && royal !== null ? UNLIT : [],
+    royalTest: { ...test },
   };
 }
 

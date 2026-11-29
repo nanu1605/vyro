@@ -244,6 +244,17 @@ pub fn apart(a: Rgb8, b: Rgb8) -> f32 {
     100.0 * (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
 }
 
+/// The colour `t` of the way from `a` to `b` (0 to 1), mixed in OKLab as the lights ease.
+pub fn mix(a: Rgb8, b: Rgb8, t: f32) -> Rgb8 {
+    let t = if t.is_finite() {
+        t.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let (a, b) = (to_oklab(from_srgb8(a)), to_oklab(from_srgb8(b)));
+    to_srgb8(from_oklab([0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)))
+}
+
 /// Hues round the wheel.
 const BINS: usize = 24;
 /// Darker than this (OKLab lightness) is black: bars, shadows, an empty background.

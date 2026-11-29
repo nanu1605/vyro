@@ -8,6 +8,7 @@ import { DEFAULT_GAMES, effectiveFor } from './games';
 import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, type OverlaySettings } from './overlay';
 import { savedLook, type AccentChoice, type OpenOn, type ThemeId } from './themes';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
+import type { RoyalTestAsk } from './types';
 import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -1268,6 +1269,13 @@ export async function setUpMystic(): Promise<void> {
 export async function openMsiCenterPage(): Promise<void> {
   if (!inTauri) return;
   return invoke<void>('open_msi_center_page');
+}
+
+/** The Royal Kludge fade test (2.6.5): "Fade red to blue", then "Check"; the lighting thread runs
+ * it, and the status says how it goes. */
+export async function royalTest(ask: RoyalTestAsk): Promise<void> {
+  if (!inTauri) return (await import('./sim-lighting')).simRoyalTest(ask);
+  return invoke<void>('royal_test', { ask });
 }
 
 export async function onLightingStatus(cb: (s: LightingStatus) => void): Promise<() => void> {

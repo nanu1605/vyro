@@ -6084,6 +6084,32 @@ them (read for behaviour only, no code copied).
       `clokrix-windows-3878e7b…`. Whether the keys still flicker, and typing, are the field
       check's (§1 step 5).
 
+#### The fourth try on the owner's PC
+
+The owner (2026-11-29), on build 3878e7b:
+
+> the transition between the colors should be smooth, currently it look like it is flickering
+
+So each report blinks the keys, and the one report known to be safe can't fade them. Looked
+for, read for behaviour only, no code copied: kludgeknight (GPL-3.0) and rkcu's tests set
+per-key colours in the keyboard's custom mode, 7 reports of 65 bytes; neither streams them,
+says whether they blink, or says whether the keyboard keeps them in its memory, and the custom
+mode's number is 14 in kludgeknight's notes and rkcu's unused list but 0 in kludgeknight's mode
+list. No project found sends colours live. Asked of the owner: "Test custom mode (Recommended)",
+over "Jump, no fade" and "Keep it as now".
+
+- [x] **The fade test** (`royal::Test`, `Royal::run_test`, `royal_test`), under the RK61's row:
+      on the owner's press only, its custom mode (0x0E) and every key red, then 20 steps to
+      blue 100 ms apart, 7 reports each (148 reports at most); then, once it has been unplugged
+      and plugged back (blue is held for it 10 minutes at most), "Check" sends the custom mode's
+      report alone, and what the keys show is what the keyboard kept. The view says each step,
+      the colours sent and the slowest. The screen's colour waits while the test holds the
+      keyboard; afterwards it follows the screen again, or its rainbow is back.
+- [ ] **The owner's answer** (field check §1 step 5.7): smooth or blinking, red or green, what
+      Check shows. Then, if it fades without blinking and keeps nothing, the screen's colour
+      goes through custom mode; otherwise the choice between jumping and small steps comes back
+      to the owner. The test comes out of the view either way before 2.6.5 is released.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

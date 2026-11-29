@@ -90,6 +90,17 @@ About an hour.
       lighting off: its rainbow again; and again after quitting Clokrix from the tray.
    6. **Sleep:** Clokrix sets the keyboard's own sleep to "never". Note whether its lights still
       go dark when it is idle, as before.
+   7. **Test smooth fades** (2.6.5's fourth try; the owner chose "Test custom mode"): under the
+      RK61's row, with lighting on.
+      1. Press **Fade red to blue** and watch the keys: red for a second, then a 2-second fade to
+         blue. Note whether it fades smoothly or blinks at each step, whether it starts red or
+         green, and the "Faded: … colours, each reached the keyboard within … ms" line. If the
+         keys don't change at all, note that too: 0x0E is then not its custom mode.
+      2. Unplug the keyboard, plug it back in, press **Check**, and note what the keys show for
+         15 seconds. Blue means it kept the colours, and nothing will stream through custom
+         mode. Anything else (dark, another colour, a pattern) means it kept none.
+      3. After 15 seconds: with the RK61 ticked it follows the screen again; unticked, its
+         rainbow.
    - The app log (`%LOCALAPPDATA%\app.clokrix.monitor\logs`): its lines with `royal-258a-004a`
      say when the colour did not reach the keyboard, and why, and whether a colour took long to
      reach it ("a colour took … ms").
