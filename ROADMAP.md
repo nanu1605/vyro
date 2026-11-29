@@ -5813,7 +5813,8 @@ Version 2.6.4: the owner may run 2.6.3's CI build. On `claude/vyro-2.0`.
 - [x] **CI** (run 46235508602 on 6a0b12f, every job green): Windows clippy, core, service and
       app tests, the installer's clean install with the service's probe (protocol 16), the
       upgrade, and OpenRGB's set-up as before. Its runner has no MSI Center, so MSI's kit is
-      tried only in the field check.
+      tried only in the field check. With the kit pinned: run 46238339222 on 2409e91, every job
+      green; its test build is `clokrix-windows-2409e91…`.
 - [ ] **2.6.4 released**: on the owner's "release 2.6.4".
 - [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
 
