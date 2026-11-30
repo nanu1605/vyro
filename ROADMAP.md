@@ -6163,6 +6163,34 @@ Each colour blinks the keys, so the keyboard takes as few as the screen needs.
 - [ ] **The owner, on the new build**: a film for a few minutes, one blink per scene; typing
       unchanged (field check §1 step 5).
 
+#### The sixth try: the keyboard's own screen mode
+
+The owner (2026-11-30), on build 04b31f2:
+
+> the transition should be smooth, the previous color should slow down and the next color
+> should start like it hsppens in the rainbow colors on the keyboard
+
+The keyboard's rainbow is smooth because the keyboard animates it itself. The lighting report
+blinks at each colour, and custom mode is kept in its memory, so neither can fade with the
+screen. Looked for, read for behaviour only, no code copied:
+
+- keylume (MIT; the RK84, its notes from RK's own Windows app): mode 15 is "Ambilight", and RK's
+  app has a "real-time only" music and Ambilight stream (`SendMusicData`, starting `06 00`),
+  which it did not work out further. Its mode numbers agree with the RK61's (14 custom, 17
+  steady).
+- openrgb-rk-r87pro (GPL-2.0; another RK board, 258A:019F): live per-key frames in feature
+  report 0x06, sent again about once a second, or the keyboard goes back to its own effect.
+- Nothing published gives the Ambilight stream's bytes, or says whether the RK61 has it.
+
+The owner chose "I try RK's Ambilight (Recommended)", over "Claude reads RK's app" and "Keep
+one change per scene".
+
+- [ ] **The owner, in RK's own software**: whether it offers Ambilight (or a music mode) for the
+      RK61, and whether that fades smoothly; if it does, 30 seconds of its USB traffic
+      (Wireshark with USBPcap).
+- [ ] Then, if it fades smoothly: Clokrix sends that stream itself, from the bytes observed;
+      otherwise the RK61 stays at one change per scene.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
