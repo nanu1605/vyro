@@ -6187,7 +6187,15 @@ one change per scene".
 
 - [ ] **The owner, in RK's own software**: whether it offers Ambilight (or a music mode) for the
       RK61, and whether that fades smoothly; if it does, 30 seconds of its USB traffic
-      (Wireshark with USBPcap).
+      (Wireshark with USBPcap). The owner (2026-11-30), with a screenshot of its "Light Effect
+      Mode" list for the RK61:
+
+      > there is no ambilight mode in RK software, i tried the music mode it's not smooth
+
+      The list shows 22 effects, in keylume's order: Customize 14th, Ambilight 15th, Steady
+      17th, then Music 22nd, so Clokrix's numbers (14 custom, 17 steady) agree with RK's own.
+      RK's own live mode, Music, is not smooth either. Asked: whether Ambilight, listed 15th,
+      follows the screen.
 - [ ] Then, if it fades smoothly: Clokrix sends that stream itself, from the bytes observed;
       otherwise the RK61 stays at one change per scene.
 
