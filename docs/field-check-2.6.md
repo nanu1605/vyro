@@ -85,7 +85,8 @@ About an hour.
    3. **Typing:** type for a minute while the keys follow a film: no key is missed or late.
    4. **It keeps no colour** (reported on the owner's RK61 in its Steady effect, 2026-11-29, so
       the pace went from one colour every 2 seconds to up to 20 a second, then 3, then one per
-      scene; to check again in Ambilight, first): with the keys in the screen's colour, end
+      scene; in Ambilight too, 2026-11-30: "it came back in rainbow"): with the keys in the
+      screen's colour, end
       Clokrix in Task Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and
       plug it back: back in its rainbow. Start Clokrix again: with lighting on and the RK61
       ticked, it follows the screen again.

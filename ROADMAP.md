@@ -6216,8 +6216,13 @@ one change per scene".
       headless build CI uses).
 - [x] **CI**: run 46381973252 on 3b1b843, every job green; its test build is
       `clokrix-windows-3b1b843…`.
-- [ ] **The owner, on the new build**: first the unplug test (field check §1 step 5.4) in
-      Ambilight; then a film: the keys fade like the rainbow, no blink; how long a fade takes.
+- [x] **The owner, on the new build**: first the unplug test (field check §1 step 5.4) in
+      Ambilight; then a film: the keys fade like the rainbow, no blink. The owner (2026-11-30):
+
+      > it came back in rainbow, fades are smooth now
+
+      So it keeps none of Ambilight's colours, as it kept none of Steady's, and the keyboard
+      fades as the owner asked. The pace stays as it is unless the owner finds it slow.
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
 
 ## Risks
