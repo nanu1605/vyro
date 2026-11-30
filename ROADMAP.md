@@ -6214,7 +6214,8 @@ one change per scene".
 - [x] **Locally**: core tests (989); clippy for Windows (core, app and service) and Linux; the
       front end's types and tests (323); the accessibility sweep, 2461 checks clean (in the
       headless build CI uses).
-- [ ] **CI**.
+- [x] **CI**: run 46381973252 on 3b1b843, every job green; its test build is
+      `clokrix-windows-3b1b843…`.
 - [ ] **The owner, on the new build**: first the unplug test (field check §1 step 5.4) in
       Ambilight; then a film: the keys fade like the rainbow, no blink; how long a fade takes.
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
