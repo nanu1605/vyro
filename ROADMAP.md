@@ -6195,7 +6195,15 @@ one change per scene".
       The list shows 22 effects, in keylume's order: Customize 14th, Ambilight 15th, Steady
       17th, then Music 22nd, so Clokrix's numbers (14 custom, 17 steady) agree with RK's own.
       RK's own live mode, Music, is not smooth either. Asked: whether Ambilight, listed 15th,
-      follows the screen.
+      follows the screen. The owner:
+
+      > ambilight doesn't follow the screen, but the transition is smooth
+
+      So Ambilight is an effect the keyboard plays itself, fading as it goes. Asked next, in RK's
+      software: with Color Mixing off and one colour picked, whether Ambilight shows that colour
+      (steady, breathing or cycling), and whether picking another fades to it or blinks; and
+      whether Steady blinks when its colour is changed there. If Ambilight fades to a colour it
+      is given, Clokrix can give it the screen's colour and let the keyboard fade.
 - [ ] Then, if it fades smoothly: Clokrix sends that stream itself, from the bytes observed;
       otherwise the RK61 stays at one change per scene.
 
