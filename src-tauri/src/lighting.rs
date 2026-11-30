@@ -30,9 +30,9 @@
 //! two would fight for its controller, and MSI Center is not named as a program taking the lights.
 //!
 //! A Royal Kludge keyboard (2.6.5, `lighting::royal`): lit by the app itself over its USB cable,
-//! looked for every 10 s, kept open while it takes the colour: the screen's, not eased, once it
-//! settles on a new one, at most one a second (`royal::Pace`: each blinks its keys; 2 s apart at
-//! first, careful until the owner's field check found it keeps none).
+//! looked for every 10 s, kept open while it takes the colour: the screen's, not eased, in its
+//! Ambilight effect, which fades to it, once it settles on a new one, at most one a second
+//! (`royal::Pace`; 2 s apart at first, careful until the owner's field check found it keeps none).
 //! Its own effect cannot be read, so its rainbow is what lighting off, unticking, closing or the
 //! next start after a crash puts on it. The keyboards and mice Windows lists (the Devices tab's last
 //! read) that nothing lights are named in the view, while OpenRGB answers.
@@ -628,7 +628,7 @@ impl Royal {
                 Entry::Occupied(e) => Ok(e.into_mut()),
                 Entry::Vacant(e) => royal_open(&f).map(|l| e.insert(l)),
             };
-            let sent = link.and_then(|l| royal_link_send(l, &f, Look::Steady(colour)));
+            let sent = link.and_then(|l| royal_link_send(l, &f, Look::Colour(colour)));
             let took = started.elapsed();
             if took >= ROYAL_SLOW && !self.slow {
                 self.slow = true;

@@ -426,9 +426,9 @@
               and take the screen's colour up to 30 times a second; they go back to their own style and colour when lighting
               goes off, when Clokrix closes, or 5 seconds after Clokrix stops asking. A light MSI Center refuses is put back and
               left alone until lighting is turned off and on. A Royal Kludge RK61 (wired), which OpenRGB doesn't know, is lit by
-              Clokrix itself over its cable: one colour on every key. The keys blink each time it takes a colour, so it takes
-              one only once the screen's settles on a new one, at most once a second: a fade on the screen is one change, a
-              moment after it ends. It keeps none of them once unplugged, so its memory isn't worn. Its own effect can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
+              Clokrix itself over its cable: one colour on every key, in the keyboard's own Ambilight effect, which fades from
+              one colour to the next by itself. It takes the screen's colour once it settles on a new one, at most once a
+              second. Its own effect can't be read, so it goes back to its rainbow when lighting goes off, when it is unticked, or when Clokrix closes.
             </More>
           </div>
         </Card>

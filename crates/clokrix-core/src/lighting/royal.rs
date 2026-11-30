@@ -30,6 +30,13 @@
 //! last it took (within [`STILL`] for [`SETTLE`]), at most one a [`GAP`]; a screen whose colour
 //! never settles gives it one after [`LONGEST`] away. A fade on the screen is then one blink.
 //!
+//! Then the owner: "the transition should be smooth, the previous color should slow down and the
+//! next color should start like it hsppens in the rainbow colors on the keyboard". RK's own app
+//! lists 22 effects for the RK61; its live one, Music, is "not smooth" either, and its Ambilight
+//! does not follow the screen, "but the transition is smooth": with one colour picked it "stays
+//! red and fades smoothly to blue" (the owner, 2026-11-30). So the screen's colour goes in
+//! [`AMBILIGHT`], and the keyboard fades to each one itself, at the same pace.
+//!
 //! Only the models in [`MODELS`] are driven, each after its own field check; another keyboard on
 //! the same chip maker's id may take other reports, and the wrong one could harm it.
 
@@ -47,8 +54,11 @@ pub const REPORT_ID: u8 = 0x0A;
 pub const REPORT_LEN: usize = 65;
 /// What every lighting report starts with, the id first.
 const HEADER: [u8; 5] = [REPORT_ID, 0x01, 0x01, 0x02, 0x29];
-/// Effects: one colour on every key, and the flowing rainbow (RK's "neon stream").
-pub const STEADY: u8 = 0x11;
+/// Effects, by their place in RK's own list (keylume's notes, MIT, read for behaviour only, and the
+/// owner's screenshot of RK's app agree): RK's "Ambilight", one colour on every key, which the
+/// keyboard fades to itself from the last (its "Steady", 0x11, blinks the keys at each instead);
+/// and the flowing rainbow (RK's "neon stream").
+pub const AMBILIGHT: u8 = 0x0F;
 pub const NEON_STREAM: u8 = 0x01;
 /// The effect's speed (1 to 5), the brightness (0 to 5) and the sleep time (5: never). Clokrix's
 /// own brightness is in the colour already.
@@ -63,7 +73,7 @@ pub const STEP: f32 = 6.0;
 pub const STILL: f32 = 4.0;
 /// For this long (constructed: a fade on the screen ends, and the keys are not far behind).
 pub const SETTLE: Duration = Duration::from_millis(400);
-/// The least time between two colours: each blinks the keys, so one a second at most.
+/// The least time between two colours: one a second at most, each faded to by the keyboard.
 pub const GAP: Duration = Duration::from_secs(1);
 /// A screen whose colour keeps moving still gives the keyboard one, once it has been at least a
 /// [`STEP`] from the last for this long (constructed).
@@ -74,8 +84,8 @@ pub const THROUGH: &str = "its USB cable";
 /// What a keyboard is set to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
-    /// The screen's colour on every key.
-    Steady(Rgb8),
+    /// The screen's colour on every key, faded to by the keyboard itself.
+    Colour(Rgb8),
     /// Its flowing rainbow: what lighting off leaves.
     Rainbow,
 }
@@ -87,7 +97,7 @@ pub fn report(look: Look) -> [u8; REPORT_LEN] {
     let mut r = [0u8; REPORT_LEN];
     r[..HEADER.len()].copy_from_slice(&HEADER);
     let (effect, c, rainbow) = match look {
-        Look::Steady(c) => (STEADY, c, 0),
+        Look::Colour(c) => (AMBILIGHT, c, 0),
         Look::Rainbow => (NEON_STREAM, Rgb8 { r: 0, g: 0, b: 0 }, 1),
     };
     r[5] = effect;
@@ -178,8 +188,8 @@ pub fn info(product: u16, picked: &[String]) -> Option<LightDevice> {
         zones: Vec::new(),
         through: Some(THROUGH.to_owned()),
         note: Some(
-            "one colour each time the screen's settles on a new one, as each blinks its keys, \
-             kept by it only until it is unplugged"
+            "the screen's colour each time it settles on a new one, which the keyboard fades to \
+             itself"
                 .to_owned(),
         ),
     })
@@ -252,8 +262,8 @@ mod tests {
     const RED: Rgb8 = Rgb8 { r: 255, g: 0, b: 0 };
 
     #[test]
-    fn sets_every_key_to_one_colour_or_back_to_its_rainbow() {
-        let r = report(Look::Steady(Rgb8 {
+    fn sets_every_key_to_one_colour_it_fades_to_or_back_to_its_rainbow() {
+        let r = report(Look::Colour(Rgb8 {
             r: 0x12,
             g: 0x34,
             b: 0x56,
@@ -261,7 +271,7 @@ mod tests {
         assert_eq!(r.len(), 65);
         assert_eq!(
             r[..14],
-            [0x0A, 0x01, 0x01, 0x02, 0x29, 0x11, 0, 3, 5, 0x12, 0x34, 0x56, 0, 5]
+            [0x0A, 0x01, 0x01, 0x02, 0x29, 0x0F, 0, 3, 5, 0x12, 0x34, 0x56, 0, 5]
         );
         assert!(r[14..].iter().all(|b| *b == 0));
         let r = report(Look::Rainbow);
@@ -380,8 +390,8 @@ mod tests {
         assert_eq!(
             d.note.as_deref(),
             Some(
-                "one colour each time the screen's settles on a new one, as each blinks its keys, \
-                 kept by it only until it is unplugged"
+                "the screen's colour each time it settles on a new one, which the keyboard fades \
+                 to itself"
             )
         );
         assert!(info(0x0060, &[]).is_none());

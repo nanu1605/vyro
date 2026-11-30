@@ -135,8 +135,8 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   effect when lighting stops.
 - **A Royal Kludge RK61** (2.6.5, wired), which OpenRGB doesn't know: Clokrix lights it itself
   over its cable, one colour on every key, each time the screen's settles on a new one and at
-  most once a second, as its keys blink at each. The owner's check showed it keeps none of them
-  once unplugged, so its memory isn't worn. Its own effect can't be read
+  most once a second, in the keyboard's own Ambilight effect, which fades from one colour to the
+  next by itself. Its own effect can't be read
   back, so it goes back to its rainbow when lighting stops.
 - **Every keyboard and mouse** (2.6.5): those Windows lists that nothing above can light are
   named in the Lighting view with their USB IDs, so a screenshot says what is needed to add one.

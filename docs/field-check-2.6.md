@@ -72,18 +72,20 @@ About an hour.
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
-   Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, as each blinks its keys". If it is
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, which the keyboard fades to itself". If it is
    under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
    1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red. If
       they go green, note it: Clokrix has red and green swapped.
-   2. **One change per scene** (2.6.5's fifth try; the owner chose it, as each colour blinks the
-      keys): a film for a few minutes: the keys take each new scene's colour a moment after it
-      starts, in one change, with one blink; a fade on the screen is one change, about half a
-      second after it ends; never more than one a second. A still picture: the keys hold their
-      colour.
+   2. **Smooth** (2.6.5's sixth try: its Ambilight effect, which fades by itself; the owner,
+      2026-11-30: "it stays red and fades smoothly to blue"): a film for a few minutes: the keys
+      fade to each new scene's colour a moment after it starts, like the rainbow, with no
+      blink; never more than one new colour a second. A still picture: the keys hold their
+      colour. Note how long a fade takes, and whether the keys ever breathe or cycle on their
+      own.
    3. **Typing:** type for a minute while the keys follow a film: no key is missed or late.
-   4. **It keeps no colour** (reported on the owner's RK61, 2026-11-29, so the pace went from
-      one colour every 2 seconds to up to 20 a second, then 3, then one per scene): with the keys in the screen's colour, end
+   4. **It keeps no colour** (reported on the owner's RK61 in its Steady effect, 2026-11-29, so
+      the pace went from one colour every 2 seconds to up to 20 a second, then 3, then one per
+      scene; to check again in Ambilight, first): with the keys in the screen's colour, end
       Clokrix in Task Manager (Details, `clokrix.exe`, End task), then unplug the keyboard and
       plug it back: back in its rainbow. Start Clokrix again: with lighting on and the RK61
       ticked, it follows the screen again.

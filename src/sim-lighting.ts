@@ -79,8 +79,7 @@ const RK61: Omit<LightDevice, 'picked'> = {
   zones: [],
   through: 'its USB cable',
   note:
-    "one colour each time the screen's settles on a new one, as each blinks its keys, kept by it only " +
-    'until it is unplugged',
+    "the screen's colour each time it settles on a new one, which the keyboard fades to itself",
 };
 const UNLIT: UnlitDevice[] = [
   ...(royal === 'other' ? [{ name: 'RK61', kind: 'Keyboard', ids: '258A:0060' }] : []),
