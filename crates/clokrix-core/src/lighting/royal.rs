@@ -47,8 +47,40 @@ use super::LightDevice;
 
 /// Sino Wealth, the chip maker whose id Royal Kludge's keyboards (and many other makers') carry.
 pub const VENDOR: u16 = 0x258A;
-/// The models driven, by product id, with their names: only those field-checked.
-pub const MODELS: [(u16, &str); 1] = [(0x004A, "Royal Kludge RK61")];
+/// The models driven: only those field-checked.
+pub const MODELS: [Model; 1] = [Model {
+    product: 0x004A,
+    name: "Royal Kludge RK61",
+    order: Order::Grb,
+}];
+
+/// A model driven: its product id, its name, and the order it takes a colour's bytes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Model {
+    pub product: u16,
+    pub name: &'static str,
+    pub order: Order,
+}
+
+/// The order a model takes a colour's three bytes in. RK's own app reads it per model from its
+/// settings (`RGBIndex`; keylume's notes, MIT, read for behaviour only: the RK84's is red, green,
+/// blue). rkcu, written for the RK61, sends green first; Rangoli, written for the RK71, red. The
+/// owner (2026-11-30), with the RK61 sent red first: "the color on the keyboard and CPU case are
+/// different".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    Rgb,
+    Grb,
+}
+
+impl Order {
+    fn bytes(self, c: Rgb8) -> [u8; 3] {
+        match self {
+            Self::Rgb => [c.r, c.g, c.b],
+            Self::Grb => [c.g, c.r, c.b],
+        }
+    }
+}
 /// The lighting report's id and length, id included.
 pub const REPORT_ID: u8 = 0x0A;
 pub const REPORT_LEN: usize = 65;
@@ -90,10 +122,9 @@ pub enum Look {
     Rainbow,
 }
 
-/// The lighting report for `look`, id first: effect, 0, speed, brightness, red, green, blue,
-/// rainbow, sleep. Rangoli sends red, green, blue in that order and rkcu green first; the field
-/// check's red picture settles it.
-pub fn report(look: Look) -> [u8; REPORT_LEN] {
+/// The lighting report for `look`, id first: effect, 0, speed, brightness, the colour in the
+/// model's `order`, rainbow, sleep.
+pub fn report(look: Look, order: Order) -> [u8; REPORT_LEN] {
     let mut r = [0u8; REPORT_LEN];
     r[..HEADER.len()].copy_from_slice(&HEADER);
     let (effect, c, rainbow) = match look {
@@ -103,9 +134,7 @@ pub fn report(look: Look) -> [u8; REPORT_LEN] {
     r[5] = effect;
     r[7] = SPEED;
     r[8] = BRIGHTEST;
-    r[9] = c.r;
-    r[10] = c.g;
-    r[11] = c.b;
+    r[9..12].copy_from_slice(&order.bytes(c));
     r[12] = rainbow;
     r[13] = SLEEP_NEVER;
     r
@@ -116,7 +145,16 @@ pub fn model(vendor: u16, product: u16) -> Option<&'static str> {
     if vendor != VENDOR {
         return None;
     }
-    MODELS.iter().find(|(p, _)| *p == product).map(|(_, n)| *n)
+    MODELS.iter().find(|m| m.product == product).map(|m| m.name)
+}
+
+/// The order `product` takes a colour's bytes in: red first for a model not listed, which is
+/// never driven.
+pub fn order(product: u16) -> Order {
+    MODELS
+        .iter()
+        .find(|m| m.product == product)
+        .map_or(Order::Rgb, |m| m.order)
 }
 
 /// The collection that takes the lighting report: it declares report [`REPORT_ID`] among its
@@ -207,7 +245,7 @@ pub struct Found {
 /// Windows: the keyboards present, and the report sent.
 #[cfg(windows)]
 pub mod native {
-    use super::{model, report, takes_lighting, Found, Look, REPORT_LEN, VENDOR};
+    use super::{model, order, report, takes_lighting, Found, Look, REPORT_LEN, VENDOR};
     use crate::devices::hid_win;
 
     /// The driven models' lighting collections, and in words those of a driven model that take
@@ -245,13 +283,18 @@ pub mod native {
 
         /// `look` to the keyboard.
         pub fn send(&mut self, f: &Found, look: Look) -> Result<(), String> {
-            self.0.set(&report(look), f.len.max(REPORT_LEN))
+            self.0
+                .set(&report(look, order(f.product)), f.len.max(REPORT_LEN))
         }
     }
 
     /// `look` to the keyboard, opening it for this one report.
     pub fn send(f: &Found, look: Look) -> Result<(), String> {
-        hid_win::set_feature(&f.path, &report(look), f.len.max(REPORT_LEN))
+        hid_win::set_feature(
+            &f.path,
+            &report(look, order(f.product)),
+            f.len.max(REPORT_LEN),
+        )
     }
 }
 
@@ -263,23 +306,36 @@ mod tests {
 
     #[test]
     fn sets_every_key_to_one_colour_it_fades_to_or_back_to_its_rainbow() {
-        let r = report(Look::Colour(Rgb8 {
+        let c = Rgb8 {
             r: 0x12,
             g: 0x34,
             b: 0x56,
-        }));
+        };
+        let r = report(Look::Colour(c), Order::Rgb);
         assert_eq!(r.len(), 65);
         assert_eq!(
             r[..14],
             [0x0A, 0x01, 0x01, 0x02, 0x29, 0x0F, 0, 3, 5, 0x12, 0x34, 0x56, 0, 5]
         );
         assert!(r[14..].iter().all(|b| *b == 0));
-        let r = report(Look::Rainbow);
+        // Green first where the model takes it so.
+        let r = report(Look::Colour(c), Order::Grb);
+        assert_eq!(r[9..12], [0x34, 0x12, 0x56]);
+        let r = report(Look::Rainbow, Order::Grb);
         assert_eq!(
             r[..14],
             [0x0A, 0x01, 0x01, 0x02, 0x29, 0x01, 0, 3, 5, 0, 0, 0, 1, 5]
         );
         assert!(r[14..].iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn sends_the_rk61_its_colour_green_first() {
+        assert_eq!(order(0x004A), Order::Grb);
+        let r = report(Look::Colour(RED), order(0x004A));
+        assert_eq!(r[9..12], [0, 255, 0]);
+        // A model not listed is never driven; red first if it were.
+        assert_eq!(order(0x0060), Order::Rgb);
     }
 
     #[test]

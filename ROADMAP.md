@@ -6223,6 +6223,26 @@ one change per scene".
 
       So it keeps none of Ambilight's colours, as it kept none of Steady's, and the keyboard
       fades as the owner asked. The pace stays as it is unless the owner finds it slow.
+
+#### The seventh try: the RK61's colours
+
+The owner (2026-11-30), on build 3b1b843:
+
+> the color on the keyboard and CPU case are different
+
+The colour went red, green, blue, as Rangoli sends it (written for the RK71). RK's own app takes
+the order per model from its settings (`RGBIndex`, in keylume's notes; the RK84's is red, green,
+blue), and rkcu, written for the RK61, sends green first. So with red and green swapped, a red
+or orange screen lit the keys green or yellow while the fans were red; blue looked the same.
+
+- [x] **Green first for the RK61** (`royal::Order`, `Model`, `royal::order`): each model in
+      `MODELS` carries its order, and the RK61's is green, red, blue. Test:
+      `sends_the_rk61_its_colour_green_first`.
+- [x] **Locally**: core tests (990); clippy for Windows (core, app and service) and Linux. The
+      front end is unchanged.
+- [ ] **CI**.
+- [ ] **The owner, on the new build**: a red, a green and a blue picture full screen: the keys
+      and the fans the same colour each time (field check §1 step 5.1).
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
 
 ## Risks

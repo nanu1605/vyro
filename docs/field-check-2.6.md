@@ -74,8 +74,10 @@ About an hour.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
    Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, which the keyboard fades to itself". If it is
    under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
-   1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red. If
-      they go green, note it: Clokrix has red and green swapped.
+   1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red, as
+      the fans do; then green and blue the same. The RK61 takes green first (2.6.5's seventh
+      try; red first, its keys and the case differed, the owner, 2026-11-30). If they still
+      differ, note which colour each shows.
    2. **Smooth** (2.6.5's sixth try: its Ambilight effect, which fades by itself; the owner,
       2026-11-30: "it stays red and fades smoothly to blue"): a film for a few minutes: the keys
       fade to each new scene's colour a moment after it starts, like the rainbow, with no
