@@ -6240,7 +6240,8 @@ or orange screen lit the keys green or yellow while the fans were red; blue look
       `sends_the_rk61_its_colour_green_first`.
 - [x] **Locally**: core tests (990); clippy for Windows (core, app and service) and Linux. The
       front end is unchanged.
-- [ ] **CI**.
+- [x] **CI**: run 46394316633 on 28cc7e9, every job green; its test build is
+      `clokrix-windows-28cc7e9…`.
 - [ ] **The owner, on the new build**: a red, a green and a blue picture full screen: the keys
       and the fans the same colour each time (field check §1 step 5.1).
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
