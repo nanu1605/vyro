@@ -6242,8 +6242,11 @@ or orange screen lit the keys green or yellow while the fans were red; blue look
       front end is unchanged.
 - [x] **CI**: run 46394316633 on 28cc7e9, every job green; its test build is
       `clokrix-windows-28cc7e9…`.
-- [ ] **The owner, on the new build**: a red, a green and a blue picture full screen: the keys
-      and the fans the same colour each time (field check §1 step 5.1).
+- [x] **The owner, on the new build**: a red, a green and a blue picture full screen: the keys
+      and the fans the same colour each time (field check §1 step 5.1). The owner (2026-12-09),
+      on build 6d9fff0, which carries this too:
+
+      > colors match now
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
 
 #### The eighth try: the case's colour froze
@@ -6289,7 +6292,12 @@ only have sent colours.
       `clokrix-windows-6d9fff0…`.
 - [ ] **The owner, on the new build**: a film for 15 minutes or more; the fans never stay on one
       colour (field check §1 step 4.7). If they still do: for how long, whether the Lighting
-      view's colour changes meanwhile, and service.log's "mystic light" lines from then.
+      view's colour changes meanwhile, and service.log's "mystic light" lines from then. The
+      owner (2026-12-09), in the same message as "colors match now":
+
+      > no freeze so far
+
+      Left open until a longer run: the freeze came only sometimes.
 
 ## Risks
 
