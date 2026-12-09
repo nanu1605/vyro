@@ -6246,6 +6246,50 @@ or orange screen lit the keys green or yellow while the fans were red; blue look
       and the fans the same colour each time (field check §1 step 5.1).
 - [x] No stream to record: Ambilight doesn't follow the screen, and Music isn't smooth.
 
+#### The eighth try: the case's colour froze
+
+The owner (2026-12-09), on build 28cc7e9:
+
+> the CPU color sometime froze on any random color
+
+The CPU is the case, whose fans Clokrix lights through MSI Center. No log came with it, so the
+cause is read from the code, not seen. Two ways the service's worker could leave the fans on the
+last colour sent:
+
+- **One "did not answer" stopped everything for 30 s.** A single colour MSI Center did not
+  answer (`TIMEOUT`) made the worker say MSI Center was not answering and wait 30 s before
+  asking again, without putting the lights back: their put-back ran only while MSI Center
+  answered. So the fans stayed on that colour for half a minute, then went to their Mystic Light
+  effect, then followed again. 2.6.5 asks MSI Center for up to 30 colours a second, three times
+  as many as before, which may make a moment's stall more likely.
+- **A colour MSI Center missed was never sent again** while the screen stayed the same, as only
+  a changed colour was sent.
+
+Also found: an area whose style failed to change was counted as in it, so a second try would
+only have sent colours.
+
+- [x] **A stall is tried again** (`mystic::PATIENCE`, 5 s, constructed): "did not answer" and
+      "not started" end the round, and the next colour, at most a second later, tries again.
+      Only after 5 s of it does the worker say MSI Center isn't answering, putting the lights
+      back first as far as MSI Center answers (`Driver::put_back` stops asking at the first
+      "did not answer" and keeps the rest noted). A light that "reported an error" is likewise
+      tried again for 5 s before it is put back; codes that say it can never take the colour
+      still put it back at once (`mystic::lasting`). The service log says "Tried again", and
+      "answers again, after N ms".
+- [x] **The same colour again each second** (`mystic::REFRESH`): the app repeats its colour
+      once a second, and the service now sends it on, once a second, even unchanged.
+- [x] **Held only once in its style**: `Driver::drive` counts an area as held only after its
+      style is set, so a try after a failure sets the style again.
+- [x] Tests: `a_light_that_stalls_is_tried_again_and_put_back_only_after_a_while`,
+      `a_stall_in_msi_center_is_tried_again_then_the_lights_go_back`, and the repeat in
+      `drives_each_area_in_the_style_msi_lists_for_it_and_not_too_often`.
+- [x] **Locally**: core tests (992); clippy for Windows (core, app and service) and Linux; the
+      front end's types and tests (323); the notices check.
+- [ ] **CI**.
+- [ ] **The owner, on the new build**: a film for 15 minutes or more; the fans never stay on one
+      colour (field check §1 step 4.7). If they still do: for how long, whether the Lighting
+      view's colour changes meanwhile, and service.log's "mystic light" lines from then.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

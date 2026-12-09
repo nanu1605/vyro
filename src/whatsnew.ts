@@ -31,7 +31,7 @@ export const NOTES: Release[] = [
       {
         icon: 'lighting',
         title: 'Smoother lights',
-        text: 'Lights driven through MSI Center now take up to 30 colours a second, three times as many as before, so they fade with the screen instead of stepping. The Lighting view says how many MSI Center keeps up with on your PC.',
+        text: 'Lights driven through MSI Center now take up to 30 colours a second, three times as many as before, so they fade with the screen instead of stepping. The Lighting view says how many MSI Center keeps up with on your PC. If MSI Center stalls for a moment, they catch up as soon as it answers, instead of staying on one colour.',
       },
       {
         icon: 'sparkles',

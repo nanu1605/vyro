@@ -131,8 +131,9 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   service download MSI's own lighting kit from MSI once and check it is exactly the file
   Clokrix knows. It then lights the areas you tick through MSI Center, in the single-colour
   style MSI Center lists for each ("Steady", or "No animation" on some boards), up to 30 colours
-  a second from 2.6.5, so they fade with the screen. Each goes back to its own Mystic Light
-  effect when lighting stops.
+  a second from 2.6.5, so they fade with the screen. If MSI Center stalls for a moment, they
+  catch up when it answers; after 5 s of it, they go back. Each goes back to its own Mystic
+  Light effect when lighting stops.
 - **A Royal Kludge RK61** (2.6.5, wired), which OpenRGB doesn't know: Clokrix lights it itself
   over its cable, one colour on every key, each time the screen's settles on a new one and at
   most once a second, in the keyboard's own Ambilight effect, which fades from one colour to the

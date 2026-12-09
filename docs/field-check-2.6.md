@@ -66,14 +66,20 @@ About an hour.
    6. **Smooth** (2.6.5's second try): under "Your MSI lights follow the screen", note how many
       colours a second it says MSI Center takes (up to 30). A film with slow colour changes: the
       fans fade with it, without visible steps.
+   7. **No freeze** (2.6.5's eighth try): a film for 15 minutes or more. The fans never stay on
+      one colour while the screen changes. If they do, note for how long, whether the colour in
+      the Lighting view still changes meanwhile, and what step 4 says; service.log's "mystic
+      light" lines from then say whether MSI Center stalled ("Tried again", "answers again
+      after").
    - Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
    - If a header can't be ticked, its row says what MSI Center offers for it: a screenshot of
      Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center
      refused its colour, note the words; `C:\ProgramData\Clokrix\service.log`'s "mystic light"
      lines say more.
 5. **A Royal Kludge RK61** (2.6.5), wired, which OpenRGB doesn't list. Turn lighting on: under
-   Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, which the keyboard fades to itself". If it is
-   under "Not lit by Clokrix yet" instead, a screenshot of its USB ID is enough. Tick it:
+   Devices, "By Clokrix itself", **Royal Kludge RK61** says "settles on a new one, which the
+   keyboard fades to itself". If it is under "Not lit by Clokrix yet" instead, a screenshot of
+   its USB ID is enough. Tick it:
    1. **Red is red:** open step 7's red picture full screen: within a moment the keys go red, as
       the fans do; then green and blue the same. The RK61 takes green first (2.6.5's seventh
       try; red first, its keys and the case differed, the owner, 2026-11-30). If they still
