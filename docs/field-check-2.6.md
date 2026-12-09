@@ -66,11 +66,12 @@ About an hour.
    6. **Smooth** (2.6.5's second try): under "Your MSI lights follow the screen", note how many
       colours a second it says MSI Center takes (up to 30). A film with slow colour changes: the
       fans fade with it, without visible steps.
-   7. **No freeze** (2.6.5's eighth try): a film for 15 minutes or more. The fans never stay on
-      one colour while the screen changes. If they do, note for how long, whether the colour in
-      the Lighting view still changes meanwhile, and what step 4 says; service.log's "mystic
-      light" lines from then say whether MSI Center stalled ("Tried again", "answers again
-      after").
+   7. **No freeze, every fan alike** (2.6.5's eighth and ninth tries): a film for 15 minutes or
+      more. Every fan follows the screen, all in the same colour, and none stays on one colour
+      or goes back to its Mystic Light effect while lighting is on. If one does, note for how
+      long, whether the colour in the Lighting view still changes meanwhile, and what step 4
+      says; service.log's "mystic light" lines from then say whether MSI Center refused or
+      stalled ("Tried again", "takes colours again", "answers again after", "refused").
    - Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
    - If a header can't be ticked, its row says what MSI Center offers for it: a screenshot of
      Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center

@@ -16,7 +16,9 @@
 //!   colours, at most 30 a second and only when the colour changes, or again after [`REFRESH`]
 //!   (10 until the owner's "The light change on the keyboard and CPU is not at all smooth",
 //!   2026-11-29);
-//! - an area that refuses is put back and left alone; the others go on;
+//! - an area that refuses is put back and left alone; the others go on; one that has taken
+//!   colours is tried again first, for [`PATIENCE`], and again after [`RETRY`] (2.6.5: on the
+//!   owner's PC MSI's kit refuses one colour now and then, the owner's service.log showed);
 //! - while MSI Center stalls, each colour is tried again, for at most [`PATIENCE`]; then the areas
 //!   go back (2.6.5; the owner, 2026-12-09: "the CPU color sometime froze on any random color").
 //!
@@ -101,7 +103,8 @@ pub const REFRESH: Duration = Duration::from_secs(1);
 pub const PATIENCE: Duration = Duration::from_secs(5);
 /// The app asks at least once a second while lighting is on. Silent this long, the areas go back.
 pub const SILENCE: Duration = Duration::from_secs(5);
-/// A kit that did not answer is asked again after this, while the app asks or notes remain.
+/// A kit that did not answer is asked again after this, while the app asks or notes remain; so is
+/// a light that had taken colours and then refused them for [`PATIENCE`].
 pub const RETRY: Duration = Duration::from_secs(30);
 /// The app's asking counts this long.
 const ASKED: Duration = Duration::from_secs(60);
@@ -501,9 +504,12 @@ fn kit_down(code: i32) -> bool {
     matches!(code, TIMEOUT | NOT_INITIALIZED)
 }
 
-/// Codes that say an area cannot take what was asked, whenever asked: it is put back at once.
-/// Others ("reported an error", or a code MSI does not document) are tried again for
-/// [`PATIENCE`].
+/// Codes that say an area cannot take what was asked, whenever asked: one that has never taken a
+/// colour is put back at once. Others ("reported an error", or a code MSI does not document) are
+/// tried again for [`PATIENCE`], and so is every code from an area that has taken colours: on the
+/// owner's PC (service.log, 2026-11-30 to 2026-12-09), MSI's kit answered "refused what Clokrix
+/// asked" (`INVALID_ARGUMENT`) or -20 to one colour now and then, on a light that had taken
+/// hundreds and took the next one.
 fn lasting(code: i32) -> bool {
     matches!(
         code,
@@ -520,6 +526,8 @@ pub struct Driver {
     sent: HashMap<Key, (Rgb8, Instant)>,
     /// Areas failing since then, tried again until [`PATIENCE`] has passed.
     failing: HashMap<Key, Instant>,
+    /// Areas that have taken a colour since the service started.
+    proven: HashSet<Key>,
     /// How long the latest rounds of colours took MSI's kit, the newest last.
     took: std::collections::VecDeque<Duration>,
 }
@@ -551,6 +559,11 @@ impl Driver {
     /// Some area is in Clokrix's single colour now, or being tried.
     pub fn holding(&self) -> bool {
         !self.held.is_empty() || !self.failing.is_empty()
+    }
+
+    /// `k` has taken a colour since the service started: a refusal from it is tried again.
+    pub fn proven(&self, k: &Key) -> bool {
+        self.proven.contains(k)
     }
 
     /// The colours a second MSI's kit keeps up with, while some area is held ([`pace_of`]).
@@ -604,7 +617,10 @@ impl Driver {
                 Err(code) => {
                     let first = !self.failing.contains_key(k);
                     let since = *self.failing.entry(k.clone()).or_insert(now);
-                    if !lasting(code) && now.saturating_duration_since(since) < PATIENCE {
+                    let for_good = lasting(code) && !self.proven.contains(k);
+                    if !for_good && now.saturating_duration_since(since) < PATIENCE {
+                        // Its style set again first next time, in case MSI Center changed it.
+                        self.held.remove(k);
                         if first {
                             log::info!(
                                 "mystic light: {} {}: {} Tried again.",
@@ -665,6 +681,7 @@ impl Driver {
         if due {
             sdk.set_colour(&k.0, k.1, colour)?;
             self.sent.insert(k.clone(), (colour, now));
+            self.proven.insert(k.clone());
         }
         Ok(due)
     }
@@ -927,6 +944,17 @@ fn set_up(dir: &Path, hooks: &Hooks) -> Result<(), String> {
     crate::files::write_atomic(&path, &dll).map_err(|e| format!("Clokrix cannot keep it: {e}"))
 }
 
+/// Areas that refused: why, in words, and when one is tried again (none: not until lighting is
+/// released or MSI's kit restarts).
+type Refused = HashMap<Key, (String, Option<Instant>)>;
+
+/// Forgets the refused areas whose time to be tried again has come; says whether there were any.
+fn forget_due(refused: &mut Refused, now: Instant) -> bool {
+    let before = refused.len();
+    refused.retain(|_, (_, again)| again.is_none_or(|t| now < t));
+    refused.len() != before
+}
+
 /// The worker: until told to stop, the app's colours to the areas, through MSI's kit.
 fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks: &Hooks) {
     let set = |state: MysticState, areas: Vec<MysticArea>, note: Option<String>| {
@@ -947,11 +975,12 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
     let mut failed: Option<String> = None;
     // MSI's kit not answering a colour since then: tried again until PATIENCE has passed.
     let mut stalled: Option<Instant> = None;
-    // Areas that refused, with why, left alone until lighting is released or the kit restarts.
-    let mut refused: HashMap<Key, String> = HashMap::new();
-    let show_refused = |refused: &HashMap<Key, String>| {
+    // Areas that refused, with why, left alone until lighting is released or the kit restarts;
+    // one that had taken colours, only until the time given.
+    let mut refused: Refused = HashMap::new();
+    let show_refused = |refused: &Refused| {
         for a in &mut lock(status).areas {
-            a.problem = refused.get(&(a.kind.clone(), a.index)).cloned();
+            a.problem = refused.get(&(a.kind.clone(), a.index)).map(|r| r.0.clone());
         }
     };
     loop {
@@ -1060,6 +1089,9 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
         if let (true, Some(s)) = (ready, sdk.as_mut()) {
             if let Some((keys, c)) = colour {
                 heard = now;
+                if forget_due(&mut refused, now) {
+                    show_refused(&refused);
+                }
                 // Each area asked for with its single-colour style, as MSI's kit listed it; those
                 // without one, or that refused, are left alone.
                 let areas: Vec<(Key, String)> = {
@@ -1088,7 +1120,8 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
                         }
                         if !no.is_empty() {
                             for (k, code) in no {
-                                refused.insert(k, words(code));
+                                let again = driver.proven(&k).then(|| now + RETRY);
+                                refused.insert(k, (words(code), again));
                             }
                             show_refused(&refused);
                         }
@@ -1817,11 +1850,22 @@ mod tests {
         let s = Duration::from_secs(1);
         let both = [on(0, "Steady"), on(1, "No animation")];
         d.colour(&mut kit, &both, RED, t).unwrap();
-        // MSI's kit reports an error for JARGB_V2_1: the other goes on, and it is tried again.
-        kit.stall.insert(mb(1), ERROR);
+        assert!(d.proven(&mb(1)));
+        // MSI's kit refuses a colour for JARGB_V2_1, which has taken colours (as on the owner's
+        // PC): the other goes on, and it is tried again, in its style again first.
+        kit.stall.insert(mb(1), INVALID_ARGUMENT);
         assert_eq!(d.colour(&mut kit, &both, BLUE, t + s), Ok(Vec::new()));
         assert_eq!(kit.colours[&mb(0)], BLUE);
-        assert_eq!(d.colour(&mut kit, &both, BLUE, t + s * 2), Ok(Vec::new()));
+        let calls = Arc::clone(&kit.calls);
+        lock(&calls).clear();
+        assert_eq!(
+            d.colour(&mut kit, &both, BLUE, t + s * 3 / 2),
+            Ok(Vec::new())
+        );
+        assert_eq!(
+            *lock(&calls),
+            ["style MSI_MB 1 No animation", "stalled MSI_MB 1"]
+        );
         assert_eq!(kit.styles[&mb(1)], "No animation", "not put back yet");
         assert!(d.holding());
         // It answers again: it takes the colour it missed, though the colour did not change.
@@ -1839,6 +1883,15 @@ mod tests {
         );
         assert_eq!(kit.styles[&mb(1)], "Rainbow");
         assert_eq!(kit.colours[&mb(0)], RED);
+        // A light that never took a colour and is refused for good is put back at once.
+        let mut kit = Kit::board();
+        kit.refuse.insert(mb(1), INVALID_ARGUMENT);
+        let mut d = Driver::default();
+        assert_eq!(
+            d.colour(&mut kit, &both, RED, t),
+            Ok(vec![(mb(1), INVALID_ARGUMENT)])
+        );
+        assert!(!d.proven(&mb(1)) && d.proven(&mb(0)));
 
         // A light whose style failed to take is set to it again next time.
         let mut kit = Kit::board();
@@ -2126,6 +2179,19 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         m.shutdown();
+    }
+
+    #[test]
+    fn a_refused_light_that_had_taken_colours_is_tried_again_later() {
+        let t = Instant::now();
+        let mut refused: Refused = HashMap::new();
+        refused.insert(mb(0), ("taken colours".into(), Some(t + RETRY)));
+        refused.insert(mb(1), ("never took one".into(), None));
+        assert!(!forget_due(&mut refused, t + RETRY / 2));
+        assert_eq!(refused.len(), 2);
+        assert!(forget_due(&mut refused, t + RETRY));
+        assert_eq!(refused.keys().collect::<Vec<_>>(), [&mb(1)]);
+        assert!(!forget_due(&mut refused, t + RETRY * 100));
     }
 
     #[test]

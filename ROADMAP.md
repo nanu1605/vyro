@@ -6297,7 +6297,9 @@ only have sent colours.
 
       > no freeze so far
 
-      Left open until a longer run: the freeze came only sometimes.
+      Left open until a longer run: the freeze came only sometimes. The service log the owner
+      sent next (the ninth try) has no stall in it at all: the freeze was MSI's kit refusing a
+      colour, which this try did not change.
 
 #### The ninth try: the case's lights differ from each other
 
@@ -6329,8 +6331,41 @@ all.
       (nothing logged after it, and lighting off and on would not help), or MSI Center putting
       the lights back in its own effect, which Clokrix doesn't notice, as it sets a light's style
       only when it first takes it (lighting off and on would help).
-- [ ] **Asked of the owner**: whether lighting off and on in Clokrix brings the fans back to
-      the screen's colour, and service.log's "mystic light" lines.
+- [x] **Asked of the owner**: whether lighting off and on in Clokrix brings the fans back to
+      the screen's colour, and service.log's "mystic light" lines. The owner (2026-12-09), with
+      the whole service.log:
+
+      > after turning lighting off and on, fans follow again
+
+**What the log shows** (2026-11-29 to 2026-12-09):
+
+- **MSI's kit refuses a colour now and then**, on a light that has taken colours for minutes:
+  "refused what Clokrix asked" (`INVALID_ARGUMENT`, -101) 37 times and code -20 once, never a
+  stall ("did not answer" only while MSI Center was starting). On build 6d9fff0, JRGB1 was
+  refused 12 s after the lights were taken, JARGB_V2_2 10 s later, JRGB2 13 s after that. The
+  other lights took the same colour in the same rounds, so it is not the colour itself.
+- **Each refusal put the light back for good**: since 2.6.4, a light that refuses is put back
+  and left alone until lighting is released. JRGB1 and JRGB2 went back to "Direct Lighting
+  Control", in which they keep their last colour (the freeze on a random colour); JARGB_V2_1
+  and JARGB_V2_2 went back to "CPUTemp", MSI's colour by CPU temperature. So the lights
+  differed from each other, none took the red picture once all had been refused, and lighting
+  off and on, which forgets the refusals, brought them back.
+- **MSI Center takes 2 or 3 colours a second** on this PC (27 of 29 times; once 1, once 5):
+  each call takes about a tenth of a second, and there are 4 lights. That is the pace the
+  owner's field check asked for, and the limit on how smooth the fans can be through MSI's kit.
+
+- [x] **A light that has taken colours is tried again** (`Driver::proven`): whatever MSI's kit
+      answers, it is tried again with each colour for 5 s, its style set again first in case
+      MSI Center changed it, before it is put back; then it is tried again 30 s later
+      (`mystic::forget_due`, `RETRY`). A light that never took a colour and is refused for good
+      is still put back at once, until lighting is released. Tests:
+      `a_light_that_stalls_is_tried_again_and_put_back_only_after_a_while` (now with MSI's
+      "refused what Clokrix asked"), `a_refused_light_that_had_taken_colours_is_tried_again_later`.
+- [x] **Locally**: core tests (993); clippy for Windows (core, app and service) and Linux; the
+      front end's types and tests (323); the notices check.
+- [ ] **CI**.
+- [ ] **The owner, on the new build**: a film for 15 minutes or more; every fan follows, all
+      alike, and none stays on one colour (field check §1 step 4.7).
 
 ## Risks
 
