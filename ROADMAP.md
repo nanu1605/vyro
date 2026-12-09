@@ -6299,6 +6299,23 @@ only have sent colours.
 
       Left open until a longer run: the freeze came only sometimes.
 
+#### The ninth try: the case's lights differ from each other
+
+The owner (2026-12-09), on build 6d9fff0, with a photo inside the case:
+
+> all the case lights are different in color
+
+In the photo the radiator's two fans and the pump's cap are blue, the side fans white, and the
+fans at the bottom a pale green-white. Not yet known: what the screen showed, which of MSI
+Center's 4 lights are ticked, and which fans are on which header or on the case's own hub. A
+plain colour full screen, with the case's photo, says which fans follow; MSI Center's own
+Mystic Light, set to one colour for everything, says whether MSI Center reaches every fan at
+all.
+
+- [ ] **Asked of the owner**: lighting on, a plain red picture full screen, and a photo of the
+      case; a screenshot of the Lighting view's Devices; then, lighting off, MSI Center's
+      Mystic Light set to red for everything, and whether every fan goes red.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
