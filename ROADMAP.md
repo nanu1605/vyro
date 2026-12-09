@@ -6312,9 +6312,25 @@ plain colour full screen, with the case's photo, says which fans follow; MSI Cen
 Mystic Light, set to one colour for everything, says whether MSI Center reaches every fan at
 all.
 
-- [ ] **Asked of the owner**: lighting on, a plain red picture full screen, and a photo of the
+- [x] **Asked of the owner**: lighting on, a plain red picture full screen, and a photo of the
       case; a screenshot of the Lighting view's Devices; then, lighting off, MSI Center's
-      Mystic Light set to red for everything, and whether every fan goes red.
+      Mystic Light set to red for everything, and whether every fan goes red. The owner
+      (2026-12-09), with a screenshot of Devices: all 4 of MSI Center's lights ticked (JRGB1,
+      JRGB2, JARGB_V2_1, JARGB_V2_2), none with a note, and the RK61 ticked:
+
+      > 1. none of the CPU fan
+      >
+      > 3. in MSI Center all fans turn red too
+
+      So MSI Center reaches every fan, but Clokrix's red reached none of them, on the build whose
+      red, green and blue had matched the keyboard earlier the same day. Clokrix's colours stop
+      reaching the fans after a while, with MSI Center still answering. Two ways that fit, which
+      the service log tells apart: the worker stuck in a call to MSI's kit that never returns
+      (nothing logged after it, and lighting off and on would not help), or MSI Center putting
+      the lights back in its own effect, which Clokrix doesn't notice, as it sets a light's style
+      only when it first takes it (lighting off and on would help).
+- [ ] **Asked of the owner**: whether lighting off and on in Clokrix brings the fans back to
+      the screen's colour, and service.log's "mystic light" lines.
 
 ## Risks
 
