@@ -6285,7 +6285,8 @@ only have sent colours.
       `drives_each_area_in_the_style_msi_lists_for_it_and_not_too_often`.
 - [x] **Locally**: core tests (992); clippy for Windows (core, app and service) and Linux; the
       front end's types and tests (323); the notices check.
-- [ ] **CI**.
+- [x] **CI**: run 48423784269 on 6d9fff0, every job green; its test build is
+      `clokrix-windows-6d9fff0…`.
 - [ ] **The owner, on the new build**: a film for 15 minutes or more; the fans never stay on one
       colour (field check §1 step 4.7). If they still do: for how long, whether the Lighting
       view's colour changes meanwhile, and service.log's "mystic light" lines from then.
