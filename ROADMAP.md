@@ -6414,7 +6414,8 @@ ways that fit, which a white picture and the service log tell apart:
 - [x] **Locally**: core tests (995); clippy for Windows (core, app and service) and Linux; the
       front end's types and tests (323); the notices check; the accessibility sweep, 2485 checks
       clean.
-- [ ] **CI**.
+- [x] **CI**: run 48489600526 on 40b1bba, every job green; its test build is
+      `clokrix-windows-40b1bba…`.
 - [ ] **The owner, on the new build**: a white picture full screen, then the odd fans' light's
       balance lowered until they match (field check §1 step 4.8); then a film.
 
