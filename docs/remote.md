@@ -171,9 +171,14 @@ should be no lag."*
   up the virtual controller" (Settings → Remote → Wheel): one administrator prompt on the PC,
   never on the phone. A phone asking never starts the install. The controller is plugged in
   only while a phone steers; uninstalling Clokrix leaves the driver, which other apps share.
-- **Steering.** The phone is held like a wheel, its screen towards the driver. Its turn in the
-  screen's plane is measured from gravity (the accelerometer) against where it was at Centre,
-  smoothed by the gyro, which also carries it where gravity says little. That works the same
+- **Steering.** The phone is held sideways like a wheel, its screen towards the driver. Its turn
+  in the screen's plane is measured from gravity (the accelerometer) against the centre, smoothed
+  by the gyro, which also carries it where gravity says little. From 2.6.6 a session's centre is
+  the phone held level and sideways, either way round, taken once it is turned sideways (until
+  then it steers straight on and says to turn it); Centre makes the way it is held straight on.
+  An iPhone's page never goes full screen or turns itself, so a page that stays upright draws
+  the wheel a quarter turn clockwise, for the phone held with its top to the left, each edge
+  clear of the clock, the notch and the home bar. That works the same
   whichever way a phone reports its axes, upright or leaning back. "Full lock at" sets how far
   the phone turns for full lock (90° by default, from 30° to 270°). The left edge is the brake
   and the right the throttle, pressed harder the higher the thumb; twelve buttons sit under the

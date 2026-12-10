@@ -6476,6 +6476,71 @@ ways that fit, which a white picture and the service log tell apart:
       alike, and does nothing until set. For idle, "When the screen has no colour" set to
       Clokrix blue or Off shows no white at all.
 
+### 2.6.6 — the phone wheel on the owner's PC
+
+The owner (2026-12-10), on the released 2.6.5:
+
+> the steering wheel does not work in clokrix
+
+Their answers:
+- Where it stops: "Starts, game ignores it".
+- The game: "ETS2/ATS, game first".
+- `joy.cpl` while the phone steers: "Listed, and it moves".
+- The phone's round trip: "Yes, with a number".
+
+So Clokrix's side works: the virtual controller is plugged in and Windows sees it follow the
+phone. The game doesn't. The controller is plugged in only while a phone steers, which here
+was after Euro Truck Simulator 2 had started. Forum reports (anecdotal, none from SCS) more often
+name Steam Input, and picking the "XInput Gamepad" entry in Options → Controls.
+
+- [ ] **Asked of the owner**: close the game, start steering, then start the game and pick the
+      gamepad in Options → Controls; if it still doesn't move, Steam's Properties → Controller →
+      Disable Steam Input. If the order is what matters, the controller stays plugged in while
+      Clokrix runs, so a game sees it whenever it starts.
+
+The owner's screenshot of the phone (2026-12-10):
+
+> this is what i can see on the phone, make the steering horizontal so it is easy to use like a
+> controller.
+
+What it shows, and why:
+- **An iPhone, the page upright**: the wheel at the top, the pedals as tall columns. An iPhone's
+  browser lets no page go full screen (only a video) or turn itself (Screen Orientation's lock
+  isn't there), and 2.6.0 relied on both, as Android does them.
+- **The top line, Centre and Stop under the clock and the battery**: the app, run from the Home
+  Screen, is drawn under the status bar, and the wheel kept no room for it.
+- **The top line ends "through a relay server"**: the session went through the TURN server, not
+  straight across the Wi-Fi, so its delay is more than it need be.
+
+- [x] **Sideways on an upright page** (`Wheel.svelte`): while steering, a page taller than wide
+      draws the wheel a quarter turn clockwise, in a frame of its own (a browser draws the
+      full-screen element itself untransformed). The phone held sideways, its top to the left,
+      reads it upright: the brake on the left, the throttle on the right, the bar along the top.
+      A page that turns itself (Android in full screen, an iPhone with rotation lock off) is
+      drawn as before. Each edge keeps clear of the clock, the notch and the home bar (the safe
+      areas, turned with the page), and the wheel takes the height the buttons leave.
+- [x] **Level is straight on** (`Steering::levelled`): a session's centre is the phone held level
+      and sideways, either way round, taken once it is within about 27° of sideways; until then
+      the wheel stays straight and the page says "Turn the phone sideways to steer" ("…, its top
+      to the left, …" on a page drawn turned, which reads upright only that way). Centre still
+      makes the way the phone is held straight on. On a turned page the pedals read the finger
+      along the page's up, the screen's right (`pedalAt`).
+- [x] **Tests**: `wheel.test.ts` (level and sideways either way round, with Android's and the
+      iPhone's gravity and leaning back; the pedals on a turned page); the relay's end to end at
+      390 × 844: the wheel drawn sideways with the pedals at its ends, "Turn the phone sideways,
+      its top to the left, to steer", half right from level is half the stick (16384), the throttle at the page's
+      top full (252), axe while steering.
+- [x] **Locally**: the front end's types and tests (324); the end to end's wheel part, which
+      passed whole (sideways, steering, the throttle, letting go when the link goes, Stop). Its
+      screen part (the slow view's pictures) does not run in this container, so a local copy
+      skipped it; CI runs it whole. Screenshots of the steering page upright (drawn sideways)
+      and in landscape (as before) checked.
+- [ ] **CI** green on this commit.
+- [ ] **The relay deployed**, on the owner's go: the phone app is served by the relay, so phones
+      get this only then. The PC's Clokrix is unchanged.
+- [ ] **The owner, on the iPhone**: start steering, turn the phone sideways (its top to the
+      left): the wheel reads upright, nothing under the clock, level is straight on.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

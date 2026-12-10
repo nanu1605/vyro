@@ -603,7 +603,8 @@ async function main() {
       (e) => problem('wheel', e.message),
     );
     await axeBoth(a.page, 'phone app, wheel');
-    // The phone held upright, then turned `deg` clockwise (gravity in the phone's axes).
+    // The phone held upright, then turned `deg` clockwise (gravity in the phone's axes; -90 is
+    // sideways, its top to the left).
     const motion = (deg) =>
       a.page.evaluate((deg) => {
         const r = (deg * Math.PI) / 180;
@@ -622,18 +623,31 @@ async function main() {
       async (e) => problem('wheel', `${e.message}; ${await scene(a, pc, relay)}`),
     );
     await seeText(a.page, /Round trip \d+ ms/, '…and the phone shows the round trip');
+    // 2.6.6: an upright page (as an iPhone's always is) draws the wheel sideways, the brake along
+    // the screen's top and the throttle along its bottom, both on the screen.
+    const box = (name) => a.page.getByRole('slider', { name }).boundingBox();
+    const [brakeBox, throttleBox] = [await box('Brake'), await box('Throttle')];
+    const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.x + b.width <= 390.5 && b.y + b.height <= 844.5;
+    if (brakeBox && throttleBox && onScreen(brakeBox) && onScreen(throttleBox) && brakeBox.y + brakeBox.height <= throttleBox.y && brakeBox.width > brakeBox.height)
+      ok('an upright page draws the wheel sideways, the pedals at its ends');
+    else problem('wheel', `the pedals at ${JSON.stringify([brakeBox, throttleBox])}`);
+    // Upright as Start was tapped: no centre yet, so it says to turn sideways.
     await motion(0);
+    await seeText(a.page, 'Turn the phone sideways, its top to the left, to steer', '…and says to turn the phone sideways, its top to the left');
+    // Sideways, its top to the left (a quarter anticlockwise): level is straight on.
+    await motion(-90);
     // Half the range (90°) to the right: half the stick, to the right.
     const turnedRight = pc.out.next(/^wheel: lx (\d+) /, 10_000);
-    await motion(45);
+    await motion(-45);
     await turnedRight.then(
       ([, lx]) => (Math.abs(Number(lx) - 16384) < 400 ? ok(`turning the phone right steers right (${lx})`) : problem('wheel', `turned half right, the stick at ${lx}`)),
       (e) => problem('wheel', e.message),
     );
-    const throttle = await a.page.getByRole('slider', { name: 'Throttle' }).boundingBox();
+    // The throttle pressed at the page's top: the screen's right, the page being turned.
+    const throttle = await box('Throttle');
     const pressed = pc.out.next(/^wheel: lx \d+ ry -?\d+ rt (\d+) /, 10_000);
     if (throttle) {
-      await a.page.mouse.move(throttle.x + throttle.width / 2, throttle.y + 4);
+      await a.page.mouse.move(throttle.x + throttle.width - 4, throttle.y + throttle.height / 2);
       await a.page.mouse.down();
     }
     await pressed.then(

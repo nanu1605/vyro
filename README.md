@@ -508,10 +508,11 @@ the PC (1.5).
 ### The phone wheel (2.6)
 
 **A phone as a steering wheel** (Pro): allow it on the PC (Settings → Remote, "Steers games"),
-then on the phone's Wheel tab tap Start steering and hold it like a wheel. Turning it steers;
-its edges are the brake and throttle, pressed harder the higher your thumb; twelve buttons sit
-under the wheel. The PC plays it as an Xbox 360 controller, which Euro Truck Simulator 2,
-SnowRunner and other driving games bind like any controller.
+then on the phone's Wheel tab tap Start steering and hold it sideways like a wheel (on an
+iPhone, whose page stays upright, the wheel is drawn sideways); level is straight on, and
+turning it steers. Its edges are the brake and throttle, pressed harder the higher your
+thumb; twelve buttons sit under the wheel. The PC plays it as an Xbox 360 controller, which Euro
+Truck Simulator 2, SnowRunner and other driving games bind like any controller.
 
 - **As little delay as a phone allows:** each sensor reading goes straight to the PC, over your
   network, on a channel that never waits for a lost packet; the phone shows the round trip. It

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUTTONS, decode, encode, LEN, pedal, since, Steering, turned, vibration, type Vec } from './wheel';
+import { BUTTONS, decode, encode, LEN, pedal, pedalAt, since, Steering, turned, vibration, type Vec } from './wheel';
 
 /** Gravity in the phone's axes, held upright and turned `deg` clockwise (as seen facing its
  * screen), leaning back by `back` degrees; `flip` as an iPhone reports it. */
@@ -62,6 +62,28 @@ describe('the phone wheel (2.6)', () => {
     expect(s.sample(gravity(-33), null, 0.016)).toBeCloseTo(0, 5);
   });
 
+  it('starts level and sideways, either way round, once the phone is turned sideways (2.6.6)', () => {
+    for (const flip of [false, true]) {
+      for (const side of [-90, 90]) {
+        const s = new Steering(90);
+        s.levelled();
+        // Upright, as when Start is tapped: no centre yet, straight on.
+        expect(s.sample(gravity(0, 0, flip), null, 0.016)).toBe(0);
+        expect(s.sample(gravity(side / 3, 0, flip), null, 0.016)).toBe(0);
+        expect(s.centred).toBe(false);
+        // Sideways but tilted 20° right: level is the centre, so it already steers.
+        expect(s.sample(gravity(side + 20, 0, flip), null, 0.016)).toBeCloseTo(20 / 90, 2);
+        expect(s.centred).toBe(true);
+        expect(s.sample(gravity(side + 45, 30, flip), null, 0.016)).toBeCloseTo(0.5, 2);
+        expect(s.sample(gravity(side - 45, 0, flip), null, 0.016)).toBeCloseTo(-0.5, 2);
+        // Centre then takes the phone where it is.
+        s.recentre();
+        s.sample(gravity(side + 10, 0, flip), null, 0.016);
+        expect(s.sample(gravity(side + 10, 0, flip), null, 0.016)).toBeCloseTo(0, 5);
+      }
+    }
+  });
+
   it('learns which way the gyro counts and holds steady through a reading gravity cannot give', () => {
     for (const gyroSign of [1, -1]) {
       const s = new Steering(90);
@@ -87,6 +109,11 @@ describe('the phone wheel (2.6)', () => {
     expect(pedal(25, 0, 100)).toBeCloseTo(0.75);
     expect(pedal(-50, 0, 100)).toBe(1);
     expect(pedal(10, 50, 50)).toBe(0);
+    // The page drawn turned a quarter clockwise: its up is the screen's right.
+    const box = { left: 300, right: 380, top: 0, bottom: 200 };
+    expect(pedalAt(376, 100, box, true)).toBeCloseTo(0.95);
+    expect(pedalAt(300, 0, box, true)).toBe(0);
+    expect(pedalAt(340, 50, box, false)).toBeCloseTo(0.75);
     expect(vibration(0, 10)).toBe(0);
     expect(vibration(255, 0)).toBe(100);
     expect(vibration(0, 128)).toBeGreaterThan(30);

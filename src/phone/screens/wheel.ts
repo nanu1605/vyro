@@ -9,6 +9,10 @@
 // reports gravity the other way round (iPhones) flips both, so the angle is the same. The gyro
 // smooths it between readings (a complementary filter), its sign learnt from the accelerometer,
 // and carries it alone where gravity says little (the phone held near flat).
+//
+// A session starts level (2.6.6; the owner: "make the steering horizontal so it is easy to use
+// like a controller"): the centre is the phone held level and sideways, either way round, taken
+// once it is turned sideways, so the turn from Start in an upright grip doesn't count.
 
 /** The packet's layout version, kinds and length (as the PC's). */
 export const VERSION = 1;
@@ -97,8 +101,10 @@ export function turned(from: Vec, to: Vec): number | null {
 
 /** The steering, sample after sample: gravity's angle from Centre, smoothed with the gyro. */
 export class Steering {
-  /** Gravity when Centre was pressed (or the first reading). */
+  /** Gravity when Centre was pressed (or the first reading), or level and sideways. */
   private centre: Vec | null = null;
+  /** The centre to take: the phone held level and sideways ([`levelled`]), or where it is. */
+  private level = false;
   /** The angle now, radians, right positive. */
   angle = 0;
   /** The gyro's rate about the screen's axis counts as turning right (1) or left (-1); learnt
@@ -114,12 +120,31 @@ export class Steering {
   recentre(): void {
     this.centre = null;
     this.angle = 0;
+    this.level = false;
+  }
+
+  /** Centre is the phone held level and sideways, either way round, from when it is. */
+  levelled(): void {
+    this.recentre();
+    this.level = true;
+  }
+
+  /** Whether it has a centre: until then, it steers straight on. */
+  get centred(): boolean {
+    return this.centre !== null;
   }
 
   /** A reading: `g`, gravity in the phone's axes (accelerationIncludingGravity); `rate`, the
    * gyro's degrees a second about the screen's axis (rotationRate.alpha), if any; `dt`, seconds
    * since the last. Gives the steering, -1 to 1. */
   sample(g: Vec, rate: number | null, dt: number): number {
+    if (!this.centre && this.level) {
+      // Sideways: gravity in the screen's plane within about 27° of its long side.
+      const flat = Math.hypot(g.x, g.y);
+      if (!(flat > 1 && Math.abs(g.x) >= 2 * Math.abs(g.y))) return 0;
+      this.centre = { x: Math.sign(g.x) * flat, y: 0, z: g.z };
+      this.last = null;
+    }
     if (!this.centre) {
       if (Math.hypot(g.x, g.y) > 1) this.centre = { ...g };
       this.last = 0;
@@ -154,6 +179,18 @@ export class Steering {
 export function pedal(y: number, top: number, bottom: number): number {
   if (!(bottom > top)) return 0;
   return Math.max(0, Math.min(1, (bottom - y) / (bottom - top)));
+}
+
+/** A pedal pressed at (`x`, `y`) on the screen, within `box` (where the screen has it): as
+ * [`pedal`], with up the page's up, which is the screen's right when the page is drawn turned a
+ * quarter clockwise (`turned`, a phone whose page stays upright, held sideways). */
+export function pedalAt(
+  x: number,
+  y: number,
+  box: { left: number; right: number; top: number; bottom: number },
+  turned: boolean,
+): number {
+  return turned ? pedal(-x, -box.right, -box.left) : pedal(y, box.top, box.bottom);
 }
 
 /** How long the phone vibrates for the game's rumble, ms (0: stop). */

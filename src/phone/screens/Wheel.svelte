@@ -6,7 +6,7 @@
   // packet, as soon as the sensors move; the PC plays it as an Xbox controller.
   import { errText, type ScreenProps } from './ask';
   import { GATHER_MS, gathered, pathOf, STUN } from './peer';
-  import { BUTTONS, decode, encode, pedal, since, Steering, vibration, type Button } from './wheel';
+  import { BUTTONS, decode, encode, pedalAt, since, Steering, vibration, type Button } from './wheel';
 
   interface Props extends ScreenProps {
     /** The wheel fills the phone: the app's bars go. */
@@ -52,6 +52,14 @@
   let rim = $state<SVGGElement | null>(null);
   let throttleBar = $state<HTMLElement | null>(null);
   let brakeBar = $state<HTMLElement | null>(null);
+  /** The page's size while steering. A page that stays upright (an iPhone's never goes full
+   * screen or turns itself) draws the wheel turned a quarter clockwise, for the phone held
+   * sideways, its top to the left (2.6.6; the owner: "make the steering horizontal so it is
+   * easy to use like a controller"). */
+  let view = $state({ w: 0, h: 0 });
+  const turnedPage = $derived(view.h > view.w);
+  /** Whether the steering has its centre yet: until then, "Turn the phone sideways". */
+  let centred = $state(false);
 
   let peer: RTCPeerConnection | null = null;
   let wheelCh: RTCDataChannel | null = null;
@@ -126,12 +134,13 @@
     lastMotion = now;
     // Turning the phone in its screen plane is turning about its z axis.
     steer = steering.sample({ x: g.x, y: g.y, z: g.z }, e.rotationRate?.alpha ?? null, dt);
+    if (centred !== steering.centred) centred = steering.centred;
     send();
   }
 
   function pedalFrom(e: PointerEvent, which: 'throttle' | 'brake'): void {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const v = pedal(e.clientY, r.top, r.bottom);
+    const v = pedalAt(e.clientX, e.clientY, r, turnedPage);
     if (which === 'throttle') throttle = v;
     else brake = v;
     send();
@@ -213,7 +222,8 @@
     mode = 'connecting';
     onimmersive?.(true);
     onsharing?.(true);
-    steering.recentre();
+    steering.levelled();
+    centred = false;
     try {
       wake = await navigator.wakeLock?.request('screen').catch(() => null);
     } catch {
@@ -318,6 +328,15 @@
     };
   });
 
+  // The page's size while steering: upright, the wheel is drawn sideways.
+  $effect(() => {
+    if (mode !== 'on' && mode !== 'connecting') return;
+    const measure = () => (view = { w: window.innerWidth, h: window.innerHeight });
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+
   // Leaving the view ends the session.
   $effect(() => () => {
     if (mode === 'on' || mode === 'connecting') leave();
@@ -326,75 +345,81 @@
 
 <section class="wheel" class:on={mode === 'on' || mode === 'connecting'} aria-labelledby="wheel-title" bind:this={stage}>
   {#if mode === 'on' || mode === 'connecting'}
-    <h1 id="wheel-title" class="sr-only">Steering {pc}</h1>
-    <div class="bar">
-      <span class="state" role="status">
-        {#if mode === 'connecting'}
-          Connecting to {pc}…
-        {:else if delay !== null}
-          Round trip {delay} ms{relayed ? ' · through a relay server' : ''}
-        {:else}
-          Steering {pc}
-        {/if}
-      </span>
-      <button type="button" onclick={() => steering.recentre()}>Centre</button>
-      <button type="button" class="stop" onclick={() => leave()}>Stop</button>
-    </div>
-    <div class="play">
-      <div
-        class="pedal brake"
-        role="slider"
-        aria-label="Brake"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(brake * 100)}
-        tabindex="-1"
-        onpointerdown={(e) => pedalDown(e, 'brake')}
-        onpointermove={pedalMove}
-        onpointerup={pedalUp}
-        onpointercancel={pedalUp}
-      >
-        <span class="fill" bind:this={brakeBar}></span>
-        <span class="name">Brake</span>
+    <!-- Turned in a frame of its own: the full-screen element itself is drawn untransformed. -->
+    <div class="frame" class:turned={turnedPage} style:--w="{view.w}px" style:--h="{view.h}px">
+      <h1 id="wheel-title" class="sr-only">Steering {pc}</h1>
+      <div class="bar">
+        <span class="state" role="status">
+          {#if mode === 'connecting'}
+            Connecting to {pc}…
+          {:else if delay !== null}
+            Round trip {delay} ms{relayed ? ' · through a relay server' : ''}
+          {:else}
+            Steering {pc}
+          {/if}
+        </span>
+        <button type="button" onclick={() => ((centred = false), steering.recentre())}>Centre</button>
+        <button type="button" class="stop" onclick={() => leave()}>Stop</button>
       </div>
-      <div class="middle">
-        <svg viewBox="0 0 200 200" class="rim" aria-hidden="true">
-          <g bind:this={rim}>
-            <circle cx="100" cy="100" r="84" />
-            <line x1="100" y1="16" x2="100" y2="44" class="mark" />
-            <line x1="20" y1="100" x2="180" y2="100" />
-          </g>
-        </svg>
-        <div class="pads">
-          {#each PADS as b (b.id)}
-            <button
-              type="button"
-              class="pad"
-              onpointerdown={(e) => {
-                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                press(b.id, true);
-              }}
-              onpointerup={() => press(b.id, false)}
-              onpointercancel={() => press(b.id, false)}>{b.label}</button
-            >
-          {/each}
+      <div class="play">
+        <div
+          class="pedal brake"
+          role="slider"
+          aria-label="Brake"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(brake * 100)}
+          tabindex="-1"
+          onpointerdown={(e) => pedalDown(e, 'brake')}
+          onpointermove={pedalMove}
+          onpointerup={pedalUp}
+          onpointercancel={pedalUp}
+        >
+          <span class="fill" bind:this={brakeBar}></span>
+          <span class="name">Brake</span>
         </div>
-      </div>
-      <div
-        class="pedal throttle"
-        role="slider"
-        aria-label="Throttle"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(throttle * 100)}
-        tabindex="-1"
-        onpointerdown={(e) => pedalDown(e, 'throttle')}
-        onpointermove={pedalMove}
-        onpointerup={pedalUp}
-        onpointercancel={pedalUp}
-      >
-        <span class="fill" bind:this={throttleBar}></span>
-        <span class="name">Throttle</span>
+        <div class="middle">
+          {#if mode === 'on' && !centred}
+            <p class="hint" role="status">Turn the phone sideways{turnedPage ? ', its top to the left,' : ''} to steer</p>
+          {/if}
+          <svg viewBox="0 0 200 200" class="rim" aria-hidden="true">
+            <g bind:this={rim}>
+              <circle cx="100" cy="100" r="84" />
+              <line x1="100" y1="16" x2="100" y2="44" class="mark" />
+              <line x1="20" y1="100" x2="180" y2="100" />
+            </g>
+          </svg>
+          <div class="pads">
+            {#each PADS as b (b.id)}
+              <button
+                type="button"
+                class="pad"
+                onpointerdown={(e) => {
+                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                  press(b.id, true);
+                }}
+                onpointerup={() => press(b.id, false)}
+                onpointercancel={() => press(b.id, false)}>{b.label}</button
+              >
+            {/each}
+          </div>
+        </div>
+        <div
+          class="pedal throttle"
+          role="slider"
+          aria-label="Throttle"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(throttle * 100)}
+          tabindex="-1"
+          onpointerdown={(e) => pedalDown(e, 'throttle')}
+          onpointermove={pedalMove}
+          onpointerup={pedalUp}
+          onpointercancel={pedalUp}
+        >
+          <span class="fill" bind:this={throttleBar}></span>
+          <span class="name">Throttle</span>
+        </div>
       </div>
     </div>
   {:else}
@@ -404,9 +429,10 @@
         <p>This phone may not steer games on {pc}. On the PC: Settings → Remote, this phone, <b>Steer games</b>.</p>
       {:else}
         <p>
-          Hold the phone like a steering wheel, its screen towards you. Turning it steers; the left edge is the brake and
-          the right the throttle, pressed harder the higher your thumb. The PC plays it as an Xbox controller: in the game,
-          choose a controller and set its buttons.
+          Hold the phone sideways like a steering wheel, its screen towards you: level is straight on, and turning it
+          steers. The left edge is the brake and the right the throttle, pressed harder the higher your thumb. Centre makes
+          the way you hold it straight on. The PC plays it as an Xbox controller: in the game, choose a controller and set
+          its buttons.
         </p>
         <label class="range">
           <span>Full lock at {range}° of turn</span>
@@ -436,6 +462,27 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  .frame {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* An upright page, drawn a quarter turn clockwise: its top along the screen's right, for the
+     phone held with its top to the left. Each side keeps clear of what is on that edge of the
+     screen (the clock and notch on the left, the home bar on the right). */
+  .frame.turned {
+    inset: auto;
+    top: 0;
+    left: 0;
+    width: var(--h);
+    height: var(--w);
+    transform-origin: 0 0;
+    transform: translateX(var(--w)) rotate(90deg);
+    padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top);
+  }
   .bar {
     display: flex;
     align-items: center;
@@ -464,7 +511,9 @@
   .play {
     display: grid;
     flex: 1;
+    min-height: 0;
     grid-template-columns: minmax(0, 22%) minmax(0, 1fr) minmax(0, 22%);
+    grid-template-rows: minmax(0, 1fr);
     gap: 0.6rem;
     padding: 0 0.6rem 0.6rem;
   }
@@ -500,12 +549,20 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.4rem;
     min-width: 0;
+    min-height: 0;
   }
+  .hint {
+    margin: 0;
+    font-weight: 600;
+    text-align: center;
+  }
+  /* The wheel takes the height the buttons leave, its circle kept whole. */
   .rim {
-    width: min(42vh, 100%);
-    height: auto;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
     fill: none;
     stroke: var(--text, #e8ecf3);
     stroke-width: 10;

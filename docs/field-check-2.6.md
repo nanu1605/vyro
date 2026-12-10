@@ -144,9 +144,12 @@ On the owner's PC, steps 1 to 3 are not needed: its lights go through MSI Center
    should install either way. If it asks for a restart, restart and look again.
 2. **Allow the phone.** Settings → Remote → Phones: "No wheel" next to your phone turns into
    "Steers games". The phone's Wheel tab now offers **Start steering**.
-3. **Start.** Hold the phone like a steering wheel, its screen towards you, and tap Start
-   steering. The phone goes full screen and sideways. The PC shows "… is steering games" with
-   Stop, and a notification.
+3. **Start.** Tap Start steering, then hold the phone sideways like a steering wheel, its screen
+   towards you. An Android phone goes full screen and sideways; on an iPhone the wheel is drawn
+   sideways for the phone held with its top to the left (2.6.6), its bar and pedals clear of the
+   clock and the home bar. Until the phone is sideways it says "Turn the phone sideways…
+   to steer"; then level is straight on. The PC shows "… is steering games" with Stop, and a
+   notification.
 4. **Windows sees a controller.** Press Win+R, type `joy.cpl`: "Controller (XBOX 360 For
    Windows)" is listed. Its Properties: turning the phone moves the cross left and right; the
    right edge (throttle) and left edge (brake) move the Z axis; the buttons light up.
