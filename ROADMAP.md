@@ -6365,8 +6365,31 @@ all.
       front end's types and tests (323); the notices check.
 - [x] **CI**: run 48433436944 on 9edfa67, every job green; its test build is
       `clokrix-windows-9edfa67…`.
-- [ ] **The owner, on the new build**: a film for 15 minutes or more; every fan follows, all
-      alike, and none stays on one colour (field check §1 step 4.7).
+- [x] **The owner, on the new build**: a film for 15 minutes or more; every fan follows, all
+      alike, and none stays on one colour (field check §1 step 4.7). The owner (2026-12-10), on
+      build 9edfa67:
+
+      > all fans follow now, same colour, but when the PC is idle two of the fans show different
+      > colors.
+
+#### The tenth try: two fans differ when the PC is idle
+
+While the PC is idle the screen is usually the desktop, with no colour in it, so Clokrix sends
+white (the default for "When the screen has no colour"), dimmed to the scene's brightness. Two
+ways that fit, which a white picture and the service log tell apart:
+
+- **White looks different on different fans.** The board's JRGB headers drive 12 V RGB fans,
+  its JARGB headers 5 V addressable ones; a dim white or grey can show a tint on one kind and
+  not the other, while a colour looks the same on both. Then a plain white picture full screen
+  shows the same two fans differing, without the PC being idle, and the Lighting view names a
+  grey.
+- **MSI Center refuses those two again**, and they go back to their own effect (CPUTemp on
+  JARGB_V2_1 and JARGB_V2_2) for 30 s at a time. Then service.log says "refused" and "back in
+  CPUTemp" at those times.
+
+- [ ] **Asked of the owner**: a plain white picture full screen, the PC in use: do the same two
+      fans differ? While the PC is idle and they differ, the colour the Lighting view says it
+      sends, and which two fans (on the radiator, the side or the bottom); then service.log.
 
 ## Risks
 
