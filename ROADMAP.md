@@ -6416,8 +6416,17 @@ ways that fit, which a white picture and the service log tell apart:
       clean.
 - [x] **CI**: run 48489600526 on 40b1bba, every job green; its test build is
       `clokrix-windows-40b1bba…`.
-- [ ] **The owner, on the new build**: a white picture full screen, then the odd fans' light's
-      balance lowered until they match (field check §1 step 4.8); then a film.
+- [x] **The owner, on the new build**: a white picture full screen, then the odd fans' light's
+      balance lowered until they match (field check §1 step 4.8); then a film. The owner
+      (2026-12-10):
+
+      > it is JARGB_V2_1 but it manages multiple fans so leave different white color
+
+      The two fans share JARGB_V2_1 with fans whose white already matches, and MSI's kit sets a
+      whole header, not one fan, so a balance for the header would put those others off. The
+      owner leaves the white as it is. The balance stays: it serves a light whose fans are all
+      alike, and does nothing until set. For idle, "When the screen has no colour" set to
+      Clokrix blue or Off shows no white at all.
 
 ## Risks
 
