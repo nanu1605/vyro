@@ -6363,7 +6363,8 @@ all.
       "refused what Clokrix asked"), `a_refused_light_that_had_taken_colours_is_tried_again_later`.
 - [x] **Locally**: core tests (993); clippy for Windows (core, app and service) and Linux; the
       front end's types and tests (323); the notices check.
-- [ ] **CI**.
+- [x] **CI**: run 48433436944 on 9edfa67, every job green; its test build is
+      `clokrix-windows-9edfa67…`.
 - [ ] **The owner, on the new build**: a film for 15 minutes or more; every fan follows, all
       alike, and none stays on one colour (field check §1 step 4.7).
 
