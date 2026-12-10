@@ -5881,7 +5881,10 @@ What the screenshot showed:
 - [x] **CI** for the second try: run 46244108159 on 5d3a85f, every job green; its test build is
       `clokrix-windows-5d3a85f…`.
 - [x] **Released within 2.6.5** (2026-12-10): 2.6.4 was not released on its own.
-- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4.
+- [x] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 4. The
+      fans follow the screen through MSI Center ("it works, fans follow the screen now",
+      2026-11-29; all four lights alike from 2.6.5's ninth try), and go back when lighting is off
+      (the owner, 2026-12-10, on 2.6.5: "fans go back when lighting is off").
 
 #### The second try on the owner's PC
 
@@ -5995,9 +5998,14 @@ devices, "Name every device (Recommended)". Version 2.6.5, as the owner runs a 2
       `0098cae7…`, `SHA256SUMS.txt` `5f1e3363…`. Unsigned, as before; no secret in the log.
       Installed copies of 2.5.2 and later update to it from the website at their next check.
       No deploy was needed: the website, the checkout and the relay are unchanged since 2.6.1.
-- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 steps 4 to 6
+- [x] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 steps 4 to 6
       and §4: the RK61's red, its fades, typing, and its rainbow; MSI Center's pace; every
-      dropdown.
+      dropdown. The RK61's colours match the case ("colors match now", 2026-12-09), it fades
+      smoothly and comes back in its rainbow ("it came back in rainbow, fades are smooth now",
+      2026-11-30); MSI Center takes 2 or 3 colours a second (service.log, the ninth try). The
+      owner (2026-12-10), on the released 2.6.5:
+
+      > typing works fine, fans go back when lighting is off, drop down works.
 
 #### The second try on the owner's PC
 
@@ -6069,6 +6077,8 @@ What was found:
       the three fixes, the clean install and the upgrade); its test build is
       `clokrix-windows-ab126c9…`. CI's runner has no RK61 or MSI board, and its WebView2 isn't
       the owner's, so the fades and the dropdowns on the PC are the field check's.
+- [x] **The dropdowns on the owner's PC**: the owner (2026-12-10), on 2.6.5: "drop down
+      works".
 
 #### The third try on the owner's PC
 
@@ -6173,8 +6183,9 @@ Each colour blinks the keys, so the keyboard takes as few as the screen needs.
       preview has none of (the headless build CI runs asks for none).
 - [x] **CI**: run 46307919979 on 04b31f2, every job green, the sweep among them; its test
       build is `clokrix-windows-04b31f2…`.
-- [ ] **The owner, on the new build**: a film for a few minutes, one blink per scene; typing
-      unchanged (field check §1 step 5).
+- [x] **The owner, on the new build**: a film for a few minutes, one blink per scene; typing
+      unchanged (field check §1 step 5). The blink was gone with the sixth try's Ambilight;
+      typing, the owner on 2.6.5 (2026-12-10): "typing works fine".
 
 #### The sixth try: the keyboard's own screen mode
 
@@ -6303,8 +6314,9 @@ only have sent colours.
       front end's types and tests (323); the notices check.
 - [x] **CI**: run 48423784269 on 6d9fff0, every job green; its test build is
       `clokrix-windows-6d9fff0…`.
-- [ ] **The owner, on the new build**: a film for 15 minutes or more; the fans never stay on one
-      colour (field check §1 step 4.7). If they still do: for how long, whether the Lighting
+- [x] **The owner, on the new build**: a film for 15 minutes or more; the fans never stay on one
+      colour (field check §1 step 4.7). Done with the ninth try's fix: "all fans follow now, same
+      colour" (the owner, 2026-12-10). If they still do: for how long, whether the Lighting
       view's colour changes meanwhile, and service.log's "mystic light" lines from then. The
       owner (2026-12-09), in the same message as "colors match now":
 
