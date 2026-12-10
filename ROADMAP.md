@@ -6095,6 +6095,13 @@ What was found:
       Clokrix is unchanged: OpenRGB stays the way to lights MSI Center doesn't drive, set up
       only when the owner presses Set up OpenRGB, and the Lighting view already offers it only
       in a note while MSI Center answers.
+- [x] **The MSI fans fade smoothly**, at MSI Center's 2 or 3 colours a second: the owner
+      (2026-12-10), on the released 2.6.5:
+
+      > fans fade smoothly
+
+      With this, §1's steps 4 and 5 (MSI Center and the RK61) and §4 are done on the owner's
+      PC: all passed but step 4.8, the colour balance, which the owner left as it is.
 
 #### The third try on the owner's PC
 
