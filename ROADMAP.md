@@ -6535,7 +6535,8 @@ What it shows, and why:
       screen part (the slow view's pictures) does not run in this container, so a local copy
       skipped it; CI runs it whole. Screenshots of the steering page upright (drawn sideways)
       and in landscape (as before) checked.
-- [ ] **CI** green on this commit.
+- [x] **CI**: run 48517209085 on ffd85b0, every job green, among them the relay's end to end
+      whole (the turned page, the hint, steering from level, the throttle at the page's top).
 - [ ] **The relay deployed**, on the owner's go: the phone app is served by the relay, so phones
       get this only then. The PC's Clokrix is unchanged.
 - [ ] **The owner, on the iPhone**: start steering, turn the phone sideways (its top to the
