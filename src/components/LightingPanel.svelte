@@ -21,7 +21,7 @@
     watchLighting,
     type LightingView,
   } from '../ipc';
-  import type { LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8 } from '../types';
+  import type { Balance, LightDevice, LightingSettings, LightingStatus, LightSpeed, LightZone, NoColour, Rgb8 } from '../types';
 
   interface Props {
     active: boolean;
@@ -60,6 +60,15 @@
     { id: 'accent', label: 'Clokrix blue' },
     { id: 'off', label: 'Off' },
   ];
+  // 2.6.5: a light's colour balance, in per cent of each part (the owner: "white look different
+  // on those two fans").
+  const EVEN: Balance = { r: 100, g: 100, b: 100 };
+  const PARTS: Array<{ key: keyof Balance; label: string }> = [
+    { key: 'r', label: 'Red' },
+    { key: 'g', label: 'Green' },
+    { key: 'b', label: 'Blue' },
+  ];
+  const even = (b: Balance): boolean => b.r === 100 && b.g === 100 && b.b === 100;
 
   async function load(): Promise<void> {
     try {
@@ -141,6 +150,14 @@
     } finally {
       sizing = null;
     }
+  }
+
+  function setBalance(id: string, b: Balance): void {
+    if (!lv) return;
+    const balance = { ...lv.settings.balance };
+    if (even(b)) delete balance[id];
+    else balance[id] = b;
+    void change({ balance });
   }
 
   function pick(id: string, on: boolean): void {
@@ -473,6 +490,34 @@
                       </small>
                     </span>
                   </label>
+                  <!-- 2.6.5: a light whose LEDs mix white differently, balanced to match the others. -->
+                  {#if d.picked && d.direct}
+                    {@const b = lv?.settings.balance[d.id] ?? EVEN}
+                    <details class="balance">
+                      <summary>Colour balance{even(b) ? '' : `: red ${b.r}%, green ${b.g}%, blue ${b.b}%`}</summary>
+                      {#each PARTS as p (p.key)}
+                        <label class="slider">
+                          <span>{p.label}</span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="5"
+                            value={b[p.key]}
+                            disabled={busy}
+                            aria-label="{p.label} on {d.name}"
+                            onchange={(e) => setBalance(d.id, { ...b, [p.key]: Number(e.currentTarget.value) })}
+                          />
+                          <output>{b[p.key]}%</output>
+                        </label>
+                      {/each}
+                      <p class="note">
+                        If white looks tinted on these lights, show a white picture full screen and lower the colour they show too much of,
+                        until they look like your other lights.
+                      </p>
+                      {#if !even(b)}<button type="button" disabled={busy} onclick={() => setBalance(d.id, EVEN)}>Even again</button>{/if}
+                    </details>
+                  {/if}
                   <!-- 2.6.3: a header for fans or a strip has no LEDs until its count is set. -->
                   {#if d.zones.length > 0}
                     <div class="zones">
@@ -782,6 +827,18 @@
   }
   .field.inline .label {
     margin: 0;
+  }
+  .balance {
+    margin: 0.1rem 0 0.4rem 1.9rem;
+    font-size: 0.85rem;
+  }
+  .balance summary {
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .balance .slider {
+    grid-template-columns: 3.2rem 1fr 2.8rem;
+    margin: 0.3rem 0;
   }
   .slider {
     display: grid;

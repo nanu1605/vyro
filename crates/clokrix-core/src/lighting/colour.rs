@@ -105,6 +105,51 @@ pub struct Rgb8 {
     pub b: u8,
 }
 
+/// A light's colour balance (2.6.5): how much of its red, green and blue it is sent, in per cent,
+/// so that fans whose LEDs mix white differently can be made to match the others (the owner,
+/// 2026-12-10: "white look different on those two fans").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Balance {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Default for Balance {
+    fn default() -> Self {
+        Self {
+            r: 100,
+            g: 100,
+            b: 100,
+        }
+    }
+}
+
+impl Balance {
+    /// Each at most 100.
+    pub fn clamped(self) -> Self {
+        Self {
+            r: self.r.min(100),
+            g: self.g.min(100),
+            b: self.b.min(100),
+        }
+    }
+
+    /// `c` with each of its parts scaled by this balance.
+    pub fn apply(self, c: Rgb8) -> Rgb8 {
+        let part = |v: u8, p: u8| {
+            let scaled = (u16::from(v) * u16::from(p.min(100)) + 50) / 100;
+            u8::try_from(scaled).unwrap_or(u8::MAX)
+        };
+        Rgb8 {
+            r: part(c.r, self.r),
+            g: part(c.g, self.g),
+            b: part(c.b, self.b),
+        }
+    }
+}
+
 /// How fast the lights follow the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

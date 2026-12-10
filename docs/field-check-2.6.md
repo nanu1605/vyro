@@ -72,6 +72,11 @@ About an hour.
       long, whether the colour in the Lighting view still changes meanwhile, and what step 4
       says; service.log's "mystic light" lines from then say whether MSI Center refused or
       stalled ("Tried again", "takes colours again", "answers again after", "refused").
+   8. **Colour balance** (2.6.5's tenth try): open a white picture full screen. Under Devices,
+      open the Colour balance of the light the odd fans are on and lower the colour they show too
+      much of, in steps of 5%, until they look like the others; each change shows within a
+      second. Then a film: colours still match. Note the light and its balance; **Even again**
+      puts it back.
    - Turn lighting off: within a few seconds the fans go back to your Mystic Light effect.
    - If a header can't be ticked, its row says what MSI Center offers for it: a screenshot of
      Devices is enough. If it says "MSI Center isn't answering", or a row says MSI Center

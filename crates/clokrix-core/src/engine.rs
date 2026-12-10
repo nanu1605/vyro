@@ -25,8 +25,7 @@ use crate::health::{self, HealthEvent};
 use crate::history::WindowSeries;
 use crate::info::{DriveInfo, PawnIoStatus};
 use crate::intel::{Insights, Intel};
-use crate::lighting::colour::Rgb8;
-use crate::lighting::mystic::{self, Mystic, MysticStatus};
+use crate::lighting::mystic::{self, AreaColour, Mystic, MysticStatus};
 use crate::poller::{EVENT_ALERT, EVENT_HEALTH};
 use crate::profiles::Profile;
 use crate::sio::control;
@@ -182,7 +181,7 @@ pub trait EngineApi: Send + Sync {
     fn set_up_mystic(&self) -> Result<(), String>;
     /// `colour` on the areas named by `mystic::area_id`. The app sends it at least once a second
     /// while lighting is on; silent for 5 s, every area goes back.
-    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String>;
+    fn mystic_colour(&self, areas: Vec<AreaColour>) -> Result<(), String>;
     /// Every area back in its own style and colour.
     fn mystic_release(&self) -> Result<(), String>;
     /// Stops polling and flushes history. Safe to call more than once.
@@ -826,11 +825,11 @@ impl EngineApi for LocalEngine {
             .set_up()
     }
 
-    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String> {
+    fn mystic_colour(&self, areas: Vec<AreaColour>) -> Result<(), String> {
         self.mystic
             .as_ref()
             .ok_or_else(|| NO_MYSTIC.to_owned())?
-            .colour(&areas, colour)
+            .colours(&areas)
     }
 
     fn mystic_release(&self) -> Result<(), String> {

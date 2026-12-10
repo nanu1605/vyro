@@ -142,6 +142,9 @@ game in front), as bright as the scene, and never flashes more than 3 times a se
   back, so it goes back to its rainbow when lighting stops.
 - **Every keyboard and mouse** (2.6.5): those Windows lists that nothing above can light are
   named in the Lighting view with their USB IDs, so a screenshot says what is needed to add one.
+- **A colour balance for each light** (2.6.5): fans whose LEDs mix white differently from the
+  others can be matched to them. Under Devices, each ticked light's Colour balance lowers its
+  red, green or blue, set once with a white picture full screen.
 - **Set up OpenRGB** (2.6.1): without OpenRGB on the PC, the Lighting view offers to set it up.
   Clokrix then downloads OpenRGB 1.1's own installer from its release page, checks it is exactly
   the file Clokrix knows (its SHA-256), and installs it after one Windows prompt for an

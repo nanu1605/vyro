@@ -28,7 +28,7 @@ use crate::diag::DiagAppInfo;
 use crate::fan::FanConfig;
 use crate::gaming::{CaptureTarget, GameContext};
 use crate::gpu_tune::{Settings as TuneSettings, Trial, TuneConfig};
-use crate::lighting::colour::Rgb8;
+use crate::lighting::mystic::AreaColour;
 use crate::profiles::Profile;
 use crate::HistoryRange;
 
@@ -49,8 +49,9 @@ pub use transport::{connect, default_endpoint, Conn, Listener};
 /// 15: GPU tuning (1.6): `GpuTuneStatus`, `SetGpuTune`, `RestoreGpu`, `GpuTuneEvents`,
 /// `SetGpuTuneProfile`, `GpuTrial`, `GpuTested`, and `SensorSnapshot::gpu_tune`. 16: lighting
 /// through MSI Center (2.6.4): `MysticStatus`, `SetUpMystic`, `MysticColour`, `MysticRelease`.
-/// `MysticArea` gained `single`, `styles` and `problem` before 2.6.4 was released, without a
-/// bump: only CI test builds ever had 16, and the app and service install together.
+/// `MysticArea` gained `single`, `styles` and `problem` before 2.6.4 was released, and
+/// `MysticColour` a colour for each light (2.6.5's colour balance), without a bump: only CI test
+/// builds ever had 16, and the app and service install together.
 pub const PROTOCOL_VERSION: u32 = 16;
 /// Windows service name (installed by the MSI).
 pub const SERVICE_NAME: &str = "ClokrixService";
@@ -228,11 +229,10 @@ pub enum Request {
     },
     MysticStatus,
     SetUpMystic,
-    /// The colour on the areas named by `lighting::mystic::area_id`.
+    /// Each area named by `lighting::mystic::area_id`, with its colour.
     #[serde(rename_all = "camelCase")]
     MysticColour {
-        areas: Vec<String>,
-        colour: Rgb8,
+        areas: Vec<AreaColour>,
     },
     MysticRelease,
 }
@@ -281,6 +281,7 @@ pub fn recv<T: DeserializeOwned>(r: &mut (impl Read + ?Sized), max: usize) -> io
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lighting::colour::Rgb8;
 
     #[test]
     fn frames_round_trip_and_oversized_ones_are_refused() {
@@ -332,10 +333,12 @@ mod tests {
         );
         assert_eq!(
             json(&Request::MysticColour {
-                areas: vec!["mystic:MSI_MB:1".into()],
-                colour: Rgb8 { r: 1, g: 2, b: 3 }
+                areas: vec![AreaColour {
+                    area: "mystic:MSI_MB:1".into(),
+                    colour: Rgb8 { r: 1, g: 2, b: 3 }
+                }]
             }),
-            r#"{"method":"mysticColour","params":{"areas":["mystic:MSI_MB:1"],"colour":{"r":1,"g":2,"b":3}}}"#
+            r#"{"method":"mysticColour","params":{"areas":[{"area":"mystic:MSI_MB:1","colour":{"r":1,"g":2,"b":3}}]}}"#
         );
         assert_eq!(
             json(&Request::MysticRelease),

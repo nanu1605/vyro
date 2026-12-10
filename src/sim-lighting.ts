@@ -20,6 +20,7 @@ let settings: LightingSettings = {
   speed: 'auto',
   brightness: 100,
   noColour: 'white',
+  balance: {},
 };
 
 const DEVICES: Array<Omit<LightDevice, 'picked'>> = [
@@ -176,7 +177,13 @@ export function simLighting(): LightingView {
 }
 
 export function simSetLighting(next: LightingSettings): LightingView {
-  settings = { ...next, brightness: Math.min(100, Math.max(10, next.brightness)) };
+  // As the app keeps them: each part at most 100, an even balance dropped.
+  const balance = Object.fromEntries(
+    Object.entries(next.balance)
+      .map(([id, b]) => [id, { r: Math.min(100, b.r), g: Math.min(100, b.g), b: Math.min(100, b.b) }] as const)
+      .filter(([, b]) => b.r !== 100 || b.g !== 100 || b.b !== 100),
+  );
+  settings = { ...next, brightness: Math.min(100, Math.max(10, next.brightness)), balance };
   return view();
 }
 

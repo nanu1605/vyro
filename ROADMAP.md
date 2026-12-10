@@ -6387,9 +6387,36 @@ ways that fit, which a white picture and the service log tell apart:
   JARGB_V2_1 and JARGB_V2_2) for 30 s at a time. Then service.log says "refused" and "back in
   CPUTemp" at those times.
 
-- [ ] **Asked of the owner**: a plain white picture full screen, the PC in use: do the same two
+- [x] **Asked of the owner**: a plain white picture full screen, the PC in use: do the same two
       fans differ? While the PC is idle and they differ, the colour the Lighting view says it
-      sends, and which two fans (on the radiator, the side or the bottom); then service.log.
+      sends, and which two fans (on the radiator, the side or the bottom); then service.log. The
+      owner (2026-12-10):
+
+      > white look different on those two fans
+
+      So it is how those fans mix white, not a refusal. Offered: a colour balance for each light,
+      or "When the screen has no colour" set to Clokrix blue or Off (which leaves white and pale
+      scenes in films differing). The owner chose "Colour balance per light (Recommended)".
+- [x] **A colour balance for each light** (`colour::Balance`, `LightingSettings::balance`,
+      `balanced`): each light's red, green and blue, 0 to 100% (even by default; an even one is
+      not kept). The app scales the colour by it per light before sending, for OpenRGB's devices,
+      MSI Center's lights and the RK61 alike (the RK61's pace weighs the balanced colour, so a
+      change to its balance shows). Test: `each_light_takes_the_colour_with_its_own_balance`.
+- [x] **MSI Center's lights each take their own colour**: the service's `MysticColour` request
+      now carries a colour for each light (`mystic::AreaColour`, `Driver::colours`), where it
+      carried one for all. Protocol 16 is unchanged: no release has had it, and the app and service
+      install together.
+- [x] **The view**: under Devices, each ticked light that follows has a "Colour balance" to open,
+      with Red, Green and Blue sliders in steps of 5%, its values in its summary while uneven,
+      a note on using a white picture, and **Even again**. The preview keeps it as the app does;
+      the sweep opens JARGB_V2_1's, sets its blue to 70% and checks it is kept, with axe and the
+      sideways-scroll check.
+- [x] **Locally**: core tests (995); clippy for Windows (core, app and service) and Linux; the
+      front end's types and tests (323); the notices check; the accessibility sweep, 2485 checks
+      clean.
+- [ ] **CI**.
+- [ ] **The owner, on the new build**: a white picture full screen, then the odd fans' light's
+      balance lowered until they match (field check §1 step 4.8); then a film.
 
 ## Risks
 

@@ -18,13 +18,14 @@ pub mod others;
 pub mod royal;
 pub mod setup;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
-use colour::{LightSpeed, NoColour, Rgb8};
+use colour::{Balance, LightSpeed, NoColour, Rgb8};
 use openrgb::Controller;
 
 /// How lighting is set (`lighting.json` in the app's folder).
@@ -41,6 +42,8 @@ pub struct LightingSettings {
     /// 10 to 100: the lights at their brightest.
     pub brightness: u8,
     pub no_colour: NoColour,
+    /// Each light's colour balance, by its id, where it is not even (2.6.5).
+    pub balance: BTreeMap<String, Balance>,
 }
 
 impl Default for LightingSettings {
@@ -52,6 +55,7 @@ impl Default for LightingSettings {
             speed: LightSpeed::Auto,
             brightness: 100,
             no_colour: NoColour::White,
+            balance: BTreeMap::new(),
         }
     }
 }
@@ -62,7 +66,18 @@ impl LightingSettings {
         self.brightness = self.brightness.clamp(10, 100);
         self.monitor = self.monitor.min(15);
         self.devices.truncate(256);
+        self.balance = std::mem::take(&mut self.balance)
+            .into_iter()
+            .map(|(id, b)| (id, b.clamped()))
+            .filter(|(id, b)| id.len() <= 256 && *b != Balance::default())
+            .take(256)
+            .collect();
         self
+    }
+
+    /// The colour light `id` is sent when the screen's is `c`: with its balance.
+    pub fn balanced(&self, id: &str, c: Rgb8) -> Rgb8 {
+        self.balance.get(id).map_or(c, |b| b.apply(c))
     }
 }
 
@@ -541,5 +556,64 @@ mod tests {
         );
         let p = pick_settings(&LightingSettings::default(), true, Rgb8::default());
         assert_eq!((p.seconds, p.brightness), (0.1, 1.0));
+    }
+
+    #[test]
+    fn each_light_takes_the_colour_with_its_own_balance() {
+        let white = Rgb8 {
+            r: 200,
+            g: 200,
+            b: 200,
+        };
+        // Saved before 2.6.5: no balance, every light even.
+        let s: LightingSettings = serde_json::from_str(r#"{"on":true}"#).unwrap();
+        assert!(s.balance.is_empty());
+        assert_eq!(s.balanced("mystic:MSI_MB:0", white), white);
+        // Two lights whose white is too blue, and one whose balance is even (dropped), or
+        // beyond 100 (held to 100).
+        let s: LightingSettings = serde_json::from_str(
+            r#"{"balance":{
+                "mystic:MSI_MB:0":{"r":100,"g":90,"b":70},
+                "mystic:MSI_MB:1":{"r":100,"g":100,"b":100},
+                "mystic:MSI_MB:2":{"r":250,"g":100,"b":0}
+            }}"#,
+        )
+        .unwrap();
+        let s = s.clamped();
+        assert_eq!(
+            s.balance.keys().collect::<Vec<_>>(),
+            ["mystic:MSI_MB:0", "mystic:MSI_MB:2"]
+        );
+        assert_eq!(
+            s.balanced("mystic:MSI_MB:0", white),
+            Rgb8 {
+                r: 200,
+                g: 180,
+                b: 140
+            }
+        );
+        assert_eq!(
+            s.balanced("mystic:MSI_MB:2", white),
+            Rgb8 {
+                r: 200,
+                g: 200,
+                b: 0
+            }
+        );
+        assert_eq!(s.balanced("mystic:MSI_MB:1", white), white);
+        // Rounded to the nearest, never past 255.
+        let b = Balance { r: 50, g: 1, b: 99 };
+        assert_eq!(
+            b.apply(Rgb8 {
+                r: 255,
+                g: 255,
+                b: 255
+            }),
+            Rgb8 {
+                r: 128,
+                g: 3,
+                b: 252
+            }
+        );
     }
 }

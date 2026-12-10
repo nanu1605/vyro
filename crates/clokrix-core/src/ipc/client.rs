@@ -22,8 +22,7 @@ use crate::gpu_tune::{Settings as TuneSettings, Trial, TuneConfig, TuneEvent, Tu
 use crate::health::HealthEvent;
 use crate::history::WindowSeries;
 use crate::info::{DriveInfo, PawnIoStatus};
-use crate::lighting::colour::Rgb8;
-use crate::lighting::mystic::MysticStatus;
+use crate::lighting::mystic::{AreaColour, MysticStatus};
 use crate::profiles::Profile;
 use crate::{lock, HistoryRange, HistorySeries, SensorSnapshot, SensorTree, SnapshotSink};
 
@@ -499,8 +498,8 @@ impl EngineApi for RemoteEngine {
         self.call(&Request::SetUpMystic)
     }
 
-    fn mystic_colour(&self, areas: Vec<String>, colour: Rgb8) -> Result<(), String> {
-        self.call(&Request::MysticColour { areas, colour })
+    fn mystic_colour(&self, areas: Vec<AreaColour>) -> Result<(), String> {
+        self.call(&Request::MysticColour { areas })
     }
 
     fn mystic_release(&self) -> Result<(), String> {

@@ -34,6 +34,11 @@ export const NOTES: Release[] = [
         text: 'Lights driven through MSI Center now take up to 30 colours a second, three times as many as before, so they fade with the screen instead of stepping. The Lighting view says how many MSI Center keeps up with on your PC. If MSI Center refuses a colour now and then, or stalls for a moment, they catch up instead of staying on one colour or going back to MSI Center’s own effect until lighting is turned off and on.',
       },
       {
+        icon: 'lighting',
+        title: 'A colour balance for each light',
+        text: 'Some fans mix white differently from others, so white or pale colours look tinted on them. Under Devices, each ticked light now has a Colour balance: show a white picture full screen and lower the red, green or blue those fans show too much of, until they look like your other lights.',
+      },
+      {
         icon: 'sparkles',
         title: 'Every dropdown opens again',
         text: 'On some PCs, Windows’ dropdown lists would close as soon as they opened, so nothing could be picked: the monitor lighting follows, a layout, a profile. Clokrix now draws its own lists, which stay open until you pick, and work with the keys as before.',

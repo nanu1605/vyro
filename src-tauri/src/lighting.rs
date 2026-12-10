@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 
 use clokrix_core::engine::EngineApi;
 use clokrix_core::lighting::colour::{Picker, Rgb8, Target, Thumb};
-use clokrix_core::lighting::mystic::{self, MysticState, MysticStatus};
+use clokrix_core::lighting::mystic::{self, AreaColour, MysticState, MysticStatus};
 use clokrix_core::lighting::openrgb::{Client, Controller, PORT};
 use clokrix_core::lighting::others::{OtherLighting, MSI_CENTER};
 use clokrix_core::lighting::royal::{self, Found, Look, Pace};
@@ -599,12 +599,13 @@ impl Royal {
             .any(|f| picked.contains(&royal::device_id(f.product)))
     }
 
-    /// The colour to each picked keyboard at its pace; those unpicked, their rainbow back on.
-    fn drive(&mut self, state: &LightingState, picked: &[String], colour: Option<Rgb8>) {
+    /// The colour to each picked keyboard at its pace, with its balance; those unpicked, their
+    /// rainbow back on.
+    fn drive(&mut self, state: &LightingState, settings: &LightingSettings, colour: Option<Rgb8>) {
         let now = Instant::now();
         for f in self.found.clone() {
             let id = royal::device_id(f.product);
-            if !picked.contains(&id) {
+            if !settings.devices.contains(&id) {
                 if self.held.contains(&f.path) {
                     self.back(state, &f);
                 }
@@ -613,7 +614,9 @@ impl Royal {
                 self.wait.remove(&f.path);
                 continue;
             }
-            let Some(colour) = colour else { continue };
+            let Some(colour) = colour.map(|c| settings.balanced(&id, c)) else {
+                continue;
+            };
             // A refusing keyboard is not asked many times a second.
             if self.wait.get(&f.path).is_some_and(|at| now < *at) {
                 continue;
@@ -758,7 +761,7 @@ fn run(app: &AppHandle) {
     // MSI Center's Mystic Light: asked about then, as it was, and what its areas were last sent.
     let mut mystic_at = Instant::now();
     let mut mystic = MysticStatus::default();
-    let mut mystic_sent: Option<(Vec<String>, Rgb8, Instant)> = None;
+    let mut mystic_sent: Option<(Vec<AreaColour>, Instant)> = None;
     let mut mystic_failed: Option<String> = None;
     // Royal Kludge keyboards (2.6.5): looked for then; the keyboards and mice nothing lights.
     let mut royal = Royal::default();
@@ -1161,6 +1164,8 @@ fn run(app: &AppHandle) {
                 if !direct.contains(&id) {
                     continue;
                 }
+                // Each with its own colour balance (2.6.5).
+                let colour = settings.balanced(&id, colour);
                 let due = sent
                     .get(&id)
                     .is_none_or(|(was, at)| *was != colour && at.elapsed() >= interval(d));
@@ -1175,8 +1180,8 @@ fn run(app: &AppHandle) {
                 sent.insert(id, (colour, Instant::now()));
             }
         }
-        // MSI Center's areas picked: the colour through the service, when it changes and at least
-        // once a second; none picked any more, back as they were.
+        // MSI Center's areas picked: the colour through the service, each with its balance, when it
+        // changes and at least once a second; none picked any more, back as they were.
         if to_mystic.is_empty() {
             if mystic_sent.take().is_some() {
                 if let Some(api) = engine(app) {
@@ -1184,14 +1189,21 @@ fn run(app: &AppHandle) {
                 }
             }
         } else if let Some(colour) = colour {
-            let due = mystic_sent.as_ref().is_none_or(|(ids, was, at)| {
-                *ids != to_mystic
-                    || (*was != colour && at.elapsed() >= mystic::GAP)
+            let each: Vec<AreaColour> = to_mystic
+                .iter()
+                .map(|id| AreaColour {
+                    area: id.clone(),
+                    colour: settings.balanced(id, colour),
+                })
+                .collect();
+            let due = mystic_sent.as_ref().is_none_or(|(was, at)| {
+                !was.iter().map(|a| &a.area).eq(each.iter().map(|a| &a.area))
+                    || (*was != each && at.elapsed() >= mystic::GAP)
                     || at.elapsed() >= MYSTIC_KEEP
             });
             if let (true, Some(api)) = (due, engine(app)) {
-                match api.mystic_colour(to_mystic.clone(), colour) {
-                    Ok(()) => mystic_sent = Some((to_mystic, colour, Instant::now())),
+                match api.mystic_colour(each.clone()) {
+                    Ok(()) => mystic_sent = Some((each, Instant::now())),
                     Err(e) => {
                         if mystic_failed.as_deref() != Some(e.as_str()) {
                             log::info!("lighting: MSI Center's Mystic Light: {e}");
@@ -1201,13 +1213,9 @@ fn run(app: &AppHandle) {
                 }
             }
         }
-        // Royal Kludge keyboards picked: the screen's colour, not eased, once per scene; unpicked,
-        // rainbow.
-        royal.drive(
-            &state,
-            &settings.devices,
-            target.as_ref().map(Target::colour),
-        );
+        // Royal Kludge keyboards picked: the screen's colour, not eased, once per scene, with its
+        // balance; unpicked, rainbow.
+        royal.drive(&state, &settings, target.as_ref().map(Target::colour));
         {
             let mut status = lock(&state.status);
             status.colour = colour;

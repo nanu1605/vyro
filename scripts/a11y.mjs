@@ -482,6 +482,24 @@ async function sweepLighting(browser, theme, width) {
     .catch(() => problem(at('Lighting, through MSI Center'), 'MSI Center’s pace is not shown'));
   await axe(page, at('Lighting, through MSI Center'));
   await noSidewaysScroll(page, at('Lighting, through MSI Center'));
+  // 2.6.5: a light's colour balance, opened and set (the owner: "white look different on those
+  // two fans").
+  const row = page.locator('li', { has: area });
+  await row.getByText('Colour balance').click();
+  const blue = row.getByRole('slider', { name: 'Blue on JARGB_V2_1' });
+  checks++;
+  await blue.waitFor({ timeout: 3000 }).catch(() => problem(at('Lighting, colour balance'), 'no Blue slider for JARGB_V2_1'));
+  await blue.evaluate((el) => {
+    el.value = '70';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  checks++;
+  await row
+    .getByText('Colour balance: red 100%, green 100%, blue 70%')
+    .waitFor({ timeout: 3000 })
+    .catch(() => problem(at('Lighting, colour balance'), 'the balance set is not kept'));
+  await axe(page, at('Lighting, colour balance'));
+  await noSidewaysScroll(page, at('Lighting, colour balance'));
 
   // 2.6.5: the owner's Royal Kludge RK61, lit by Clokrix itself, and the keyboards and mice
   // nothing lights, named with their USB ids.

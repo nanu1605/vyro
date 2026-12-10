@@ -345,7 +345,7 @@ impl Server {
             } => json(e.gpu_tested(settings, passed, note)),
             Request::MysticStatus => json(e.mystic_status()),
             Request::SetUpMystic => json(e.set_up_mystic()),
-            Request::MysticColour { areas, colour } => json(e.mystic_colour(areas, colour)),
+            Request::MysticColour { areas } => json(e.mystic_colour(areas)),
             Request::MysticRelease => json(e.mystic_release()),
         }
     }

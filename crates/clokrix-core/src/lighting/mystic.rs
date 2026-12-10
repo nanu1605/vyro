@@ -186,6 +186,15 @@ pub struct MysticArea {
     pub problem: Option<String>,
 }
 
+/// A light and the colour it is to take, as the app asks for it: each light with its own colour
+/// balance (2.6.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaColour {
+    /// [`area_id`].
+    pub area: String,
+    pub colour: Rgb8,
+}
+
 /// `s` without control characters, trimmed, at most `max` characters.
 fn clean(s: &str, max: usize) -> String {
     let s: String = s.chars().filter(|c| !c.is_control()).take(max).collect();
@@ -587,11 +596,25 @@ impl Driver {
         colour: Rgb8,
         now: Instant,
     ) -> Result<Vec<(Key, i32)>, i32> {
+        let each: Vec<(Key, String, Rgb8)> = areas
+            .iter()
+            .map(|(k, s)| (k.clone(), s.clone(), colour))
+            .collect();
+        self.colours(sdk, &each, now)
+    }
+
+    /// As [`Driver::colour`], each area with a colour of its own.
+    pub fn colours(
+        &mut self,
+        sdk: &mut dyn Sdk,
+        areas: &[(Key, String, Rgb8)],
+        now: Instant,
+    ) -> Result<Vec<(Key, i32)>, i32> {
         let gone: Vec<Key> = self
             .held
             .iter()
             .chain(self.failing.keys())
-            .filter(|k| !areas.iter().any(|(a, _)| a == *k))
+            .filter(|k| !areas.iter().any(|(a, _, _)| a == *k))
             .cloned()
             .collect();
         if !gone.is_empty() {
@@ -600,8 +623,8 @@ impl Driver {
         let mut refused = Vec::new();
         let started = Instant::now();
         let mut sent = false;
-        for (k, style) in areas {
-            match self.drive(sdk, k, style, colour, now) {
+        for (k, style, colour) in areas {
+            match self.drive(sdk, k, style, *colour, now) {
                 Ok(s) => {
                     sent |= s;
                     if let Some(since) = self.failing.remove(k) {
@@ -735,7 +758,7 @@ impl Driver {
 enum Cmd {
     Look,
     SetUp,
-    Colour(Vec<Key>, Rgb8),
+    Colour(Vec<(Key, Rgb8)>),
     Release,
     Stop,
 }
@@ -866,11 +889,26 @@ impl Mystic {
 
     /// `colour` on the areas `ids` names (others are ignored).
     pub fn colour(&self, ids: &[String], colour: Rgb8) -> Result<(), String> {
-        if ids.len() > MAX_AREAS {
+        let each: Vec<AreaColour> = ids
+            .iter()
+            .map(|id| AreaColour {
+                area: id.clone(),
+                colour,
+            })
+            .collect();
+        self.colours(&each)
+    }
+
+    /// Each area named its own colour (others are ignored).
+    pub fn colours(&self, areas: &[AreaColour]) -> Result<(), String> {
+        if areas.len() > MAX_AREAS {
             return Err("Too many lights at once.".into());
         }
-        let keys: Vec<Key> = ids.iter().filter_map(|id| parse_id(id)).collect();
-        self.send(Cmd::Colour(keys, colour));
+        let each: Vec<(Key, Rgb8)> = areas
+            .iter()
+            .filter_map(|a| Some((parse_id(&a.area)?, a.colour)))
+            .collect();
+        self.send(Cmd::Colour(each));
         Ok(())
     }
 
@@ -988,16 +1026,16 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
         let mut stop = false;
         let mut setup = false;
         let mut release = false;
-        let mut colour: Option<(Vec<Key>, Rgb8)> = None;
+        let mut colour: Option<Vec<(Key, Rgb8)>> = None;
         let first = rx.recv_timeout(Duration::from_millis(500));
         let disconnected = matches!(first, Err(mpsc::RecvTimeoutError::Disconnected));
         for cmd in first.into_iter().chain(rx.try_iter()) {
             match cmd {
                 Cmd::Look => asked = Instant::now(),
                 Cmd::SetUp => setup = true,
-                Cmd::Colour(k, c) => {
+                Cmd::Colour(each) => {
                     asked = Instant::now();
-                    colour = Some((k, c));
+                    colour = Some(each);
                 }
                 Cmd::Release => {
                     release = true;
@@ -1087,24 +1125,24 @@ fn run(dir: &Path, status: &Mutex<MysticStatus>, rx: &mpsc::Receiver<Cmd>, hooks
         }
 
         if let (true, Some(s)) = (ready, sdk.as_mut()) {
-            if let Some((keys, c)) = colour {
+            if let Some(each) = colour {
                 heard = now;
                 if forget_due(&mut refused, now) {
                     show_refused(&refused);
                 }
                 // Each area asked for with its single-colour style, as MSI's kit listed it; those
                 // without one, or that refused, are left alone.
-                let areas: Vec<(Key, String)> = {
+                let areas: Vec<(Key, String, Rgb8)> = {
                     let st = lock(status);
-                    keys.iter()
-                        .filter(|k| !refused.contains_key(*k))
-                        .filter_map(|k| {
+                    each.iter()
+                        .filter(|(k, _)| !refused.contains_key(k))
+                        .filter_map(|(k, c)| {
                             let a = st.areas.iter().find(|a| a.kind == k.0 && a.index == k.1)?;
-                            Some((k.clone(), a.single.clone()?))
+                            Some((k.clone(), a.single.clone()?, *c))
                         })
                         .collect()
                 };
-                let result = driver.colour(s.as_mut(), &areas, c, now);
+                let result = driver.colours(s.as_mut(), &areas, now);
                 let pace = driver.pace();
                 let was = std::mem::replace(&mut lock(status).pace, pace);
                 if let (Some(n), None) = (pace, was) {
