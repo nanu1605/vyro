@@ -6537,8 +6537,11 @@ What it shows, and why:
       and in landscape (as before) checked.
 - [x] **CI**: run 48517209085 on ffd85b0, every job green, among them the relay's end to end
       whole (the turned page, the hint, steering from level, the throttle at the page's top).
-- [ ] **The relay deployed**, on the owner's go: the phone app is served by the relay, so phones
-      get this only then. The PC's Clokrix is unchanged.
+- [x] **The relay deployed** (2026-12-10, on the owner's go: "deploy the relay"): `main`
+      fast-forwarded to b0e700a, then Relay run 48524743547 from `main` built the phone app,
+      passed the relay's checks and 41 tests, and deployed (version 308297de); no key in the
+      log. Phones get the sideways wheel the next time they open the app. The PC's Clokrix is
+      unchanged.
 - [ ] **The owner, on the iPhone**: start steering, turn the phone sideways (its top to the
       left): the wheel reads upright, nothing under the clock, level is straight on.
 
