@@ -30,6 +30,9 @@ About an hour.
 
 ## 1. Ambient lighting
 
+On the owner's PC, steps 1 to 3 are not needed: its lights go through MSI Center (2026-12-10:
+"go with MSI Center no openRGB needed"). They are for a PC whose lights OpenRGB drives.
+
 1. **Set up OpenRGB** (2.6.1). **Lighting** in the sidebar; turn on "Light my devices with the
    screen's colour": "OpenRGB isn't on this PC" with **Set up OpenRGB**. Press it: Downloading
    (about 23 MB), then one Windows prompt for an administrator and a small progress bar, then

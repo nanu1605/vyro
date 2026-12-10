@@ -5616,8 +5616,9 @@ no source to republish (decision 46). On `claude/vyro-2.0`.
       `26ee667d…`, `SHA256SUMS.txt` `0400c494…`. Unsigned, as before; no secret in the log.
       Installed copies of 2.5.2 and later update to it from the website at their next check.
       No deploy was needed: the website and the relay are unchanged.
-- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 now starts with
-      Set up OpenRGB.
+- [x] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1 now starts with
+      Set up OpenRGB. Not needed: the owner lights their PC through MSI Center (2026-12-10:
+      "go with MSI Center no openRGB needed").
 
 ### 2.6.2 — lights that don't change
 
@@ -5668,7 +5669,9 @@ I close it" over a button that stops the other program's service (decision 46). 
 - [x] **Released within 2.6.5** (2026-12-10): the owner ran this build from CI and found the
       next fault, so 2.6.2 was not released on its own (the updater offers only a higher
       version), nor were 2.6.3 and 2.6.4.
-- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 2.
+- [x] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 2. Not
+      needed: it stops MSI Center's lighting so that OpenRGB's colours stay, and the owner goes
+      with MSI Center (2026-12-10: "go with MSI Center no openRGB needed").
 
 ### 2.6.3 — the fans' headers
 
@@ -5720,7 +5723,9 @@ runs a 2.6.2 build and the updater offers only a higher version. On `claude/vyro
       app tests, install checks and OpenRGB set-up as before. Its runner has no RGB devices, so
       a real header is set only in the field check.
 - [x] **Released within 2.6.5** (2026-12-10): 2.6.3 was not released on its own.
-- [ ] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 3.
+- [x] **Field check**: [`docs/field-check-2.6.md`](docs/field-check-2.6.md) §1, step 3. Not
+      needed: the owner's fans light through MSI Center (2026-12-10: "go with MSI Center no
+      openRGB needed").
 
 ### 2.6.4 — through MSI Center
 
@@ -6079,6 +6084,17 @@ What was found:
       the owner's, so the fades and the dropdowns on the PC are the field check's.
 - [x] **The dropdowns on the owner's PC**: the owner (2026-12-10), on 2.6.5: "drop down
       works".
+- [x] **OpenRGB not needed on the owner's PC**: the owner (2026-12-10), after their field
+      check:
+
+      > go with MSI Center no openRGB needed
+
+      So §1's steps 1 to 3 (Set up OpenRGB, another lighting program named, a header's LEDs) are
+      closed as not needed, and the OpenRGB rows in
+      [`docs/control-safety.md`](docs/control-safety.md) say they were not checked in the field.
+      Clokrix is unchanged: OpenRGB stays the way to lights MSI Center doesn't drive, set up
+      only when the owner presses Set up OpenRGB, and the Lighting view already offers it only
+      in a note while MSI Center answers.
 
 #### The third try on the owner's PC
 
