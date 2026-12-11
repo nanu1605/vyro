@@ -6587,7 +6587,8 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
 - [x] **Locally**: the checkout's types and tests; the form in Chromium at 1280 and 390 px, in
       both themes, with axe (nothing found) and no sideways scroll; its rules (India, a GSTIN,
       the dollar page) clicked through; sample invoices rendered and read.
-- [ ] **CI.**
+- [x] **CI**: run 48793022953 on 1a6e01c, every job green, among them the checkout's (its 71
+      tests).
 - [ ] **The owner: Resend**: an account, the website's host verified there, and its key as the
       Worker's secret `MAIL_API_KEY` (docs/pro.md → Setting it up, step 7). Until then invoices
       are made and shown on the dashboard, but not emailed.
