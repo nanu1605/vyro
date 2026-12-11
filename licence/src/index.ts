@@ -10,10 +10,13 @@
 // With SITE set, those pages are only at SITE: asked for on another address (the workers.dev one
 // 2.5.0's app opens), they send the browser there, so Razorpay sees payments from the website's
 // own domain.
-//   POST /order              {c?, cur?, name}: a Razorpay order, made when Pay is pressed, at the
-//                            price in `cur` (INR or USD; by the buyer's country if not given),
-//                            with the buyer's name (2.6), which Razorpay keeps with it.
-//   POST /paid               where Razorpay's checkout sends a payment: checked, then the key.
+//   POST /order              {c?, cur?, name, email, country, state?, gstin?, business?, address?}:
+//                            a Razorpay order, made when Pay is pressed, at the price in `cur` (INR
+//                            or USD; by the buyer's country if not given), with the buyer's name
+//                            (2.6), which Razorpay keeps with it, and their billing details, kept
+//                            for the invoice (gst.ts).
+//   POST /paid               where Razorpay's checkout sends a payment: checked, then the key, and
+//                            the tax invoice emailed to the buyer (mail.ts).
 //   POST /razorpay/webhook   Razorpay's own word of a payment (or refund), in case the page closed.
 // The app's side, as JSON:
 //   GET  /claim/<claim>      the key of the purchase the app opened, once paid; given once.
@@ -53,6 +56,9 @@
 //                            its PC, or named. Each answers a new pass; a pass is good for
 //                            CHALLENGE_SECONDS, and none past DASH_SECONDS after the sign-in.
 //   POST /dashboard/give     {label?}: a new key, after a sign-in, as /give/key, given to `label`.
+//   POST /dashboard/invoice, /dashboard/mail
+//                            {pass, by, at, lic}: a sold key's tax invoice, as a PDF, or emailed to
+//                            its buyer again.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 
@@ -63,6 +69,9 @@ import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, 
 import { isSitePage, sitePage, type Seller } from './site';
 import { download, isDownload } from './downloads';
 import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
+import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
+import { base64, mailer } from './mail';
+import { invoiceFile, invoicePdf } from './pdf';
 import {
   aboutPc,
   b64url,
@@ -111,6 +120,33 @@ interface Env {
   /** The key page's passphrase (2.5.5); unset or shorter than MIN_PASSPHRASE, the page is
    * closed. */
   KEY_PAGE_PASSPHRASE?: string;
+  /** The seller's GSTIN: unset, sales get no tax invoice (gst.ts). */
+  GSTIN?: string;
+  /** The Letter of Undertaking for exports without IGST: "2026-27:<its ARN>" (gst.ts). */
+  GST_LUT?: string;
+  /** How invoices are emailed (mail.ts): Resend's API (the tests' stand-in), its key (a secret),
+   * and who they come from. */
+  MAIL_API?: string;
+  MAIL_API_KEY?: string;
+  MAIL_FROM?: string;
+}
+
+/** The seller's tax details for invoices; null without a GSTIN (or one that is not one). */
+function sellerTax(env: Env): SellerTax | null {
+  const gstin = normalGstin(env.GSTIN);
+  if (!gstin) return null;
+  return {
+    name: env.SELLER || 'Clokrix',
+    gstin,
+    address: env.CONTACT_ADDRESS?.trim() || undefined,
+    email: env.CONTACT_EMAIL?.trim() || undefined,
+    lut: parseLut(env.GST_LUT),
+  };
+}
+
+/** Every country a buyer can be billed in, by name, for the checkout's list. */
+function countries(): Array<[string, string]> {
+  return [...COUNTRIES].map((c): [string, string] => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en'));
 }
 
 function json(status: number, body: unknown): Response {
@@ -140,6 +176,7 @@ function seller(env: Env): Seller {
     email: env.CONTACT_EMAIL?.trim() || undefined,
     phone: env.CONTACT_PHONE?.trim() || undefined,
     address: env.CONTACT_ADDRESS?.trim() || undefined,
+    gstin: normalGstin(env.GSTIN) ?? undefined,
   };
 }
 
@@ -208,6 +245,7 @@ function shown(k: KeyRow, buyer: Buyer | null) {
     amount: k.amount,
     currency: k.currency,
     label: k.label,
+    invoice: k.invoice,
     buyer,
   };
 }
@@ -270,7 +308,9 @@ export default {
       }
       const payment = event.payload?.payment?.entity as unknown as Payment | undefined;
       if ((event.event === 'payment.captured' || event.event === 'order.paid') && payment?.order_id) {
-        if (paidFor(payment, payment.order_id)) await ledger.issue(payment.order_id, payment.id, !live(env), payment.amount, payment.currency);
+        if (paidFor(payment, payment.order_id)) {
+          await ledger.issue(payment.order_id, payment.id, !live(env), payment.amount, payment.currency, sellerTax(env));
+        }
       } else if (event.event === 'refund.processed' || event.event === 'payment.refunded') {
         const id = (event.payload?.refund?.entity?.payment_id as string | undefined) ?? payment?.id;
         if (id) await ledger.revoke(id);
@@ -310,7 +350,19 @@ export default {
       const r = razorpay(env);
       if (!r) return html(503, n, errorPage(at, 'Not open yet', 'Clokrix Pro cannot be bought here yet.'));
       // The order is made when Pay is pressed, not for every look at the page.
-      return html(200, n, checkoutPage({ ...at, keyId: r.keyId, claim: c, currency: currency(req, url.searchParams.get('cur')) }));
+      const country = (req.headers.get('CF-IPCountry') ?? (req.cf?.country as string | undefined) ?? '').toUpperCase();
+      return html(
+        200,
+        n,
+        checkoutPage({
+          ...at,
+          keyId: r.keyId,
+          claim: c,
+          currency: currency(req, url.searchParams.get('cur')),
+          country: COUNTRIES.has(country) ? country : null,
+          countries: countries(),
+        }),
+      );
     }
 
     if (path === '/order') {
@@ -324,13 +376,17 @@ export default {
       // The buyer's name (2.6), for the owner's dashboard: kept by Razorpay with the order.
       const name = cleanName(b?.name);
       if (!name) return json(400, { error: 'name' });
+      // And their billing details, for the invoice.
+      const cur = currency(req, b?.cur);
+      const bill = billFrom(b ?? {}, cur);
+      if ('error' in bill) return json(400, { error: bill.error });
       let order: string;
       try {
-        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, currency(req, b?.cur), name);
+        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, cur, name);
       } catch {
         return json(502, { error: 'razorpay' });
       }
-      await ledger.addOrder(order, claim);
+      await ledger.addOrder(order, claim, bill);
       return json(200, { order_id: order });
     }
 
@@ -354,9 +410,11 @@ export default {
         return html(502, n, errorPage(at, 'Payment not confirmed yet', sorry));
       }
       if (!paid) return html(402, n, errorPage(at, 'Payment not complete', sorry));
-      const l = await ledger.issue(orderId, paid.id, !live(env), paid.amount, paid.currency);
+      const l = await ledger.issue(orderId, paid.id, !live(env), paid.amount, paid.currency, sellerTax(env));
       if (!l) return html(400, n, errorPage(at, 'Payment not confirmed', sorry));
-      return html(200, n, paidPage({ ...at, key: l.key, fromApp: await ledger.fromApp(orderId) }));
+      const inv = await ledger.invoiceOf(l.lic);
+      const mailedTo = inv && mailer(env) ? inv.bill.email : null;
+      return html(200, n, paidPage({ ...at, key: l.key, fromApp: await ledger.fromApp(orderId), mailedTo }));
     }
 
     if (path === '/give' || path.startsWith('/give/') || path === '/dashboard' || path.startsWith('/dashboard/')) {
@@ -547,6 +605,27 @@ export default {
         const l = await ledger.give(label);
         const row = (await ledger.all()).find((x) => x.lic === l.lic);
         return json(200, { ...(await passFor(pk.id, now)), key: l.key, row: row ? shown(row, null) : null });
+      }
+
+      // A sold key's invoice: the PDF, for the owner to keep or send on; or emailed again.
+      if (path === '/dashboard/invoice' || path === '/dashboard/mail') {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const lic = typeof b.lic === 'string' && /^[0-9a-f]{16}$/.test(b.lic) ? b.lic : null;
+        if (!lic) return json(400, { error: 'body' });
+        const inv = await ledger.invoiceOf(lic);
+        if (!inv) return json(404, { error: 'no-invoice', ...(await passFor(who.by, who.at)) });
+        if (path === '/dashboard/invoice') {
+          return json(200, { ...(await passFor(who.by, who.at)), name: invoiceFile(inv), pdf: base64(invoicePdf(inv)) });
+        }
+        const sent = await ledger.mailAgain(lic);
+        const row = (await ledger.all()).find((x) => x.lic === lic);
+        const done = sent === 'sent';
+        return json(done ? 200 : sent === 'no-mail' ? 503 : 502, {
+          ...(await passFor(who.by, who.at)),
+          ...(done ? {} : { error: sent }),
+          row: row ? shown(row, null) : null,
+        });
       }
 
       const action = /^\/dashboard\/(cancel|restore|free|label)$/.exec(path)?.[1];

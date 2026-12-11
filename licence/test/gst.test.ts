@@ -1,0 +1,256 @@
+// The tax invoice's rules, its PDF and its email (gst.ts, pdf.ts, mail.ts), on their own. Every
+// buyer, address and number here is constructed; the GSTIN is the owner's (2026-12-11).
+
+import { describe, expect, it } from 'vitest';
+import {
+  billFrom,
+  cleanAddress,
+  figure,
+  financialYear,
+  inWords,
+  invoiceNumber,
+  makeInvoice,
+  normalGstin,
+  parseLut,
+  taxOf,
+  type Bill,
+  type SellerTax,
+} from '../src/gst';
+import { invoiceFile, invoicePdf, winAnsi } from '../src/pdf';
+import { invoiceMail, mailer } from '../src/mail';
+
+const GSTIN = '23AAHCJ6800H1ZS';
+const seller: SellerTax = { name: 'Test Seller', gstin: GSTIN, address: '1 Test Road\nIndore', email: 'help@example.test', lut: null };
+const india = (state: string): Bill => ({ name: 'A Buyer', email: 'a@example.test', country: 'IN', state });
+const abroad: Bill = { name: 'A Buyer', email: 'a@example.test', country: 'US', address: '1 Test Street\nSpringfield' };
+/** A GSTIN with its check character made right, from its first 14. */
+function gstin(first14: string): string {
+  const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = A.indexOf(first14[i]!) * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(v / 36) + (v % 36);
+  }
+  return first14 + A[(36 - (sum % 36)) % 36];
+}
+
+describe('a GSTIN', () => {
+  it('is checked: its state, its PAN, and its check character', () => {
+    expect(normalGstin(GSTIN)).toBe(GSTIN);
+    expect(normalGstin(' 23aahcj6800h1zs ')).toBe(GSTIN);
+    expect(normalGstin('23AAHCJ6800H1ZT')).toBeNull();
+    expect(normalGstin(gstin('99AAHCJ6800H1Z'))).toBeNull();
+    expect(normalGstin(gstin('27AAHCJ6800H1Z'))).toBe(gstin('27AAHCJ6800H1Z'));
+    for (const v of ['', '23AAHCJ6800H1Z', '23AAHCJ6800H1ZSX', 42, null]) expect(normalGstin(v)).toBeNull();
+  });
+});
+
+describe('the tax, taken out of the price', () => {
+  const fy = '2026-27';
+  it('in the seller\'s own state: CGST and SGST, 9% each, always equal', () => {
+    expect(taxOf(india('23'), 1_000_000, 'INR', seller, fy)).toEqual({
+      treatment: 'intra',
+      taxable: 847_458,
+      lines: [
+        { name: 'CGST', rate: 9, amount: 76_271 },
+        { name: 'SGST', rate: 9, amount: 76_271 },
+      ],
+      placeOfSupply: '23',
+    });
+    // An odd number of cents: the taxable value takes what rounding leaves.
+    const usd = taxOf(india('23'), 10_000, 'USD', seller, fy);
+    expect(usd.lines.map((l) => l.amount)).toEqual([763, 763]);
+    expect(usd.taxable).toBe(8_474);
+  });
+
+  it('in another state, or for its business: IGST 18%, where the buyer is', () => {
+    expect(taxOf(india('27'), 1_000_000, 'INR', seller, fy)).toEqual({
+      treatment: 'inter',
+      taxable: 847_458,
+      lines: [{ name: 'IGST', rate: 18, amount: 152_542 }],
+      placeOfSupply: '27',
+    });
+    const business = { ...india('23'), gstin: gstin('29AAACB1234C1Z'), business: 'B Ltd' };
+    expect(taxOf(business, 1_000_000, 'INR', seller, fy).placeOfSupply).toBe('29');
+    // No state on record: where the seller is.
+    expect(taxOf({ name: 'A', email: 'a@example.test', country: 'IN' }, 1_000_000, 'INR', seller, fy).treatment).toBe('intra');
+  });
+
+  it('abroad, in dollars: an export, with no IGST only under this year\'s Letter of Undertaking', () => {
+    expect(taxOf(abroad, 10_000, 'USD', seller, fy)).toEqual({
+      treatment: 'export-igst',
+      taxable: 8_475,
+      lines: [{ name: 'IGST', rate: 18, amount: 1_525 }],
+      placeOfSupply: '96',
+    });
+    const lut = { ...seller, lut: parseLut('2026-27:AD2304260000000') };
+    expect(taxOf(abroad, 10_000, 'USD', lut, fy)).toEqual({ treatment: 'export-lut', taxable: 10_000, lines: [{ name: 'IGST', rate: 0, amount: 0 }], placeOfSupply: '96' });
+    expect(taxOf(abroad, 10_000, 'USD', lut, '2027-28').treatment).toBe('export-igst');
+    // In rupees it is not paid in foreign exchange: not an export.
+    expect(taxOf(abroad, 1_000_000, 'INR', lut, fy)).toMatchObject({ treatment: 'abroad', taxable: 847_458, placeOfSupply: '96' });
+  });
+
+  it('always adds up to what was paid', () => {
+    for (const total of [1, 99, 10_000, 1_000_000, 1_234_567])
+      for (const [bill, cur] of [
+        [india('23'), 'INR'],
+        [india('07'), 'INR'],
+        [abroad, 'USD'],
+        [abroad, 'INR'],
+      ] as const) {
+        const t = taxOf(bill, total, cur, seller, fy);
+        expect(t.taxable + t.lines.reduce((a, l) => a + l.amount, 0)).toBe(total);
+      }
+  });
+
+  it('reads a Letter of Undertaking as set, or not at all', () => {
+    expect(parseLut(' 2026-27 : ad2304260000000 ')).toEqual({ fy: '2026-27', arn: 'AD2304260000000' });
+    for (const v of ['AD2304260000000', '2026:AD2304260000000', '2026-27:', undefined]) expect(parseLut(v)).toBeNull();
+  });
+});
+
+describe('an invoice\'s number, date and figures', () => {
+  it('runs from April to March, in India', () => {
+    expect(financialYear(Date.UTC(2027, 2, 31, 18, 29, 59) / 1000)).toBe('2026-27');
+    expect(financialYear(Date.UTC(2027, 2, 31, 18, 30, 0) / 1000)).toBe('2027-28');
+    expect(financialYear(Date.UTC(2099, 11, 31) / 1000)).toBe('2099-00');
+    expect(invoiceNumber('CLX', '2026-27', 1)).toBe('CLX/26-27/00001');
+    expect(invoiceNumber('TEST', '2026-27', 99_999).length).toBeLessThanOrEqual(16);
+  });
+
+  it('groups rupees as India does, and says amounts in words', () => {
+    expect(figure(1_000_000, 'INR')).toBe('10,000.00');
+    expect(figure(10_000_000, 'INR')).toBe('1,00,000.00');
+    expect(figure(123_456_789, 'INR')).toBe('12,34,567.89');
+    expect(figure(123_456_789, 'USD')).toBe('1,234,567.89');
+    expect(figure(5, 'USD')).toBe('0.05');
+    expect(inWords(1_000_000, 'INR')).toBe('Indian Rupees Ten Thousand Only');
+    expect(inWords(152_542, 'INR')).toBe('Indian Rupees One Thousand Five Hundred Twenty Five and Forty Two Paise Only');
+    expect(inWords(12_345_678_900, 'INR')).toBe('Indian Rupees Twelve Crore Thirty Four Lakh Fifty Six Thousand Seven Hundred Eighty Nine Only');
+    expect(inWords(10_000, 'USD')).toBe('US Dollars One Hundred Only');
+    expect(inWords(1_525, 'USD')).toBe('US Dollars Fifteen and Twenty Five Cents Only');
+  });
+});
+
+describe('the billing details the checkout sends', () => {
+  it('in India: the state, in rupees; a business with its GSTIN, name and address', () => {
+    expect(billFrom({ name: ' A  Buyer ', email: ' a@example.test ', country: 'in', state: '27' }, 'INR')).toEqual({
+      name: 'A Buyer',
+      email: 'a@example.test',
+      country: 'IN',
+      state: '27',
+    });
+    const g = gstin('29AAACB1234C1Z');
+    expect(billFrom({ name: 'A', email: 'a@example.test', country: 'IN', state: '27', gstin: g.toLowerCase(), business: 'B Ltd', address: '1 Road\n\nBengaluru' }, 'INR')).toEqual({
+      name: 'A',
+      email: 'a@example.test',
+      country: 'IN',
+      state: '29',
+      gstin: g,
+      business: 'B Ltd',
+      address: '1 Road\nBengaluru',
+    });
+    const ok = { name: 'A', email: 'a@example.test', country: 'IN', state: '27' };
+    expect(billFrom(ok, 'USD')).toEqual({ error: 'currency' });
+    expect(billFrom({ ...ok, state: '99' }, 'INR')).toEqual({ error: 'state' });
+    expect(billFrom({ ...ok, gstin: '23AAHCJ6800H1ZT' }, 'INR')).toEqual({ error: 'gstin' });
+    expect(billFrom({ ...ok, gstin: g }, 'INR')).toEqual({ error: 'business' });
+    expect(billFrom({ ...ok, gstin: g, business: 'B' }, 'INR')).toEqual({ error: 'address' });
+  });
+
+  it('elsewhere: the address, which an export invoice shows', () => {
+    const ok = { name: 'A', email: 'a@example.test', country: 'US', address: '1 Test Street' };
+    expect(billFrom(ok, 'USD')).toEqual(ok);
+    expect(billFrom(ok, 'INR')).toEqual(ok);
+    expect(billFrom({ ...ok, address: ' \n ' }, 'USD')).toEqual({ error: 'address' });
+    expect(billFrom({ ...ok, country: 'XX' }, 'USD')).toEqual({ error: 'country' });
+    for (const email of ['', 'a@b', 'a b@example.test', 'a@example.test, b@example.test', 'x'.repeat(250) + '@e.test'])
+      expect(billFrom({ ...ok, email }, 'USD')).toEqual({ error: 'email' });
+    expect(billFrom({ ...ok, name: ' ' }, 'USD')).toEqual({ error: 'name' });
+  });
+
+  it('keeps an address\'s lines, at most 6 and 300 characters', () => {
+    expect(cleanAddress('a\r\nb\rc\n\u0007d')).toBe('a\nb\nc\nd');
+    expect(cleanAddress('1\n2\n3\n4\n5\n6\n7')).toBe('1\n2\n3\n4\n5\n6');
+    expect([...cleanAddress('x'.repeat(400))!].length).toBe(300);
+  });
+});
+
+describe('the invoice as a PDF', () => {
+  const inv = makeInvoice({
+    seq: 12,
+    issued: Date.UTC(2026, 11, 11, 6) / 1000,
+    test: false,
+    seller,
+    bill: { ...abroad, name: 'José (Ōtsuka) 山田 \\' },
+    total: 10_000,
+    currency: 'USD',
+    payment: 'pay_T1',
+    order: 'order_T1',
+  });
+  const pdf = Buffer.from(invoicePdf(inv)).toString('latin1');
+
+  it('is whole: each object where the table says, the table where the end says', () => {
+    expect(pdf.startsWith('%PDF-1.4\n')).toBe(true);
+    expect(pdf.endsWith('%%EOF\n')).toBe(true);
+    const start = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(pdf)![1]);
+    expect(pdf.slice(start, start + 4)).toBe('xref');
+    const offsets = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    expect(offsets.length).toBe(7);
+    offsets.forEach((o, i) => expect(pdf.slice(o).startsWith(`${i + 1} 0 obj\n`)).toBe(true));
+    const len = Number(/\/Length (\d+) >>\nstream\n/.exec(pdf)![1]);
+    const body = pdf.indexOf('stream\n') + 'stream\n'.length;
+    expect(pdf.slice(body + len, body + len + 10)).toBe('\nendstream');
+  });
+
+  it('says what an export invoice must, in figures and words', () => {
+    for (const s of [
+      '(TAX INVOICE)',
+      '(CLX/26-27/00012)',
+      '(11 Dec 2026)',
+      '(GSTIN: 23AAHCJ6800H1ZS)',
+      '(96 - Outside India)',
+      '(998313)',
+      '(IGST @ 18%)',
+      '(15.25)',
+      '(84.75)',
+      '(100.00)',
+      '(Amount in words: US Dollars One Hundred Only)',
+      '(SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX)',
+      '(Country of destination: United States.)',
+    ])
+      expect(pdf).toContain(s);
+    // Helvetica's own characters only: accents kept where WinAnsi has them, the rest as "?".
+    expect(pdf).toContain('(Jos\xe9 \\(Otsuka\\) ?? \\\\)');
+    expect(invoiceFile(inv)).toBe('CLX-26-27-00012.pdf');
+  });
+
+  it('writes what Helvetica cannot as near as it can', () => {
+    expect(winAnsi('₹10 – “ok” € Ōō')).toBe('INR 10 \x96 \x93ok\x94 \x80 Oo');
+  });
+});
+
+describe('the invoice\'s email', () => {
+  it('goes from MAIL_FROM, or billing@ the website, once Resend\'s key is set', () => {
+    expect(mailer({ MAIL_FROM: 'A <a@example.test>' })).toBeNull();
+    expect(mailer({ MAIL_API_KEY: 'k' })).toBeNull();
+    expect(mailer({ MAIL_API_KEY: 'k', SITE: 'https://shop.example.test' })).toEqual({
+      api: 'https://api.resend.com',
+      key: 'k',
+      from: 'Clokrix <billing@shop.example.test>',
+      seller: null,
+    });
+    expect(mailer({ MAIL_API_KEY: 'k', MAIL_FROM: 'A <a@example.test>', CONTACT_EMAIL: 'help@example.test' })?.seller).toBe('help@example.test');
+  });
+
+  it('thanks the buyer, names the invoice and gives the key, escaped in HTML', () => {
+    const inv = makeInvoice({ seq: 1, issued: 1_797_000_000, test: false, seller, bill: { ...india('23'), name: '<A&B>' }, total: 1_000_000, currency: 'INR', payment: 'pay_T', order: null });
+    const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(m.subject).toBe(`Your Clokrix Pro invoice ${inv.number}`);
+    expect(m.text).toContain('for INR 10,000.00 paid on');
+    expect(m.text).toContain('Your key: CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(m.html).toContain('Hello &lt;A&amp;B&gt;,');
+    expect(m.html).not.toContain('<A&B>');
+    expect(invoiceMail({ ...inv, test: true }, null).text).not.toContain('Your key');
+  });
+});

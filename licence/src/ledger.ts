@@ -15,9 +15,35 @@
 // (2.6 and later) says of that PC (its name, processor, graphics, Windows and Clokrix versions),
 // the price paid, the name a given key was given to, and who turned it off: the owner, or a
 // refund. The buyer's name, email and phone stay with Razorpay, read when the dashboard opens.
+//
+// Each sale's tax invoice (gst.ts; the owner, 2026-12-11: "invoice format and export treatment
+// make them ASAP"): the buyer's billing details come with the order, and go into the invoice
+// made with the key, in its own series for each financial year. Invoices are kept, as Indian law
+// requires of accounts; an order never paid forgets its billing details after BILL_DAYS. Each is
+// emailed to its buyer (mail.ts), again after a failure, MAIL_TRIES times within MAIL_DAYS.
 
 import { DurableObject } from 'cloudflare:workers';
 import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc } from './rules';
+import { financialYear, makeInvoice, SERIES, TEST_SERIES, type Bill, type Invoice, type SellerTax } from './gst';
+import { mailer, sendInvoice } from './mail';
+
+/** What the ledger reads of the Worker's settings: how to email invoices (mail.ts). */
+export interface LedgerEnv {
+  MAIL_API?: string;
+  MAIL_API_KEY?: string;
+  MAIL_FROM?: string;
+  SITE?: string;
+  CONTACT_EMAIL?: string;
+}
+
+/** An order never paid forgets its buyer's billing details after this many days. */
+export const BILL_DAYS = 7;
+/** An invoice's email is tried this many times, by itself... */
+export const MAIL_TRIES = 6;
+/** ...within this many days of the sale; after that, only from the dashboard. */
+export const MAIL_DAYS = 3;
+/** Seconds to wait after each failed try, the first to the last. */
+const MAIL_WAIT = [60, 300, 1800, 3 * 3600, 12 * 3600];
 
 export const LEDGER_NAME = 'ledger';
 
@@ -60,6 +86,27 @@ export interface KeyRow {
   currency: string | null;
   /** Who a given key was given to. */
   label: string | null;
+  /** Its tax invoice, if it was sold with one. */
+  invoice: InvoiceRow | null;
+}
+
+/** A key's invoice, as the dashboard shows it and exports it for GST's returns. */
+export interface InvoiceRow {
+  number: string;
+  issued: number;
+  /** When it was emailed to the buyer; null while not yet. */
+  mailed: number | null;
+  /** Failed tries to email it. */
+  tries: number;
+  bill: Bill;
+  currency: string;
+  total: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  placeOfSupply: string;
+  treatment: string;
 }
 
 /** The owner's passkey: its credential id, the website it is for, its public key (SPKI, base64url)
@@ -86,10 +133,10 @@ export interface Device {
 
 const DAY = 86_400;
 
-export class Ledger extends DurableObject<object> {
+export class Ledger extends DurableObject<LedgerEnv> {
   private sql = this.ctx.storage.sql;
 
-  constructor(ctx: DurableObjectState, env: object) {
+  constructor(ctx: DurableObjectState, env: LedgerEnv) {
     super(ctx, env);
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS orders (
@@ -108,7 +155,15 @@ export class Ledger extends DurableObject<object> {
       );
       CREATE TABLE IF NOT EXISTS used (value TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, challenge TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS invoices (
+        number TEXT PRIMARY KEY, series TEXT NOT NULL, fy TEXT NOT NULL, seq INTEGER NOT NULL, lic TEXT NOT NULL UNIQUE,
+        issued INTEGER NOT NULL, doc TEXT NOT NULL, mailed INTEGER, mailing INTEGER, tries INTEGER NOT NULL DEFAULT 0, next INTEGER,
+        UNIQUE (series, fy, seq)
+      );
     `);
+    // Added with invoices: the buyer's billing details, from the order until its invoice.
+    const orderCols = this.sql.exec<{ name: string }>('PRAGMA table_info(orders)').toArray();
+    if (!orderCols.some((c) => c.name === 'bill')) this.sql.exec('ALTER TABLE orders ADD COLUMN bill TEXT');
     // Added after the first deploy, when every key yet had been bought under Test keys: so they
     // all count as test.
     const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(licences)').toArray();
@@ -134,18 +189,28 @@ export class Ledger extends DurableObject<object> {
     return Math.floor(Date.now() / 1000);
   }
 
-  /** One more request from `ip`: false once it has made too many this minute. */
+  /** One more request from `ip`: false once it has made too many this minute. Billing details of
+   * orders never paid are forgotten here too, once BILL_DAYS old. */
   hit(ip: string, limit = RATE_PER_MIN): boolean {
     const minute = Math.floor(Date.now() / 60_000);
     this.sql.exec('DELETE FROM hits WHERE minute < ?', minute - 1);
+    this.forgetBills();
     const n = this.sql
       .exec<{ n: number }>('INSERT INTO hits (ip, minute, n) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET n = n + 1 RETURNING n', ip, minute)
       .one().n;
     return n <= limit;
   }
 
-  addOrder(id: string, claim: string | null): void {
-    this.sql.exec('INSERT OR IGNORE INTO orders (id, claim, created) VALUES (?, ?, ?)', id, claim, this.now());
+  /** A new order, with its buyer's billing details for the invoice (gst.ts). Those of orders never
+   * paid are forgotten after BILL_DAYS. */
+  addOrder(id: string, claim: string | null, bill: Bill | null = null): void {
+    this.forgetBills();
+    this.sql.exec('INSERT OR IGNORE INTO orders (id, claim, created, bill) VALUES (?, ?, ?, ?)', id, claim, this.now(), bill ? JSON.stringify(bill) : null);
+  }
+
+  /** The billing details of orders never paid, forgotten once BILL_DAYS old. */
+  private forgetBills(): void {
+    this.sql.exec('UPDATE orders SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
   }
 
   /** Started from the app (it waits for the key itself)? */
@@ -159,10 +224,19 @@ export class Ledger extends DurableObject<object> {
 
   /** The order's licence, made now if the order has none: a page and the webhook for the same
    * payment get the same key. `test`: paid under Razorpay's Test keys; `amount` in `currency`'s
-   * smallest unit, what was paid. */
-  issue(orderId: string, paymentId: string, test: boolean, amount: number | null = null, currency: string | null = null): Licence | null {
+   * smallest unit, what was paid. With the `seller`'s tax details, a new licence comes with its
+   * invoice, emailed straight after. */
+  issue(
+    orderId: string,
+    paymentId: string,
+    test: boolean,
+    amount: number | null = null,
+    currency: string | null = null,
+    seller: SellerTax | null = null,
+  ): Licence | null {
     if (!this.hasOrder(orderId)) return null;
-    return this.ctx.storage.transactionSync(() => {
+    let invoiced = false;
+    const l = this.ctx.storage.transactionSync(() => {
       const had = this.sql.exec<{ lic: string | null }>('SELECT lic FROM orders WHERE id = ?', orderId).one().lic;
       if (had) return this.licence(had);
       // A payment already given a key (another order cannot have it, but be sure).
@@ -179,10 +253,111 @@ export class Ledger extends DurableObject<object> {
           amount,
           currency,
         );
+        // An invoice that cannot be made never keeps the key from the buyer.
+        if (seller && amount !== null && currency !== null) {
+          try {
+            invoiced = this.invoice(lic, orderId, paymentId, test, amount, currency, seller);
+          } catch {
+            invoiced = false;
+          }
+        }
       }
       this.sql.exec('UPDATE orders SET lic = ? WHERE id = ?', lic, orderId);
       return this.licence(lic);
     });
+    // Emailed now, by the alarm, so the page with the key is not kept waiting.
+    if (invoiced) void this.ctx.storage.setAlarm(Date.now());
+    return l;
+  }
+
+  /** The invoice for licence `lic`, from its order's billing details, which it then keeps instead:
+   * false if the order has none (made before invoices were). The next number in its series and
+   * financial year. */
+  private invoice(lic: string, orderId: string, paymentId: string, test: boolean, amount: number, currency: string, seller: SellerTax): boolean {
+    const raw = this.sql.exec<{ bill: string | null }>('SELECT bill FROM orders WHERE id = ?', orderId).toArray()[0]?.bill;
+    let bill: Bill | null = null;
+    try {
+      bill = raw ? (JSON.parse(raw) as Bill) : null;
+    } catch {
+      bill = null;
+    }
+    if (!bill) return false;
+    const now = this.now();
+    const fy = financialYear(now);
+    const series = test ? TEST_SERIES : SERIES;
+    const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
+    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId });
+    this.sql.exec(
+      'INSERT INTO invoices (number, series, fy, seq, lic, issued, doc) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      inv.number,
+      series,
+      fy,
+      seq,
+      lic,
+      now,
+      JSON.stringify(inv),
+    );
+    this.sql.exec('UPDATE orders SET bill = NULL WHERE id = ?', orderId);
+    return true;
+  }
+
+  /** Licence `lic`'s invoice, as issued; null if it has none. */
+  invoiceOf(lic: string): Invoice | null {
+    const r = this.sql.exec<{ doc: string }>('SELECT doc FROM invoices WHERE lic = ?', lic).toArray()[0];
+    try {
+      return r ? (JSON.parse(r.doc) as Invoice) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Invoice `number` emailed to its buyer, unless another try is under way: true once Resend has
+   * taken it. `idem` names the sending (mail.ts). A failure counts, and waits its turn. */
+  private async mailOne(number: string, idem: string): Promise<boolean> {
+    const m = mailer(this.env);
+    if (!m) return false;
+    const now = this.now();
+    const r = this.sql
+      .exec<{ doc: string; lic: string; mailing: number | null; tries: number }>('SELECT doc, lic, mailing, tries FROM invoices WHERE number = ?', number)
+      .toArray()[0];
+    if (!r || (r.mailing !== null && now - r.mailing < 120)) return false;
+    // Taken before any wait: no other try starts until this one ends.
+    this.sql.exec('UPDATE invoices SET mailing = ? WHERE number = ?', now, number);
+    const key = this.licence(r.lic)?.key ?? null;
+    try {
+      await sendInvoice(m, JSON.parse(r.doc) as Invoice, key, idem);
+      this.sql.exec('UPDATE invoices SET mailed = ?, mailing = NULL, next = NULL WHERE number = ?', this.now(), number);
+      return true;
+    } catch {
+      const wait = MAIL_WAIT[Math.min(r.tries, MAIL_WAIT.length - 1)]!;
+      this.sql.exec('UPDATE invoices SET mailing = NULL, tries = tries + 1, next = ? WHERE number = ?', this.now() + wait, number);
+      return false;
+    }
+  }
+
+  /** Invoices not yet emailed, tried in turn; the alarm set again for the next one due. */
+  override async alarm(): Promise<void> {
+    if (!mailer(this.env)) return;
+    const now = this.now();
+    const pending = 'mailed IS NULL AND tries < ? AND issued >= ?';
+    const since = now - MAIL_DAYS * DAY;
+    const due = this.sql
+      .exec<{ number: string }>(`SELECT number FROM invoices WHERE ${pending} AND COALESCE(next, 0) <= ? ORDER BY issued LIMIT 20`, MAIL_TRIES, since, now)
+      .toArray();
+    for (const d of due) await this.mailOne(d.number, `invoice/${d.number}`);
+    // An invoice another try is still sending is looked at again once that try counts as lost.
+    const next = this.sql
+      .exec<{ at: number | null }>(`SELECT MIN(MAX(COALESCE(next, 0), COALESCE(mailing, 0) + 120)) AS at FROM invoices WHERE ${pending}`, MAIL_TRIES, since)
+      .one().at;
+    if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, this.now() + 1) * 1000);
+  }
+
+  /** Licence `lic`'s invoice emailed again now, from the dashboard. */
+  async mailAgain(lic: string): Promise<'sent' | 'failed' | 'no-invoice' | 'no-mail'> {
+    if (!mailer(this.env)) return 'no-mail';
+    const r = this.sql.exec<{ number: string }>('SELECT number FROM invoices WHERE lic = ?', lic).toArray()[0];
+    if (!r) return 'no-invoice';
+    return (await this.mailOne(r.number, `invoice/${r.number}/again/${Date.now()}`)) ? 'sent' : 'failed';
   }
 
   /** A key given, not sold (the key page), to `label` if the owner named who (the dashboard). */
@@ -402,12 +577,15 @@ export class Ledger extends DurableObject<object> {
       amount: number | null;
       currency: string | null;
       label: string | null;
+      doc: string | null;
+      mailed: number | null;
+      tries: number | null;
     };
     return this.sql
       .exec<Row>(
         `SELECT l.lic, l.key, l.payment, (SELECT o.id FROM orders o WHERE o.lic = l.lic LIMIT 1) AS ord, l.issued, l.pc, l.activated,
-          l.moved, l.checked, l.about, l.revoked, l.revoked_by, l.test, l.amount, l.currency, l.label
-         FROM licences l ORDER BY l.issued DESC, l.rowid DESC`,
+          l.moved, l.checked, l.about, l.revoked, l.revoked_by, l.test, l.amount, l.currency, l.label, i.doc, i.mailed, i.tries
+         FROM licences l LEFT JOIN invoices i ON i.lic = l.lic ORDER BY l.issued DESC, l.rowid DESC`,
       )
       .toArray()
       .map((r) => {
@@ -434,6 +612,7 @@ export class Ledger extends DurableObject<object> {
           amount: r.amount,
           currency: r.currency,
           label: r.label,
+          invoice: invoiceRow(r.doc, r.mailed, r.tries ?? 0),
         };
       });
   }
@@ -464,4 +643,31 @@ export class Ledger extends DurableObject<object> {
   setPrice(lic: string, amount: number, currency: string): void {
     this.sql.exec('UPDATE licences SET amount = ?, currency = ? WHERE lic = ? AND amount IS NULL', amount, currency, lic);
   }
+}
+
+/** An invoice as the dashboard shows it, from what was issued; null if there is none. */
+function invoiceRow(doc: string | null, mailed: number | null, tries: number): InvoiceRow | null {
+  if (!doc) return null;
+  let inv: Invoice;
+  try {
+    inv = JSON.parse(doc) as Invoice;
+  } catch {
+    return null;
+  }
+  const tax = (name: string) => inv.tax.lines.filter((t) => t.name === name).reduce((a, t) => a + t.amount, 0);
+  return {
+    number: inv.number,
+    issued: inv.issued,
+    mailed,
+    tries,
+    bill: inv.bill,
+    currency: inv.currency,
+    total: inv.total,
+    taxable: inv.tax.taxable,
+    cgst: tax('CGST'),
+    sgst: tax('SGST'),
+    igst: tax('IGST'),
+    placeOfSupply: inv.tax.placeOfSupply,
+    treatment: inv.tax.treatment,
+  };
 }

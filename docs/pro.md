@@ -17,7 +17,8 @@ Razorpay takes the payment.
   India, and dollars to the rest, with a link to pay the other instead (for travellers, VPNs and
   cards that pay only one). The app names the price for the country Windows is set to (2.5.2;
   2.5.0 and 2.5.1 say $100). The website names both.
-- **Taxes:** ₹10,000 includes all taxes; any GST comes out of it. $100 is charged as it is.
+- **Taxes:** ₹10,000 includes all taxes; GST comes out of it. $100 is the whole price, with
+  no tax added. Each sale gets a tax invoice, emailed to the buyer (Tax invoices, below).
 
 ## The trial
 
@@ -52,7 +53,8 @@ views with a lock.
    Pro on. Closed the page before paying? Buy Pro opens the same purchase again (2.5.2; before
    it, the button stayed greyed out for those 30 minutes, across restarts too).
 4. **The page shows the key.** Keep it: it sets Pro up again after reinstalling Windows, and it
-   moves Pro to another PC. Razorpay emails a receipt.
+   moves Pro to another PC. The tax invoice comes by email with the key, and Razorpay emails a
+   receipt.
 
 Bought from the website rather than the app, the page shows the key, which goes in at Settings →
 Clokrix Pro → Already have a key?
@@ -126,6 +128,77 @@ hour, setup takes none, the right one too, until the oldest is an hour old.
 What the page cannot stop: someone who controls the company's GitHub or Cloudflare account can
 change what is deployed. Keep both to yourself, with two-factor sign-in.
 
+## Tax invoices (GST)
+
+The owner, 2026-12-11: "Urgent: GST: 23AAHCJ6800H1ZS, SAC code: 998313, invoice format and
+export treatment make them ASAP. When the purchase is made the mail should be sent to the buyer
+with the attach invoice."
+
+**What the buyer gives.** Before Pay, the checkout asks the name (as since 2.6), the email the
+invoice and key go to, the country (the connection's first), and:
+
+- **in India:** the state, and only in rupees (a billing country of India on the dollar page
+  says "In India, Clokrix Pro is ₹10,000, GST included: pay in rupees", and Pay waits). The
+  address is optional. A business registered for GST can give its GSTIN (checked, its check
+  character too), its legal name and its address: the invoice is then made out to it, and the
+  place of supply is the GSTIN's state;
+- **elsewhere:** the address, which an export invoice must show.
+
+**The tax**, always taken out of the price, never added (`licence/src/gst.ts`):
+
+| The buyer | Paid in | The invoice | Tax in the price |
+| --- | --- | --- | --- |
+| In Madhya Pradesh, the seller's state | rupees | Tax invoice | CGST 9% + SGST 9% |
+| Elsewhere in India | rupees | Tax invoice, place of supply their state | IGST 18% |
+| Outside India | dollars | Export of services, with a Letter of Undertaking for that year | none (IGST 0%) |
+| Outside India | dollars | Export of services, without one | IGST 18% (refundable) |
+| Outside India | rupees | Not an export: not paid in foreign exchange | IGST 18% |
+
+So ₹10,000 is ₹8,474.58 and ₹1,525.42 of GST; $100 is $100 under a Letter of Undertaking, else
+$84.75 and $15.25 of IGST. The Letter of Undertaking is the Worker's `GST_LUT`, as
+`<financial year>:<ARN>`: it counts only in that financial year, so a new year's exports pay
+IGST until the new one is set.
+
+**The invoice** is one A4 PDF:
+
+- **Who:** the seller's name, address, GSTIN and state; the buyer as given.
+- **Its number and dates:** CLX/26-27/00001, in order through each financial year (April to
+  March, in India's time), starting at 1 again each April; at most 16 characters, as GST's rules
+  allow. Its date, the place of supply, reverse charge No, and Razorpay's payment and order.
+- **The sale:** one line, "Clokrix Pro: lifetime licence for one PC", SAC 998313, quantity 1; the
+  taxable value, each tax with its rate, the total, the amount and the tax in words, and "Paid
+  in full".
+- **For an export:** "Supply meant for export under bond or letter of undertaking without payment
+  of integrated tax" (with the ARN), or "… on payment of integrated tax", and the country of
+  destination.
+- **Its foot:** "This is a computer-generated invoice" and the seller's name for the authorised
+  signatory.
+
+Payments under Razorpay's Test keys get their own series (TEST/26-27/00001), headed "Test
+payment: not a tax invoice", so the owner can try it all before Live.
+
+**The email**, from Resend (`licence/src/mail.ts`), seconds after the payment: thanks, the PDF
+attached, and the key with how to enter it. The seller gets a copy (`CLOKRIX_CONTACT_EMAIL`, which
+the buyer's reply goes to). A failed send is tried again 5 more times, the last about 16 hours
+later; after that, or for any invoice, the dashboard's **Email invoice** sends it again. The page
+with the key says where the invoice is going.
+
+**On the dashboard:** each sold key shows its invoice number and whether it was emailed, with
+**Invoice** (its PDF) and **Email invoice**. Export CSV adds each invoice's number, date, buyer,
+GSTIN, country, state, address, place of supply, treatment, taxable value, CGST, SGST, IGST and
+total, for GST's returns.
+
+**What it does not do yet:**
+
+- Keys sold before invoices have none.
+- A refund makes no credit note.
+- No e-invoice (IRN), which GST asks of a seller only above ₹5 crore a year.
+- The PDF uses the viewer's Helvetica, so a name in another script (Devanagari, say) shows as
+  "?"; the email shows it as typed.
+
+This is not legal advice: the owner's accountant checks the SAC (998313, as the owner gave it),
+the rate and the rules above.
+
 ## The owner's dashboard (2.6)
 
 The owner, 2026-11-27: "Make an admin panel dashboard where i can see keys which are currently in
@@ -168,12 +241,17 @@ key page signs the dashboard out at its next action.
   processor and graphics card, and its Windows and Clokrix versions.
 
 The checkout keeps orders, keys, the price paid, the PC each key is on and what the app said of
-it, and when that PC last checked in. It keeps nothing else about the buyer.
+it, and when that PC last checked in. Since invoices, it also keeps each sale's tax invoice: the
+buyer's name, email and billing details, as Indian law has a seller keep its accounts. An order
+never paid forgets its billing details after 7 days. It keeps nothing else about the buyer.
 
 **To Razorpay:** the buyer's name, typed on the checkout page before Pay (2.6), kept with the
 order; and what the buyer types into Razorpay's own window. Razorpay keeps both under Jainav
 Infotech Private Limited's account. The dashboard reads them from Razorpay when it opens; the
 checkout keeps none of them.
+
+**To Resend:** each invoice's email (its address, the PDF and the key), which Resend sends from
+the website's domain.
 
 Nothing else is sent.
 
@@ -258,6 +336,22 @@ last two variables.
    secret, and deploy again. From then on, keys bought under Test keys (with Razorpay's
    public test cards, the owner's own test included) no longer turn Pro on: a PC on one turns
    Free at its next check, and 2.5.0 says the key's payment was refunded.
+7. **Tax invoices by email** (Tax invoices, above). The GSTIN is in `licence/wrangler.jsonc`.
+   - **Resend** (resend.com): make an account, then Domains → Add domain: the website's host
+     (`CLOKRIX_SITE_HOST`). Add the DNS records it shows in Cloudflare (Resend can add them
+     itself when you sign in to Cloudflare there), and wait until it says Verified.
+   - **Its API key:** API Keys → Create (sending access is enough). In Cloudflare → Workers &
+     Pages → `clokrix-licence` → Settings → Variables and Secrets → Add, type **Secret**, name
+     `MAIL_API_KEY`, the key as its value. A secret set there stays through every deploy.
+   - Invoices then come from `Clokrix <billing@<host>>`. For another address on a domain
+     verified in Resend, add the secret `MAIL_FROM` the same way, such as `Clokrix
+     <billing@example.com>`.
+   - **Exports without IGST:** file a Letter of Undertaking for the financial year (GST portal →
+     Services → User Services → Furnish Letter of Undertaking), then put its ARN in
+     `licence/wrangler.jsonc` as `"GST_LUT": "2026-27:<ARN>"`, and deploy. Do it again each
+     April.
+   - **Try it** under Test keys: buy with a test card, and the TEST invoice comes to the email
+     given, with a copy to the contact email.
 7. **Release:** on "release 2.5.0", as before.
 
 The checkout's code and tests are in `licence/`. CI runs its tests with Razorpay played by a

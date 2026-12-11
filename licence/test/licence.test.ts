@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createTestHarness, type TestHarness, type TestHarnessOptions } from 'wrangler';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deviceName } from '../src/rules';
+import { financialYear } from '../src/gst';
 
 const KEY_ID = 'rzp_test_clokrix';
 /** Razorpay's Live keys, as the checkout runs once Razorpay has checked the website. */
@@ -30,9 +31,36 @@ interface Pay {
   created_at?: number;
 }
 
+/** An email the checkout sent through the tests' own Resend. */
+interface Mail {
+  auth: string;
+  idem: string;
+  body: {
+    from: string;
+    to: string[];
+    bcc?: string[];
+    reply_to?: string;
+    subject: string;
+    text: string;
+    html: string;
+    attachments: Array<{ filename: string; content: string; content_type: string }>;
+  };
+}
+
 let server: TestHarness;
 let base: string;
 let rzp: Server;
+/** The tests' Resend: it takes every email, or refuses them all while `mailDown` is set. */
+let mailServer: Server;
+let mailApi = '';
+const mails: Mail[] = [];
+let mailDown = false;
+/** Every email asked to be sent, taken or not. */
+let mailTries = 0;
+/** The seller's GSTIN (the owner's), and how invoices are emailed in the tests. */
+const GSTIN = '23AAHCJ6800H1ZS';
+const mailVars = () => ({ GSTIN, MAIL_API: mailApi, MAIL_FROM: 'Clokrix <billing@example.test>' });
+const MAIL_KEY = { MAIL_API_KEY: 'test-mail-key' };
 const orders: Array<{ id: string; body: { amount: number; currency: string; notes: Record<string, string> } }> = [];
 const payments = new Map<string, Pay>();
 let captured = 0;
@@ -107,6 +135,21 @@ beforeAll(async () => {
   await new Promise<void>((done) => rzp.listen(0, '127.0.0.1', done));
   const addr = rzp.address();
   api = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+  mailServer = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const send = (status: number, v: unknown) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(v));
+      if (req.method !== 'POST' || req.url !== '/emails') return send(404, { error: 'not-found' });
+      mailTries++;
+      if (mailDown) return send(500, { error: 'down' });
+      mails.push({ auth: String(req.headers.authorization), idem: String(req.headers['idempotency-key']), body: JSON.parse(Buffer.concat(chunks).toString()) });
+      send(200, { id: `mail_${mails.length}` });
+    });
+  });
+  await new Promise<void>((done) => mailServer.listen(0, '127.0.0.1', done));
+  const mailAddr = mailServer.address();
+  mailApi = `http://127.0.0.1:${typeof mailAddr === 'object' && mailAddr ? mailAddr.port : 0}`;
   const pair = (await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as webcrypto.CryptoKeyPair;
   publicKey = pair.publicKey;
   pkcs8 = Buffer.from(await webcrypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
@@ -117,7 +160,24 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.close();
   rzp.close();
+  mailServer.close();
 });
+
+/** Until `ok()` holds, for up to 10 seconds. */
+async function until(ok: () => boolean | Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    if (await ok()) return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error('waited 10 seconds');
+}
+
+/** The first email to `to` sent since `before` emails, once it comes. */
+async function mailTo(to: string, before: number): Promise<Mail> {
+  let m: Mail | undefined;
+  await until(() => !!(m = mails.slice(before).find((x) => x.body.to.includes(to))));
+  return m!;
+}
 
 /** Each test comes from its own address, so the limit on requests is its own. */
 let addresses = 0;
@@ -131,9 +191,15 @@ const sign = (secret: string, text: string) => createHmac('sha256', secret).upda
 
 /** The buyer's name, as the checkout page sends it (constructed). */
 const BUYER = 'A Buyer';
+/** Who the invoice is for, as the checkout page sends it (constructed): a buyer abroad. */
+const BILL = { email: 'buyer@example.test', country: 'US', address: '1 Test Street\nSpringfield' };
 
-async function order(claim: string | null, ip = from(), name: string = BUYER): Promise<string> {
-  const res = await fetch(`${base}/order`, { method: 'POST', headers: { ...ip, 'Content-Type': 'application/json' }, body: JSON.stringify({ c: claim, name }) });
+async function order(claim: string | null, ip = from(), name: string = BUYER, bill: Record<string, unknown> = BILL): Promise<string> {
+  const res = await fetch(`${base}/order`, {
+    method: 'POST',
+    headers: { ...ip, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ c: claim, name, ...bill }),
+  });
   expect(res.status).toBe(200);
   return ((await res.json()) as { order_id: string }).order_id;
 }
@@ -203,6 +269,28 @@ describe('the checkout page', () => {
     // Cleaned as kept: control characters out, at most 80 characters.
     const id = await order(null, from(), ' Asha\u0007 Rao ' + 'x'.repeat(200));
     expect(orders.find((o) => o.id === id)!.body.notes.name).toBe('Asha Rao ' + 'x'.repeat(71));
+  });
+
+  it('asks who the invoice is for: the country, the connection\'s first, and in India the state or a GSTIN', async () => {
+    const at = (country: string) => ({ ...from(), 'CF-IPCountry': country });
+    const us = await (await fetch(`${base}/buy`, { headers: at('US') })).text();
+    expect(us).toContain('<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>');
+    expect(us).toContain('<option value="US" selected>United States</option>');
+    expect(us).toContain('<option value="IN">India</option>');
+    expect(us).toContain('<option value="23">Madhya Pradesh</option>');
+    expect(us).toContain('<input id="gstin" name="gstin"');
+    expect(us).toContain('<textarea id="address" name="address"');
+    // A buyer in India pays in rupees: the page says so, and Pay waits.
+    expect(us).toContain('In India, Clokrix Pro is ₹10,000, GST included:');
+    const india = await (await fetch(`${base}/buy`, { headers: at('IN') })).text();
+    expect(india).toContain('<option value="IN" selected>India</option>');
+    // Not known (XX, as Cloudflare says it): chosen by the buyer, or India in rupees.
+    const none = await (await fetch(`${base}/buy`, { headers: at('XX') })).text();
+    expect(none).toContain('<option value="" selected>Choose your country</option>');
+    expect(await (await fetch(`${base}/buy?cur=inr`, { headers: at('XX') })).text()).toContain('<option value="IN" selected>India</option>');
+    const inline = [...india.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
+    expect(inline.length).toBe(1);
+    for (const s of inline) expect(() => new Function(s)).not.toThrow();
   });
 
   it('refuses a code that is not one of the app\'s', async () => {
@@ -390,7 +478,11 @@ describe('the price: ₹10,000 in India, $100 elsewhere', () => {
 
   it('makes the order in the currency the page shows, or by the country when none is sent', async () => {
     const make = async (body: unknown, country: string) => {
-      const res = await fetch(`${base}/order`, { method: 'POST', headers: { ...at(country), 'Content-Type': 'application/json' }, body: JSON.stringify({ name: BUYER, ...(body as object) }) });
+      const res = await fetch(`${base}/order`, {
+        method: 'POST',
+        headers: { ...at(country), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: BUYER, ...BILL, ...(body as object) }),
+      });
       expect(res.status).toBe(200);
       const id = ((await res.json()) as { order_id: string }).order_id;
       return orders.find((o) => o.id === id)!.body;
@@ -1229,6 +1321,71 @@ describe('the key page (2.5.5)', () => {
     }
   });
 
+  it('shows each sold key\'s invoice, gives its PDF, and emails it again when the first try failed', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    try {
+      // Resend down when it is bought: the try fails, and is kept.
+      mailDown = true;
+      const tries = mailTries;
+      const bill = { cur: 'INR', email: 'meera@example.test', country: 'IN', state: '33', address: '4 Example Street\nChennai' };
+      const p = payment(await order(null, from(), 'Meera Iyer', bill), { amount: 1000000, currency: 'INR' });
+      const key = keyIn(await (await paid(p)).text())!;
+      await until(() => mailTries > tries);
+      mailDown = false;
+      let seen = await signedInData(owner);
+      await until(async () => {
+        if ((rowOf(seen.body, key).invoice as { tries: number }).tries > 0) return true;
+        seen = await post('/dashboard/data', passOf(seen.body));
+        return false;
+      });
+      const row = rowOf(seen.body, key);
+      expect(row.invoice).toMatchObject({
+        mailed: null,
+        tries: 1,
+        bill: { name: 'Meera Iyer', email: 'meera@example.test', country: 'IN', state: '33', address: '4 Example Street\nChennai' },
+        currency: 'INR',
+        total: 1000000,
+        taxable: 847458,
+        cgst: 0,
+        sgst: 0,
+        igst: 152542,
+        placeOfSupply: '33',
+        treatment: 'inter',
+      });
+      const number = (row.invoice as { number: string }).number;
+
+      const pdf = await post('/dashboard/invoice', { ...passOf(seen.body), lic: row.lic });
+      expect(pdf.status).toBe(200);
+      expect(pdf.body.name).toBe(`${number.replace(/\//g, '-')}.pdf`);
+      expect(Buffer.from(pdf.body.pdf as string, 'base64').toString('latin1')).toContain(`(${number}) Tj`);
+
+      const before = mails.length;
+      const again = await post('/dashboard/mail', { ...passOf(pdf.body), lic: row.lic });
+      expect(again.status).toBe(200);
+      expect((again.body.row as Row).invoice).toMatchObject({ number, tries: 1 });
+      expect(((again.body.row as Row).invoice as { mailed: number }).mailed).toBeGreaterThan(0);
+      const mail = await mailTo('meera@example.test', before);
+      expect(mail.idem).toMatch(new RegExp(`^invoice/${number}/again/\\d+$`));
+      expect(mail.body.text).toContain(`Your key: ${key}`);
+
+      // Not without a pass, nor for a key with no invoice.
+      expect((await post('/dashboard/invoice', { pass: 'x', by: owner.id, at: 1, lic: row.lic })).status).toBe(403);
+      const plain = (seen.body.keys as Row[]).find((k) => !k.invoice)!;
+      const none = await post('/dashboard/invoice', { ...passOf(again.body), lic: plain.lic });
+      expect(none.status).toBe(404);
+      expect(none.body.error).toBe('no-invoice');
+
+      // Without Resend's key, it says so.
+      await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH });
+      const off = await post('/dashboard/mail', { ...passOf(none.body), lic: row.lic });
+      expect(off.status).toBe(503);
+      expect(off.body.error).toBe('no-mail');
+    } finally {
+      mailDown = false;
+      await restart();
+    }
+  });
+
   it('starts setup again under a new passphrase: the old device then gives nothing', async () => {
     const next = { KEY_PAGE_PASSPHRASE: 'another passphrase for the tests' };
     await restart(KEY_ID, {}, next);
@@ -1304,5 +1461,186 @@ describe('keys bought under Razorpay\'s Test keys', () => {
     } finally {
       await restart();
     }
+  });
+});
+
+describe('tax invoices (the owner, 2026-12-11)', () => {
+  const fy = financialYear(Math.floor(Date.now() / 1000)).slice(2);
+  const pdfOf = (m: Mail) => Buffer.from(m.body.attachments[0]!.content, 'base64').toString('latin1');
+  /** The PDF's strings, as Helvetica draws them, without their escapes. */
+  const textOf = (m: Mail) => [...pdfOf(m).matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((x) => x[1]!.replace(/\\(.)/g, '$1'));
+  const INR = { amount: 1000000, currency: 'INR' };
+
+  /** A key bought, its page and its email: by the buyer `bill` describes (with `cur`), at the
+   * price in its currency. */
+  async function buy(name: string, bill: Record<string, unknown>, x: Partial<Pay> = {}) {
+    const before = mails.length;
+    const p = payment(await order(null, from(), name, bill), bill.cur === 'INR' ? { ...INR, ...x } : x);
+    const res = await paid(p);
+    expect(res.status).toBe(200);
+    const page = await res.text();
+    return { p, page, key: keyIn(page)!, mail: await mailTo(bill.email as string, before) };
+  }
+
+  beforeAll(() => restart(LIVE_KEY_ID, mailVars(), MAIL_KEY));
+  afterAll(() => restart());
+
+  it('in the seller\'s own state: CGST and SGST, emailed with the PDF and the key', async () => {
+    const { page, key, mail, p } = await buy('Asha Verma', { cur: 'INR', email: 'asha@example.test', country: 'IN', state: '23' });
+    expect(page).toContain('Your tax invoice, with this key, is on its way to asha@example.test');
+    const number = /CLX\/\d\d-\d\d\/\d{5}/.exec(mail.body.subject)![0];
+    expect(number.startsWith(`CLX/${fy}/`)).toBe(true);
+    expect(mail.auth).toBe('Bearer test-mail-key');
+    expect(mail.idem).toBe(`invoice/${number}`);
+    expect(mail.body).toMatchObject({
+      from: 'Clokrix <billing@example.test>',
+      to: ['asha@example.test'],
+      bcc: ['help@example.test'],
+      reply_to: 'help@example.test',
+      subject: `Your Clokrix Pro invoice ${number}`,
+    });
+    expect(mail.body.text).toContain(`Your key: ${key}`);
+    expect(mail.body.html).toContain(key);
+    expect(mail.body.attachments.map((a) => [a.filename, a.content_type])).toEqual([[`${number.replace(/\//g, '-')}.pdf`, 'application/pdf']]);
+    expect(pdfOf(mail).startsWith('%PDF-1.4')).toBe(true);
+    const text = textOf(mail);
+    for (const s of [
+      'TAX INVOICE',
+      'Test Seller',
+      `GSTIN: ${GSTIN}`,
+      '23 - Madhya Pradesh',
+      number,
+      p.id,
+      p.order_id,
+      'Asha Verma',
+      'CGST @ 9%',
+      'SGST @ 9%',
+      '762.71',
+      '8,474.58',
+      '10,000.00',
+      'Total (INR)',
+      'Amount in words: Indian Rupees Ten Thousand Only',
+    ])
+      expect(text).toContain(s);
+    // The seller's address, line by line, as the website shows it.
+    expect(text).toContain('1 <Test> Road');
+    expect(text.join(' ')).not.toMatch(/IGST|EXPORT/);
+  });
+
+  it('in another state: IGST there; a business with its GSTIN, its name and address', async () => {
+    const other = (await buy('Ravi K', { cur: 'INR', email: 'ravi@example.test', country: 'IN', state: '27' })).mail;
+    expect(textOf(other)).toEqual(expect.arrayContaining(['27 - Maharashtra', 'IGST @ 18%', '1,525.42', '8,474.58']));
+    expect(textOf(other)).not.toContain('CGST @ 9%');
+
+    const business = (
+      await buy('Meera Iyer', {
+        cur: 'INR',
+        email: 'accounts@example.test',
+        country: 'IN',
+        state: '27',
+        gstin: '29aahcj6800h1zg',
+        business: 'Example Traders LLP',
+        address: '12 Example Lane\nBengaluru 560001',
+      })
+    ).mail;
+    expect(textOf(business)).toEqual(
+      expect.arrayContaining(['Example Traders LLP', 'Attn: Meera Iyer', '12 Example Lane', 'Bengaluru 560001', 'GSTIN: 29AAHCJ6800H1ZG', '29 - Karnataka', 'IGST @ 18%']),
+    );
+  });
+
+  it('abroad in dollars: an export, with IGST paid without a Letter of Undertaking, none with this year\'s', async () => {
+    const paidIgst = (await buy('Jo Smith', { cur: 'USD', email: 'jo@example.test', country: 'GB', address: '1 Example Street\nLondon' })).mail;
+    expect(textOf(paidIgst)).toEqual(
+      expect.arrayContaining(['SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX', '96 - Outside India', 'IGST @ 18%', '15.25', '84.75', '100.00', 'Country: United Kingdom']),
+    );
+    await restart(LIVE_KEY_ID, { ...mailVars(), GST_LUT: `20${fy}:AD2304260000000` }, MAIL_KEY);
+    const lut = (await buy('Jo Smith', { cur: 'USD', email: 'jo2@example.test', country: 'DE', address: 'Beispielweg 1\nBerlin' })).mail;
+    const text = textOf(lut);
+    expect(text).toEqual(
+      expect.arrayContaining([
+        'IGST @ 0%',
+        'Letter of Undertaking ARN: AD2304260000000.',
+        'Country of destination: Germany.',
+        'Amount in words: US Dollars One Hundred Only',
+      ]),
+    );
+    expect(text.join(' ')).toContain('SUPPLY MEANT FOR EXPORT UNDER BOND OR LETTER OF UNDERTAKING');
+    // In rupees, from abroad: not an export, so IGST, with or without one.
+    const rupees = (await buy('Jo Smith', { cur: 'INR', email: 'jo3@example.test', country: 'NP', address: 'Example Marg 1\nKathmandu' })).mail;
+    expect(textOf(rupees)).toEqual(expect.arrayContaining(['IGST @ 18%', '1,525.42', '96 - Outside India', 'Country: Nepal']));
+    expect(textOf(rupees).join(' ')).not.toContain('EXPORT');
+    await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+  });
+
+  it('checks the billing details before Razorpay makes an order', async () => {
+    const before = orders.length;
+    const send = (bill: Record<string, unknown>) => post('/order', { c: null, name: BUYER, ...bill });
+    const india = { cur: 'INR', email: 'a@example.test', country: 'IN', state: '27' };
+    expect(await send({ ...BILL, email: 'not an email' })).toEqual({ status: 400, body: { error: 'email' } });
+    expect(await send({ ...BILL, country: '' })).toEqual({ status: 400, body: { error: 'country' } });
+    expect(await send({ ...BILL, address: '' })).toEqual({ status: 400, body: { error: 'address' } });
+    expect(await send({ ...india, cur: 'USD' })).toEqual({ status: 400, body: { error: 'currency' } });
+    expect(await send({ ...india, state: '' })).toEqual({ status: 400, body: { error: 'state' } });
+    expect(await send({ ...india, gstin: '29AAHCJ6800H1ZQ' })).toEqual({ status: 400, body: { error: 'gstin' } });
+    expect(await send({ ...india, gstin: '29AAHCJ6800H1ZG' })).toEqual({ status: 400, body: { error: 'business' } });
+    expect(orders.length).toBe(before);
+  });
+
+  it('makes one invoice for a payment the page and the webhook both bring, numbered on from the last', async () => {
+    const first = await buy('Asha Verma', { cur: 'INR', email: 'one@example.test', country: 'IN', state: '07' });
+    const n1 = Number(first.mail.body.subject.slice(-5));
+    const before = mails.length;
+    const c = claimCode();
+    const p = payment(await order(c, from(), BUYER, { cur: 'INR', email: 'two@example.test', country: 'IN', state: '07' }), INR);
+    expect((await webhook({ event: 'payment.captured', payload: { payment: { entity: p } } })).status).toBe(200);
+    expect((await paid(p)).status).toBe(200);
+    const second = await mailTo('two@example.test', before);
+    expect(Number(second.body.subject.slice(-5))).toBe(n1 + 1);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(mails.slice(before).filter((m) => m.body.to.includes('two@example.test')).length).toBe(1);
+  });
+
+  it('under Test keys: its own series, and it says no tax is due on it', async () => {
+    await restart(KEY_ID, mailVars(), MAIL_KEY);
+    try {
+      const { mail } = await buy('Asha Verma', { cur: 'INR', email: 'test@example.test', country: 'IN', state: '23' });
+      expect(mail.body.subject).toMatch(new RegExp(`^Clokrix Pro test payment TEST/${fy}/\\d{5}$`));
+      expect(mail.body.text).toContain('nothing was charged');
+      expect(textOf(mail)).toEqual(expect.arrayContaining(['TEST PAYMENT: NOT A TAX INVOICE']));
+      expect(textOf(mail).join(' ')).toContain('no tax is due on it');
+    } finally {
+      await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+    }
+  });
+
+  it('none without the seller\'s GSTIN; made, but not emailed, without Resend\'s key', async () => {
+    await restart(LIVE_KEY_ID, { ...mailVars(), GSTIN: '' }, MAIL_KEY);
+    try {
+      const before = mailTries;
+      const p = payment(await order(null, from(), BUYER, { cur: 'INR', email: 'none@example.test', country: 'IN', state: '23' }), INR);
+      const page = await (await paid(p)).text();
+      expect(page).toContain('Razorpay emails you a receipt.');
+      await restart(LIVE_KEY_ID, mailVars());
+      const q = payment(await order(null, from(), BUYER, { cur: 'INR', email: 'nokey@example.test', country: 'IN', state: '23' }), INR);
+      expect(await (await paid(q)).text()).toContain('Razorpay emails you a receipt.');
+      await new Promise((done) => setTimeout(done, 500));
+      expect(mailTries).toBe(before);
+      const ledger = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+      const lic = (k: string) => `(SELECT lic FROM licences WHERE payment = '${k}')`;
+      expect(await ledger.exec(`SELECT count(*) AS n FROM invoices WHERE lic = ${lic(p.id)}`)).toEqual([{ n: 0 }]);
+      expect(await ledger.exec(`SELECT mailed, tries FROM invoices WHERE lic = ${lic(q.id)}`)).toEqual([{ mailed: null, tries: 0 }]);
+    } finally {
+      await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+    }
+  });
+
+  it('keeps an order\'s billing details only until its invoice, or 7 days if never paid', async () => {
+    const ledger = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    const unpaid = await order(null, from(), BUYER, { cur: 'INR', email: 'later@example.test', country: 'IN', state: '23' });
+    expect(((await ledger.exec('SELECT bill FROM orders WHERE id = ?', unpaid)) as Array<{ bill: string }>)[0]!.bill).toContain('later@example.test');
+    await ledger.exec('UPDATE orders SET created = created - 8 * 86400 WHERE id = ?', unpaid);
+    const done = await buy('Asha Verma', { cur: 'INR', email: 'kept@example.test', country: 'IN', state: '23' });
+    expect(await ledger.exec('SELECT bill FROM orders WHERE id = ?', unpaid)).toEqual([{ bill: null }]);
+    expect(await ledger.exec('SELECT bill FROM orders WHERE id = ?', done.p.order_id)).toEqual([{ bill: null }]);
   });
 });

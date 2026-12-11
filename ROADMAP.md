@@ -6545,6 +6545,58 @@ What it shows, and why:
 - [ ] **The owner, on the iPhone**: start steering, turn the phone sideways (its top to the
       left): the wheel reads upright, nothing under the clock, level is straight on.
 
+### Tax invoices (GST), from the checkout
+
+The owner, 2026-12-11:
+
+> Urgent:
+> GST: 23AAHCJ6800H1ZS, SAC code: 998313, invoice format and export treatment make them ASAP.
+> When the purchase is made the mail should be sent to the buyer with the attach invoice.
+
+The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoices has it all.
+
+- [x] **The rules** (`gst.ts`): GST at 18%, taken out of the price, never added. CGST 9% + SGST
+      9% in Madhya Pradesh (the GSTIN's state), IGST 18% elsewhere in India, by the buyer's
+      state or their GSTIN's. Abroad in dollars, an export of services: no IGST under a Letter
+      of Undertaking for that financial year (`GST_LUT`), else IGST 18%, refundable. Abroad in
+      rupees, not an export, so IGST 18%. CGST and SGST always equal; every split adds up to
+      what was paid. A GSTIN is checked, its check character too.
+- [x] **The checkout asks who the invoice is for**: the email, the country (the connection's
+      first), and in India the state (a business: its GSTIN, legal name and address), only in
+      rupees; elsewhere, the address. Checked again by `/order` before Razorpay makes an order.
+- [x] **The invoice** (`pdf.ts`): one A4 PDF, written without a library, in the viewer's
+      Helvetica. Numbered CLX/26-27/00001 through each financial year, TEST/… for Test keys
+      ("Test payment: not a tax invoice"). Seller and buyer, SAC 998313, place of supply, reverse
+      charge, taxable value, each tax, total, the amount and tax in words, and an export's
+      endorsement, ARN and country of destination. Kept in the ledger as issued.
+- [x] **The email** (`mail.ts`), through Resend's API, seconds after the payment, from the
+      ledger's alarm: the PDF attached, and the key. A copy to the seller, replies to them. A
+      failed send is tried 5 more times over about 16 hours, each named so Resend never sends
+      one twice. The page with the key says where the invoice went.
+- [x] **The dashboard**: each sold key's invoice number and whether it was emailed; Invoice (the
+      PDF) and Email invoice; Export CSV with each invoice's GST figures, for the returns.
+- [x] **The website**: terms (GST included in India, no tax added elsewhere, the invoice
+      emailed), delivery, privacy (invoices kept as the law asks, unpaid orders' billing details
+      deleted after 7 days, Resend named), and the GSTIN on the contact page.
+- [x] **Tests**: `gst.test.ts` (16: GSTINs, every treatment and its rounding, financial years,
+      Indian grouping and words, the billing checks, the PDF's structure and words, the email);
+      the checkout's suite (71 in all), in workerd with stand-ins for Razorpay and Resend: each
+      treatment's PDF as emailed, a business, a Letter of Undertaking, one invoice for a payment
+      both the page and the webhook bring, numbers in order, Test keys, no GSTIN, no mail key,
+      a failed send shown and sent again from the dashboard, billing details forgotten.
+- [x] **Locally**: the checkout's types and tests; the form in Chromium at 1280 and 390 px, in
+      both themes, with axe (nothing found) and no sideways scroll; its rules (India, a GSTIN,
+      the dollar page) clicked through; sample invoices rendered and read.
+- [ ] **CI.**
+- [ ] **The owner: Resend**: an account, the website's host verified there, and its key as the
+      Worker's secret `MAIL_API_KEY` (docs/pro.md → Setting it up, step 7). Until then invoices
+      are made and shown on the dashboard, but not emailed.
+- [ ] **The owner: a Letter of Undertaking** for 2026-27, its ARN for `GST_LUT`. Until then an
+      export pays IGST 18% out of the $100.
+- [ ] **Deploy the checkout**, on the owner's go.
+- [ ] **The owner's accountant** checks the SAC, the rate and the treatments.
+- Not done: credit notes on refunds; invoices for keys sold before; e-invoices (IRN).
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

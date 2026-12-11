@@ -4,6 +4,7 @@
 // elsewhere is Razorpay's.
 
 import { PRICES, REFUND_DAYS, shownPrice, type Currency } from './rules';
+import { STATES } from './gst';
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -52,9 +53,13 @@ const STYLE = `
   .after { margin-top: 12px; }
   .err { color: #d14343; }
   label { display: block; margin: 0 0 6px; font-weight: 600; }
-  input { width: 100%; margin: 0 0 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent;
-    color: var(--text); font: inherit; }
-  input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  input, select, textarea { width: 100%; margin: 0 0 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: transparent; color: var(--text); font: inherit; }
+  textarea { resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  label .muted { font-weight: 400; }
+  details { margin: 0 0 14px; }
+  summary { margin: 0 0 10px; color: var(--accent); cursor: pointer; border-radius: 4px; }
   address { font-style: normal; white-space: pre-line; }
   footer { width: min(46rem, 100%); text-align: center; color: var(--muted); font-size: 0.85rem; }
   footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-bottom: 4px; }
@@ -142,9 +147,19 @@ function buyIn(currency: Currency, claim: string | null): string {
 }
 
 /** The page that takes the payment, at the price in `currency` (₹ for a buyer in India, $ for the
- * rest; each can pay the other instead). Pay makes the order (`/order`) and opens Razorpay's
- * checkout; once paid, the checkout's answer comes here (`/paid`) as a form, and the key shows. */
-export function checkoutPage(o: { nonce: string; seller: string; keyId: string; claim: string | null; currency: Currency }): string {
+ * rest; each can pay the other instead). It asks who the tax invoice is for (gst.ts): the country
+ * (`country` first, the connection's), the state in India, a business's GSTIN, and the address.
+ * Pay makes the order (`/order`) and opens Razorpay's checkout; once paid, the checkout's answer
+ * comes here (`/paid`) as a form, and the key shows. */
+export function checkoutPage(o: {
+  nonce: string;
+  seller: string;
+  keyId: string;
+  claim: string | null;
+  currency: Currency;
+  country: string | null;
+  countries: Array<[string, string]>;
+}): string {
   const p = PRICES[o.currency];
   const price = shownPrice(o.currency);
   const options = { key: o.keyId, amount: p.amount, currency: p.currency, name: o.seller, description: 'Clokrix Pro: lifetime, one PC' };
@@ -152,6 +167,18 @@ export function checkoutPage(o: { nonce: string; seller: string; keyId: string; 
     o.currency === 'INR'
       ? `<a href="${esc(buyIn('USD', o.claim))}">Not in India? Pay ${shownPrice('USD')} instead.</a>`
       : `<a href="${esc(buyIn('INR', o.claim))}">In India? Pay ${shownPrice('INR')} instead.</a>`;
+  // The connection's country first; in rupees, India if it is not known.
+  const here = o.country ?? (o.currency === 'INR' ? 'IN' : '');
+  const countryOptions = [`<option value=""${here ? '' : ' selected'}>Choose your country</option>`]
+    .concat(o.countries.map(([c, name]) => `<option value="${c}"${c === here ? ' selected' : ''}>${esc(name)}</option>`))
+    .join('');
+  const stateOptions = ['<option value="">Choose your state</option>']
+    .concat(
+      Object.entries(STATES)
+        .sort((a, b) => a[1].localeCompare(b[1], 'en'))
+        .map(([code, name]) => `<option value="${code}">${esc(name)}</option>`),
+    )
+    .join('');
   return page({
     title: 'Clokrix Pro',
     seller: o.seller,
@@ -170,6 +197,25 @@ export function checkoutPage(o: { nonce: string; seller: string; keyId: string; 
 </form>
 <label for="name">Your name</label>
 <input id="name" name="name" autocomplete="name" maxlength="80" required>
+<label for="email">Email <span class="muted">(your invoice and key come here)</span></label>
+<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+<label for="country">Country</label>
+<select id="country" name="country" autocomplete="country" required>${countryOptions}</select>
+<div id="india">
+<label for="state">State</label>
+<select id="state" name="state">${stateOptions}</select>
+</div>
+<label for="address">Billing address <span id="optional" class="muted">(optional)</span></label>
+<textarea id="address" name="address" autocomplete="street-address" rows="3" maxlength="300"></textarea>
+<details id="business-box">
+<summary>Buying for a business registered for GST?</summary>
+<label for="gstin">GSTIN</label>
+<input id="gstin" name="gstin" maxlength="15" autocapitalize="characters" spellcheck="false" autocomplete="off">
+<label for="business">The business's legal name</label>
+<input id="business" name="business" autocomplete="organization" maxlength="120">
+</details>
+<p id="rupees" class="muted" hidden>In India, Clokrix Pro is ${shownPrice('INR')}, GST included:
+<a href="${esc(buyIn('INR', o.claim))}">pay in rupees</a>.</p>
 <button id="pay" type="button">Pay ${price}</button>
 <p class="muted after">${o.claim ? 'Clokrix turns Pro on by itself once you have paid. ' : ''}Sold by ${esc(o.seller)}; Razorpay
 takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a></p>
@@ -177,11 +223,47 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
 <p id="err" class="err" role="alert"></p>
 <script nonce="${o.nonce}" src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script nonce="${o.nonce}">
+// Its names its own, apart from those of Razorpay's script.
+(() => {
   const options = ${JSON.stringify(options).replace(/</g, '\\u003c')};
   const claim = ${JSON.stringify(o.claim)};
   const cur = ${JSON.stringify(o.currency)};
   const pay = document.getElementById('pay');
   const err = document.getElementById('err');
+  const $ = (id) => document.getElementById(id);
+  // In India: the state, a business's GSTIN, and only in rupees. Elsewhere: the address, which an
+  // export invoice must show.
+  function sync() {
+    const india = $('country').value === 'IN';
+    $('india').hidden = !india;
+    $('business-box').hidden = !india;
+    $('state').required = india && !$('gstin').value.trim();
+    $('address').required = !india || !!$('gstin').value.trim();
+    $('optional').hidden = $('address').required;
+    $('rupees').hidden = !(india && cur !== 'INR');
+    pay.disabled = india && cur !== 'INR';
+  }
+  $('country').addEventListener('change', sync);
+  $('gstin').addEventListener('input', sync);
+  sync();
+  const said = {
+    name: 'Type your name first.',
+    email: 'Type the email your invoice and key should go to.',
+    country: 'Choose your country.',
+    state: 'Choose your state.',
+    gstin: 'That GSTIN is not right: check it, or leave it empty.',
+    business: 'Type the legal name of the business, as its GSTIN has it.',
+    address: 'Type your billing address: the invoice shows it.',
+    currency: 'In India, pay in rupees.',
+  };
+  const field = { name: 'name', email: 'email', country: 'country', state: 'state', gstin: 'gstin', business: 'business', address: 'address' };
+  function wrong(code) {
+    err.textContent = said[code] || 'The payment could not start. Try again in a moment.';
+    if (field[code]) {
+      if (code === 'gstin' || code === 'business') $('business-box').open = true;
+      $(field[code]).focus();
+    }
+  }
   options.handler = (r) => {
     const f = document.getElementById('paid');
     for (const k of ['razorpay_payment_id', 'razorpay_order_id', 'razorpay_signature']) f.elements[k].value = r[k];
@@ -190,11 +272,33 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
   options.modal = { confirm_close: true, ondismiss: () => (pay.disabled = false) };
   pay.addEventListener('click', async () => {
     err.textContent = '';
-    // Whose key it is, for the seller: Razorpay keeps it with the order (2.6).
-    const name = document.getElementById('name').value.trim();
-    if (!name) {
-      err.textContent = 'Type your name first.';
-      document.getElementById('name').focus();
+    // Whose key it is, for the seller: Razorpay keeps it with the order (2.6). And who the
+    // invoice is for.
+    const name = $('name').value.trim();
+    const india = $('country').value === 'IN';
+    const bill = {
+      email: $('email').value.trim(),
+      country: $('country').value,
+      state: india ? $('state').value : '',
+      gstin: india ? $('gstin').value.trim() : '',
+      business: india ? $('business').value.trim() : '',
+      address: $('address').value.trim(),
+    };
+    const missing = !name
+      ? 'name'
+      : !bill.email || !$('email').checkValidity()
+        ? 'email'
+        : !bill.country
+          ? 'country'
+          : india && !bill.gstin && !bill.state
+            ? 'state'
+            : bill.gstin && !bill.business
+              ? 'business'
+              : $('address').required && !bill.address
+                ? 'address'
+                : null;
+    if (missing) {
+      wrong(missing);
       return;
     }
     if (typeof Razorpay === 'undefined') {
@@ -203,13 +307,18 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
     }
     pay.disabled = true;
     try {
-      const res = await fetch('/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c: claim, cur, name }) });
-      if (!res.ok) throw new Error(String(res.status));
-      options.order_id = (await res.json()).order_id;
-      options.prefill = { name };
+      const res = await fetch('/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ c: claim, cur, name }, bill)),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(String(res.status)), { code: j.error });
+      options.order_id = j.order_id;
+      options.prefill = { name, email: bill.email };
       options.notes = { name };
-    } catch {
-      err.textContent = 'The payment could not start. Try again in a moment.';
+    } catch (x) {
+      wrong(x && x.code);
       pay.disabled = false;
       return;
     }
@@ -219,12 +328,13 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
     });
     rzp.open();
   });
+})();
 </script>`,
   });
 }
 
-/** The key, once paid. */
-export function paidPage(o: { nonce: string; seller: string; key: string; fromApp: boolean }): string {
+/** The key, once paid; and where its tax invoice is emailed, when it is (mail.ts). */
+export function paidPage(o: { nonce: string; seller: string; key: string; fromApp: boolean; mailedTo?: string | null }): string {
   return page({
     title: 'Clokrix Pro: your key',
     seller: o.seller,
@@ -233,7 +343,11 @@ export function paidPage(o: { nonce: string; seller: string; key: string; fromAp
 <p>${o.fromApp ? 'Clokrix turns Pro on by itself in a moment. ' : ''}Your key:</p>
 <code class="key">${esc(o.key)}</code>
 <p class="muted">Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to
-another PC. In Clokrix: Settings → Clokrix Pro → Enter key. Razorpay emails you a receipt.</p>`,
+another PC. In Clokrix: Settings → Clokrix Pro → Enter key. ${
+      o.mailedTo
+        ? `Your tax invoice, with this key, is on its way to ${esc(o.mailedTo)}; Razorpay emails a receipt too.`
+        : 'Razorpay emails you a receipt.'
+    }</p>`,
   });
 }
 

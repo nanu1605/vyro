@@ -14,6 +14,8 @@ export interface Seller {
   email?: string;
   phone?: string;
   address?: string;
+  /** The seller's GSTIN, which its tax invoices carry. */
+  gstin?: string;
 }
 
 /** The newest installer, from this website (downloads.ts). */
@@ -79,7 +81,9 @@ You can move it to another PC once every ${MOVE_DAYS} days, in Clokrix (Settings
 <h2>Price and payment</h2>
 <p>Clokrix Pro costs ${BOTH} (in US dollars), paid once. There is no subscription and nothing
 renews. The payment page shows the price for where you are, and lets you pay the other instead.
-Razorpay takes the payment and emails you a receipt. The price is shown before you pay.</p>
+In India the price includes GST at 18%; elsewhere it is the whole price, with no tax added to it.
+Razorpay takes the payment and emails you a receipt, and we email you a tax invoice with your key.
+The price is shown before you pay.</p>
 <h2>Trying it first</h2>
 <p>Every PC gets Pro free for 7 days from Clokrix's first start, with no card needed, so you can check that Clokrix
 works on your PC before you buy.</p>
@@ -108,11 +112,18 @@ function privacy(s: Seller): string {
 <h2>What we keep</h2>
 <ul>
   <li>For each purchase: Razorpay's order and payment ids, the key, what was paid and when.</li>
+  <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
+  (country, state in India, address, and a business's name and GSTIN). Indian law has us keep invoices with our
+  accounts, so we keep them as long as it requires. Billing details given for a purchase never paid are deleted
+  after 7 days.</li>
   <li>For each key: the PC it is on, as a one-way hash of Windows' installation id (never the id itself), when it
   was turned on or moved and when it last checked in, and what the app says of that PC (below).</li>
 </ul>
-<p>We keep nothing else about you here: no email, phone, address or card details. The name you give when you buy
-goes to Razorpay with your order, not here.</p>
+<p>We keep nothing else about you here: no phone or card details. The name you give when you buy also goes to
+Razorpay with your order.</p>
+<h2>Who sends our emails</h2>
+<p>Your invoice and key are emailed to you through Resend, which sends our emails under its own privacy policy: it
+sees the email it sends.</p>
 <h2>What Razorpay keeps</h2>
 <p>Your name, and what you type into Razorpay's payment window (such as your email, phone and payment details), go to
 Razorpay, which takes the payment under its own privacy policy. We see your payment in our Razorpay account, to
@@ -153,7 +164,7 @@ function delivery(s: Seller): string {
 <ul>
   <li>Right after you pay, the page shows your key.</li>
   <li>If you opened Buy Pro from Clokrix, the app turns Pro on by itself within a minute.</li>
-  <li>Razorpay emails you a receipt.</li>
+  <li>We email you your key, with its tax invoice; Razorpay emails you a receipt.</li>
 </ul>
 <p>Clokrix itself is a free download, here: <a href="${DOWNLOAD}">Download for Windows</a>.</p>
 <h2>If the key did not come</h2>
@@ -168,6 +179,7 @@ function contact(s: Seller): string {
     s.address ? `<h2>Address</h2>\n<address>${esc(s.address)}</address>` : '',
     s.email ? `<h2>Email</h2>\n<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : '',
     s.phone ? `<h2>Phone</h2>\n<p><a href="tel:${esc(s.phone.replace(/[^+0-9]/g, ''))}">${esc(s.phone)}</a></p>` : '',
+    s.gstin ? `<h2>GSTIN</h2>\n<p>${esc(s.gstin)}</p>` : '',
     '<p class="muted">We answer within 2 working days. For a refund or a missing key, include the payment id from Razorpay\'s receipt.</p>',
   ];
   return `<h1>Contact</h1>\n${lines.filter(Boolean).join('\n')}`;

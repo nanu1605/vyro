@@ -145,6 +145,9 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'too-many': 'That was a lot at once: wait a moment, then try again.',
     state: 'That key had changed meanwhile: it shows as it is now.',
     'no-key': 'That key is not here any more.',
+    'no-invoice': 'That key has no invoice: it was given, or sold before invoices were made.',
+    'no-mail': 'Invoices cannot be emailed: the checkout has no mail key set (docs/pro.md).',
+    failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
 ${PASSKEY_SCRIPT}
   const IN_USE = ${IN_USE_DAYS * 86400};
@@ -187,7 +190,8 @@ ${PASSKEY_SCRIPT}
   const owner = (k) => {
     if (k.source === 'given') return { name: k.label ? 'Given to ' + k.label : 'Given (no name)', email: null, phone: null };
     const b = k.buyer || {};
-    return { name: b.name || k.label || null, email: b.email || null, phone: b.phone || null };
+    const bill = (k.invoice && k.invoice.bill) || {};
+    return { name: b.name || bill.name || k.label || null, email: b.email || bill.email || null, phone: b.phone || null };
   };
   const pcName = (k) => (k.about && k.about.name) || (k.pc ? 'PC ' + k.pc : '');
   const masked = (key) => key.slice(0, 5) + '…-' + key.slice(-5);
@@ -349,7 +353,8 @@ ${PASSKEY_SCRIPT}
     if (!q) return true;
     const o = owner(k);
     const a = k.about || {};
-    return [o.name, o.email, o.phone, k.label, k.key, k.pc, a.name, a.cpu, a.gpu, a.windows, a.app, k.payment, k.order]
+    const iv = k.invoice || {};
+    return [o.name, o.email, o.phone, k.label, k.key, k.pc, a.name, a.cpu, a.gpu, a.windows, a.app, k.payment, k.order, iv.number, (iv.bill || {}).gstin]
       .some((v) => v && String(v).toLowerCase().includes(q));
   }
 
@@ -395,6 +400,10 @@ ${PASSKEY_SCRIPT}
         const src = el('div');
         src.append(el('b', null, k.source === 'given' ? 'Given' : k.source === 'test' ? 'Test key' : k.amount && k.currency ? money(k.amount, k.currency) : 'Bought'));
         src.append(el('span', 'muted', day(k.issued)));
+        if (k.invoice) {
+          const iv = k.invoice;
+          src.append(el('span', 'muted', iv.number), el('span', 'muted', iv.mailed ? 'Emailed ' + day(iv.mailed) : iv.tries ? 'Email failed' : 'Not emailed yet'));
+        }
         const pc = el('div');
         if (k.pc) {
           pc.append(el('b', null, pcName(k)));
@@ -420,6 +429,7 @@ ${PASSKEY_SCRIPT}
         if (k.revokedBy === 'owner') tools.append(button('Restore', () => act('restore', k, {}, 'Restored: its PC is Pro again at its next check-in, or when the key is entered again.'), ''));
         if (k.pc) tools.append(button('Free from its PC', () => freeKey(k), ''));
         tools.append(button(k.label ? 'Rename' : 'Name', () => nameKey(k), ''));
+        if (k.invoice) tools.append(button('Invoice', () => invoiceOf(k), ''), button('Email invoice', () => mailInvoice(k), ''));
         tr.append(
           cell('Status', null, el('span', 'badge ' + s.tone, s.label)),
           cell('Owner', 'owner', who),
@@ -489,6 +499,34 @@ ${PASSKEY_SCRIPT}
     if (!confirm('Free the key of ' + nameOf(k) + ' from its PC? That PC turns Free at its next weekly check-in, and the key can then be entered on any PC.')) return;
     await act('free', k, {}, 'Freed: the key can be entered on any PC now.');
   }
+  function save(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  // A sold key's tax invoice, as the PDF its buyer got.
+  async function invoiceOf(k) {
+    let j;
+    try {
+      j = await api('/dashboard/invoice', Object.assign({}, pass, { lic: k.lic }));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    save(new Blob([Uint8Array.from(atob(j.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }), j.name);
+    done.textContent = 'Saved ' + j.name + '.';
+  }
+  async function mailInvoice(k) {
+    const iv = k.invoice;
+    if (!confirm('Email invoice ' + iv.number + ' to ' + iv.bill.email + ' again, with its key?')) return;
+    await act('mail', k, {}, 'Emailed to ' + iv.bill.email + '.');
+  }
   async function nameKey(k) {
     const label = prompt(k.source === 'given' ? 'Who was this key given to?' : 'A name for this key (shown when the buyer gave none):', k.label || '');
     if (label === null) return;
@@ -525,7 +563,9 @@ ${PASSKEY_SCRIPT}
   }
   function csv() {
     const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
-      'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded'];
+      'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded',
+      'Invoice', 'Invoice date', 'Billed to', 'Business', 'Buyer GSTIN', 'Country', 'State', 'Billing address', 'Place of supply', 'Tax treatment',
+      'Taxable value', 'CGST', 'SGST', 'IGST', 'Invoice total'];
     const bad = '=+-@' + String.fromCharCode(9, 13);
     const q = (v) => {
       let s = v === null || v === undefined ? '' : String(v);
@@ -537,17 +577,15 @@ ${PASSKEY_SCRIPT}
     for (const k of keys.filter(matches)) {
       const b = k.buyer || {};
       const a = k.about || {};
+      const iv = k.invoice;
+      const bill = (iv && iv.bill) || {};
+      const sum = (v) => (iv ? v / 100 : '');
       lines.push([status(k).label, b.name, b.email, b.phone, k.label, k.key, k.source, k.amount ? k.amount / 100 : '', k.currency, iso(k.issued), k.pc,
-        a.name, a.cpu, a.gpu, a.windows, a.app, iso(k.activated), iso(k.moved), iso(k.checked), iso(k.revoked)].map(q).join(','));
+        a.name, a.cpu, a.gpu, a.windows, a.app, iso(k.activated), iso(k.moved), iso(k.checked), iso(k.revoked),
+        iv && iv.number, iv && iso(iv.issued), bill.name, bill.business, bill.gstin, bill.country, bill.state, bill.address, iv && iv.placeOfSupply,
+        iv && iv.treatment, iv && sum(iv.taxable), iv && sum(iv.cgst), iv && sum(iv.sgst), iv && sum(iv.igst), iv && sum(iv.total)].map(q).join(','));
     }
-    const blob = new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'clokrix-keys-' + new Date().toISOString().slice(0, 10) + '.csv';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    save(new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' }), 'clokrix-keys-' + new Date().toISOString().slice(0, 10) + '.csv');
   }
 
   async function run(button, work, cancelled) {
