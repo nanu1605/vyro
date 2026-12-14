@@ -441,6 +441,10 @@ describe('a key on one PC', () => {
 
 describe('one address asking too often', () => {
   it('waits after 40 requests in a minute', async () => {
+    // The limit counts each clock minute's requests: 41 sent across the turn of a minute would be
+    // counted in two. So they start well inside one.
+    const into = Date.now() % 60_000;
+    if (into > 50_000) await new Promise((done) => setTimeout(done, 60_100 - into));
     const ip = from();
     const code = claimCode();
     const statuses: number[] = [];
@@ -1368,16 +1372,36 @@ describe('the key page (2.5.5)', () => {
       expect(mail.idem).toMatch(new RegExp(`^invoice/${number}/again/\\d+$`));
       expect(mail.body.text).toContain(`Your key: ${key}`);
 
+      // Refunded: its credit note, shown, as a PDF, and emailed again.
+      await webhook({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_dash', payment_id: p.id, amount: 1000000 } } } });
+      await until(async () => {
+        const r = rowOf((await post('/dashboard/data', passOf(again.body))).body, key);
+        return (r.credits as unknown[]).length === 1;
+      });
+      const after = await post('/dashboard/data', passOf(again.body));
+      const credits = rowOf(after.body, key).credits as Array<{ number: string; total: number; igst: number }>;
+      expect(credits[0]).toMatchObject({ total: 1000000, igst: 152542, cgst: 0, sgst: 0, taxable: 847458 });
+      const cpdf = await post('/dashboard/invoice', { ...passOf(after.body), lic: row.lic, credit: true });
+      expect(cpdf.body.name).toBe(`${credits[0]!.number.replace(/\//g, '-')}.pdf`);
+      expect(Buffer.from(cpdf.body.pdf as string, 'base64').toString('latin1')).toContain('(CREDIT NOTE) Tj');
+      const cBefore = mails.length;
+      const cAgain = await post('/dashboard/mail', { ...passOf(cpdf.body), lic: row.lic, credit: true });
+      expect(cAgain.status).toBe(200);
+      const cMails = mails.slice(cBefore).filter((m) => m.idem.startsWith(`credit/${credits[0]!.number}/again/`));
+      expect(cMails.length).toBe(1);
+
       // Not without a pass, nor for a key with no invoice.
       expect((await post('/dashboard/invoice', { pass: 'x', by: owner.id, at: 1, lic: row.lic })).status).toBe(403);
       const plain = (seen.body.keys as Row[]).find((k) => !k.invoice)!;
-      const none = await post('/dashboard/invoice', { ...passOf(again.body), lic: plain.lic });
+      const none = await post('/dashboard/invoice', { ...passOf(cAgain.body), lic: plain.lic });
       expect(none.status).toBe(404);
       expect(none.body.error).toBe('no-invoice');
+      const noCredit = await post('/dashboard/invoice', { ...passOf(none.body), lic: plain.lic, credit: true });
+      expect(noCredit.body.error).toBe('no-credit');
 
       // Without Resend's key, it says so.
       await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH });
-      const off = await post('/dashboard/mail', { ...passOf(none.body), lic: row.lic });
+      const off = await post('/dashboard/mail', { ...passOf(noCredit.body), lic: row.lic });
       expect(off.status).toBe(503);
       expect(off.body.error).toBe('no-mail');
     } finally {
@@ -1629,6 +1653,72 @@ describe('tax invoices (the owner, 2026-12-11)', () => {
       const lic = (k: string) => `(SELECT lic FROM licences WHERE payment = '${k}')`;
       expect(await ledger.exec(`SELECT count(*) AS n FROM invoices WHERE lic = ${lic(p.id)}`)).toEqual([{ n: 0 }]);
       expect(await ledger.exec(`SELECT mailed, tries FROM invoices WHERE lic = ${lic(q.id)}`)).toEqual([{ mailed: null, tries: 0 }]);
+    } finally {
+      await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+    }
+  });
+
+  it('makes a credit note for each refund, emailed, never past what was paid; the key goes off', async () => {
+    const { key, mail, p } = await buy('Asha Verma', { cur: 'INR', email: 'refund@example.test', country: 'IN', state: '23' });
+    const invoice = /CLX\/\d\d-\d\d\/\d{5}/.exec(mail.body.subject)![0];
+    const pc = pcId();
+    expect((await post('/activate', { key, pc })).status).toBe(200);
+    const refund = async (id: string, amount: number) => {
+      const before = mails.length;
+      const res = await webhook({ event: 'refund.processed', payload: { refund: { entity: { id, payment_id: p.id, amount, currency: 'INR' } } } });
+      expect(res.status).toBe(200);
+      return before;
+    };
+
+    // Part of it first.
+    let before = await refund('rfnd_part', 400000);
+    const first = await mailTo('refund@example.test', before);
+    const number = /CRN\/\d\d-\d\d\/\d{5}/.exec(first.body.subject)![0];
+    expect(number.startsWith(`CRN/${fy}/`)).toBe(true);
+    expect(first.body.subject).toBe(`Your Clokrix Pro refund: credit note ${number}`);
+    expect(first.idem).toBe(`credit/${number}`);
+    expect(first.body.bcc).toEqual(['help@example.test']);
+    expect(first.body.text).toContain(`Your refund of INR 4,000.00, against invoice ${invoice}`);
+    expect(first.body.text).not.toContain(key);
+    expect(first.body.attachments[0]!.filename).toBe(`${number.replace(/\//g, '-')}.pdf`);
+    expect(textOf(first)).toEqual(
+      expect.arrayContaining(['CREDIT NOTE', number, 'Against invoice', invoice, 'rfnd_part', p.id, 'CGST @ 9%', '305.08', '3,389.84', '4,000.00', 'Total credited (INR)']),
+    );
+    expect((await post('/check', { key, pc })).body).toEqual({ ok: false, reason: 'revoked' });
+
+    // The same refund again makes nothing; the rest of it, at most what is left.
+    before = await refund('rfnd_part', 400000);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(mails.slice(before).filter((m) => m.body.to.includes('refund@example.test')).length).toBe(0);
+    before = await refund('rfnd_rest', 800000);
+    const rest = await mailTo('refund@example.test', before);
+    expect(rest.body.subject.slice(-5)).toBe(String(Number(number.slice(-5)) + 1).padStart(5, '0'));
+    expect(textOf(rest)).toEqual(expect.arrayContaining(['6,000.00', 'Amount in words: Indian Rupees Six Thousand Only']));
+    before = await refund('rfnd_more', 100);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(mails.slice(before).filter((m) => m.body.to.includes('refund@example.test')).length).toBe(0);
+  });
+
+  it('makes no credit note for a sale without an invoice; under Test keys, its own series', async () => {
+    const tries = mailTries;
+    const old = payment(await order(null, from(), BUYER), {});
+    const ledger = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    // Paid before invoices were made: its order has no billing details.
+    await ledger.exec('UPDATE orders SET bill = NULL WHERE id = ?', old.order_id);
+    expect((await paid(old)).status).toBe(200);
+    await webhook({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_old', payment_id: old.id, amount: 10000 } } } });
+    await new Promise((done) => setTimeout(done, 500));
+    expect(mailTries).toBe(tries);
+    expect(await ledger.exec("SELECT count(*) AS n FROM credits WHERE refund = 'rfnd_old'")).toEqual([{ n: 0 }]);
+
+    await restart(KEY_ID, mailVars(), MAIL_KEY);
+    try {
+      const { p } = await buy('Asha Verma', { cur: 'INR', email: 'testrefund@example.test', country: 'IN', state: '23' });
+      const before = mails.length;
+      await webhook({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_test', payment_id: p.id, amount: 1000000 } } } });
+      const m = await mailTo('testrefund@example.test', before);
+      expect(m.body.subject).toMatch(new RegExp(`^Clokrix Pro test refund TCRN/${fy}/\\d{5}$`));
+      expect(textOf(m)).toEqual(expect.arrayContaining(['TEST REFUND: NOT A CREDIT NOTE']));
     } finally {
       await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
     }

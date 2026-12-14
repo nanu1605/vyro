@@ -147,7 +147,8 @@ function refunds(s: Seller): string {
     `<h2>${REFUND_DAYS} days, no questions</h2>
 <p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. You do not need to
 give a reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
-<p>The refund goes back to how you paid, through Razorpay. Banks usually show it within 5 to 7 working days.</p>
+<p>The refund goes back to how you paid, through Razorpay. Banks usually show it within 5 to 7 working days. We
+email you a credit note for it, against your invoice.</p>
 <p>Once refunded, the key stops turning Pro on, and the PC goes back to Clokrix Free at its next check.</p>
 <h2>After ${REFUND_DAYS} days</h2>
 <p>Purchases are final, except a payment taken twice or a payment that never gave you a key: those we refund

@@ -23,6 +23,9 @@ export const GST_RATE = 18;
 export const TEST_SERIES = 'TEST';
 /** Invoices for sales. Each financial year starts again at 1. */
 export const SERIES = 'CLX';
+/** Credit notes for refunds, in their own series; TCRN for Test keys' refunds. */
+export const CREDIT_SERIES = 'CRN';
+export const TEST_CREDIT_SERIES = 'TCRN';
 /** India Standard Time, which invoice dates and financial years follow. */
 const IST_SECONDS = 5.5 * 3600;
 
@@ -428,3 +431,51 @@ export const COUNTRIES = new Set(
     'YT ZA ZM ZW'
   ).split(' '),
 );
+
+/** A credit note: a refund of all or part of a sale, against its invoice (GST's section 34). Its
+ * buyer, seller and tax treatment are the invoice's; its tax is the refund's share of it. */
+export interface CreditNote {
+  number: string;
+  /** Unix seconds. */
+  issued: number;
+  test: boolean;
+  seller: Invoice['seller'];
+  bill: Bill;
+  currency: string;
+  /** What was refunded, in the currency's smallest unit. */
+  total: number;
+  tax: Tax;
+  /** The invoice it is against. */
+  against: { number: string; issued: number };
+  payment: string;
+  /** Razorpay's refund, when its word named it. */
+  refund: string | null;
+}
+
+/** The tax in `amount` of a refund against `inv`: split as the invoice's was, at its rates. Each
+ * tax line is its own share, rounded (CGST and SGST stay equal); the taxable value takes the
+ * rest. */
+export function creditTax(inv: Invoice, amount: number): Tax {
+  const rate = inv.tax.lines.reduce((a, l) => a + l.rate, 0);
+  const lines = inv.tax.lines.map((l) => ({ ...l, amount: rate > 0 ? Math.round((amount * l.rate) / (100 + rate)) : 0 }));
+  return { treatment: inv.tax.treatment, taxable: amount - lines.reduce((a, l) => a + l.amount, 0), lines, placeOfSupply: inv.tax.placeOfSupply };
+}
+
+/** The credit note for a refund of `amount` against `inv`: `seq` its number in its series for
+ * `issued`'s financial year. */
+export function makeCredit(o: { seq: number; issued: number; inv: Invoice; amount: number; refund: string | null }): CreditNote {
+  const fy = financialYear(o.issued);
+  return {
+    number: invoiceNumber(o.inv.test ? TEST_CREDIT_SERIES : CREDIT_SERIES, fy, o.seq),
+    issued: o.issued,
+    test: o.inv.test,
+    seller: o.inv.seller,
+    bill: o.inv.bill,
+    currency: o.inv.currency,
+    total: o.amount,
+    tax: creditTax(o.inv, o.amount),
+    against: { number: o.inv.number, issued: o.inv.issued },
+    payment: o.inv.payment,
+    refund: o.refund,
+  };
+}

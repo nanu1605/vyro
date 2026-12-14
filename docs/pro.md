@@ -157,7 +157,8 @@ invoice and key go to, the country (the connection's first), and:
 So ₹10,000 is ₹8,474.58 and ₹1,525.42 of GST; $100 is $100 under a Letter of Undertaking, else
 $84.75 and $15.25 of IGST. The Letter of Undertaking is the Worker's `GST_LUT`, as
 `<financial year>:<ARN>`: it counts only in that financial year, so a new year's exports pay
-IGST until the new one is set.
+IGST until the new one is set. The company has none for now (the owner, 2026-12-14: "No Letter
+of Undertaking ARN."), so every export pays IGST 18% out of the $100.
 
 **The invoice** is one A4 PDF:
 
@@ -183,15 +184,28 @@ the buyer's reply goes to). A failed send is tried again 5 more times, the last 
 later; after that, or for any invoice, the dashboard's **Email invoice** sends it again. The page
 with the key says where the invoice is going.
 
+**A refund** (Razorpay's word of it, `refund.processed`) turns the key off, as before, and makes a
+credit note against the sale's invoice (GST's section 34), emailed to the buyer the same way,
+without the key:
+
+- numbered CRN/26-27/00001 in a series of its own (TCRN/… under Test keys);
+- naming the invoice and its date, Razorpay's refund and payment, and the buyer as invoiced;
+- the amount refunded, its tax split as the invoice's was (CGST and SGST, or IGST, at the same
+  rates), "Total credited", and in words;
+- one for each refund, a part refund too, never more in all than the invoice's total.
+
+A sale without an invoice gets none.
+
 **On the dashboard:** each sold key shows its invoice number and whether it was emailed, with
-**Invoice** (its PDF) and **Email invoice**. Export CSV adds each invoice's number, date, buyer,
-GSTIN, country, state, address, place of supply, treatment, taxable value, CGST, SGST, IGST and
-total, for GST's returns.
+**Invoice** (its PDF) and **Email invoice**; and each credit note, with **Credit note** and
+**Email credit note** for the latest. Export CSV adds each invoice's number, date, buyer, GSTIN,
+country, state, address, place of supply, treatment, taxable value, CGST, SGST, IGST and total,
+and its credit notes' numbers, dates and credited taxable value, CGST, SGST, IGST and total, for
+GST's returns.
 
 **What it does not do yet:**
 
-- Keys sold before invoices have none.
-- A refund makes no credit note.
+- Keys sold before invoices have none, nor credit notes when refunded.
 - No e-invoice (IRN), which GST asks of a seller only above ₹5 crore a year.
 - The PDF uses the viewer's Helvetica, so a name in another script (Devanagari, say) shows as
   "?"; the email shows it as typed.

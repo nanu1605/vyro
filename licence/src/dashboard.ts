@@ -146,6 +146,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     state: 'That key had changed meanwhile: it shows as it is now.',
     'no-key': 'That key is not here any more.',
     'no-invoice': 'That key has no invoice: it was given, or sold before invoices were made.',
+    'no-credit': 'That key has no credit note: only a refund of a sale with an invoice makes one.',
     'no-mail': 'Invoices cannot be emailed: the checkout has no mail key set (docs/pro.md).',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
@@ -354,7 +355,8 @@ ${PASSKEY_SCRIPT}
     const o = owner(k);
     const a = k.about || {};
     const iv = k.invoice || {};
-    return [o.name, o.email, o.phone, k.label, k.key, k.pc, a.name, a.cpu, a.gpu, a.windows, a.app, k.payment, k.order, iv.number, (iv.bill || {}).gstin]
+    const cns = (k.credits || []).map((c) => c.number);
+    return [o.name, o.email, o.phone, k.label, k.key, k.pc, a.name, a.cpu, a.gpu, a.windows, a.app, k.payment, k.order, iv.number, (iv.bill || {}).gstin, ...cns]
       .some((v) => v && String(v).toLowerCase().includes(q));
   }
 
@@ -404,6 +406,10 @@ ${PASSKEY_SCRIPT}
           const iv = k.invoice;
           src.append(el('span', 'muted', iv.number), el('span', 'muted', iv.mailed ? 'Emailed ' + day(iv.mailed) : iv.tries ? 'Email failed' : 'Not emailed yet'));
         }
+        for (const c of k.credits || []) {
+          src.append(el('span', 'muted', 'Credit note ' + c.number + ': ' + money(c.total, k.invoice.currency) + ', ' +
+            (c.mailed ? 'emailed ' + day(c.mailed) : c.tries ? 'email failed' : 'not emailed yet')));
+        }
         const pc = el('div');
         if (k.pc) {
           pc.append(el('b', null, pcName(k)));
@@ -429,7 +435,8 @@ ${PASSKEY_SCRIPT}
         if (k.revokedBy === 'owner') tools.append(button('Restore', () => act('restore', k, {}, 'Restored: its PC is Pro again at its next check-in, or when the key is entered again.'), ''));
         if (k.pc) tools.append(button('Free from its PC', () => freeKey(k), ''));
         tools.append(button(k.label ? 'Rename' : 'Name', () => nameKey(k), ''));
-        if (k.invoice) tools.append(button('Invoice', () => invoiceOf(k), ''), button('Email invoice', () => mailInvoice(k), ''));
+        if (k.invoice) tools.append(button('Invoice', () => invoiceOf(k, false), ''), button('Email invoice', () => mailInvoice(k, false), ''));
+        if (k.credits && k.credits.length) tools.append(button('Credit note', () => invoiceOf(k, true), ''), button('Email credit note', () => mailInvoice(k, true), ''));
         tr.append(
           cell('Status', null, el('span', 'badge ' + s.tone, s.label)),
           cell('Owner', 'owner', who),
@@ -508,11 +515,11 @@ ${PASSKEY_SCRIPT}
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  // A sold key's tax invoice, as the PDF its buyer got.
-  async function invoiceOf(k) {
+  // A sold key's tax invoice, or its latest credit note, as the PDF its buyer got.
+  async function invoiceOf(k, credit) {
     let j;
     try {
-      j = await api('/dashboard/invoice', Object.assign({}, pass, { lic: k.lic }));
+      j = await api('/dashboard/invoice', Object.assign({}, pass, { lic: k.lic, credit }));
     } catch (x) {
       if (x.code === 'pass') signedOut(x.message);
       else if (x.body && x.body.pass) took(x.body);
@@ -522,10 +529,11 @@ ${PASSKEY_SCRIPT}
     save(new Blob([Uint8Array.from(atob(j.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }), j.name);
     done.textContent = 'Saved ' + j.name + '.';
   }
-  async function mailInvoice(k) {
+  async function mailInvoice(k, credit) {
     const iv = k.invoice;
-    if (!confirm('Email invoice ' + iv.number + ' to ' + iv.bill.email + ' again, with its key?')) return;
-    await act('mail', k, {}, 'Emailed to ' + iv.bill.email + '.');
+    const what = credit ? 'credit note ' + k.credits[k.credits.length - 1].number : 'invoice ' + iv.number + ' (with its key)';
+    if (!confirm('Email ' + what + ' to ' + iv.bill.email + ' again?')) return;
+    await act('mail', k, { credit }, 'Emailed to ' + iv.bill.email + '.');
   }
   async function nameKey(k) {
     const label = prompt(k.source === 'given' ? 'Who was this key given to?' : 'A name for this key (shown when the buyer gave none):', k.label || '');
@@ -565,7 +573,8 @@ ${PASSKEY_SCRIPT}
     const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
       'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded',
       'Invoice', 'Invoice date', 'Billed to', 'Business', 'Buyer GSTIN', 'Country', 'State', 'Billing address', 'Place of supply', 'Tax treatment',
-      'Taxable value', 'CGST', 'SGST', 'IGST', 'Invoice total'];
+      'Taxable value', 'CGST', 'SGST', 'IGST', 'Invoice total', 'Credit notes', 'Credit note dates', 'Credited taxable value', 'Credited CGST',
+      'Credited SGST', 'Credited IGST', 'Credited total'];
     const bad = '=+-@' + String.fromCharCode(9, 13);
     const q = (v) => {
       let s = v === null || v === undefined ? '' : String(v);
@@ -580,10 +589,14 @@ ${PASSKEY_SCRIPT}
       const iv = k.invoice;
       const bill = (iv && iv.bill) || {};
       const sum = (v) => (iv ? v / 100 : '');
+      const cn = k.credits || [];
+      const credited = (f) => (cn.length ? cn.reduce((a, c) => a + c[f], 0) / 100 : '');
       lines.push([status(k).label, b.name, b.email, b.phone, k.label, k.key, k.source, k.amount ? k.amount / 100 : '', k.currency, iso(k.issued), k.pc,
         a.name, a.cpu, a.gpu, a.windows, a.app, iso(k.activated), iso(k.moved), iso(k.checked), iso(k.revoked),
         iv && iv.number, iv && iso(iv.issued), bill.name, bill.business, bill.gstin, bill.country, bill.state, bill.address, iv && iv.placeOfSupply,
-        iv && iv.treatment, iv && sum(iv.taxable), iv && sum(iv.cgst), iv && sum(iv.sgst), iv && sum(iv.igst), iv && sum(iv.total)].map(q).join(','));
+        iv && iv.treatment, iv && sum(iv.taxable), iv && sum(iv.cgst), iv && sum(iv.sgst), iv && sum(iv.igst), iv && sum(iv.total),
+        cn.map((c) => c.number).join(' '), cn.map((c) => iso(c.issued)).join(' '), credited('taxable'), credited('cgst'), credited('sgst'),
+        credited('igst'), credited('total')].map(q).join(','));
     }
     save(new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' }), 'clokrix-keys-' + new Date().toISOString().slice(0, 10) + '.csv');
   }

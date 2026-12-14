@@ -6592,15 +6592,40 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
 - [ ] **The owner: Resend**: an account, the website's host verified there, and its key as the
       Worker's secret `MAIL_API_KEY` (docs/pro.md → Setting it up, step 7). Until then invoices
       are made and shown on the dashboard, but not emailed.
-- [ ] **The owner: a Letter of Undertaking** for 2026-27, its ARN for `GST_LUT`. Until then an
-      export pays IGST 18% out of the $100.
+- [x] **A Letter of Undertaking**: none (the owner, 2026-12-14: "continue, No Letter of
+      Undertaking ARN."). `GST_LUT` stays unset, so every export pays IGST 18% out of the $100,
+      as each export invoice says ("… on payment of integrated tax").
 - [x] **The checkout deployed** (2026-12-14, on the owner's go: "Deploy the checkout"): `main`
       fast-forwarded to 1a6e01c, then Licence run 49391485040 from `main` passed the checkout's
       checks and 71 tests, and deployed (version d1cc7754), the GSTIN among its settings; no key
       in the log. Sales from now on get their invoice. Whether Resend's key was set first is not
       seen from here: until it is, invoices wait on the dashboard, unsent.
 - [ ] **The owner's accountant** checks the SAC, the rate and the treatments.
-- Not done: credit notes on refunds; invoices for keys sold before; e-invoices (IRN).
+- Not done: invoices for keys sold before; e-invoices (IRN).
+
+**Credit notes on refunds** (on "continue", 2026-12-14): a refund left the sale's GST declared,
+with nothing to show it was given back.
+
+- [x] **The rules** (`gst.ts`, `creditTax`, `makeCredit`): a credit note against the invoice,
+      CRN/26-27/00001 in its own series (TCRN under Test keys), the refund's tax split as the
+      invoice's was, at its rates; CGST and SGST stay equal, and it adds up to what was refunded.
+- [x] **Made on a refund** (`Ledger.credit`, from `refund.processed`): one for each Razorpay
+      refund, a part refund too, never more in all than the invoice's total; none for a sale
+      without an invoice. The key goes off, as before.
+- [x] **The PDF and the email**: the same page headed "Credit note", naming the invoice and its
+      date, the refund and the payment, "Total credited"; the email says what was refunded,
+      that the key is off, and carries no key. Emailed and retried as invoices are.
+- [x] **The dashboard**: each key's credit notes; Credit note (its PDF) and Email credit note;
+      the CSV's credited figures. The refunds page says a credit note is emailed.
+- [x] **Tests**: `gst.test.ts` (18: the split at every treatment, the numbers, the PDF's words,
+      the email); the checkout's suite (75): a part refund then the rest, the same refund twice,
+      nothing past the total, the key off, no credit note without an invoice, Test keys' series,
+      the dashboard's PDF and resend. The rate limit's test failed once here: its 41 requests
+      crossed the turn of a clock minute, which the limit counts by, so they were counted in
+      two. It now starts them well inside one minute.
+- [x] **Locally**: the checkout's types and tests; a credit note rendered and read.
+- [ ] **CI.**
+- [ ] **Deploy the checkout**, on the owner's go.
 
 ## Risks
 

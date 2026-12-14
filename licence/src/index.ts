@@ -18,6 +18,8 @@
 //   POST /paid               where Razorpay's checkout sends a payment: checked, then the key, and
 //                            the tax invoice emailed to the buyer (mail.ts).
 //   POST /razorpay/webhook   Razorpay's own word of a payment (or refund), in case the page closed.
+//                            A refund turns the key off, and makes a credit note against the
+//                            sale's invoice, emailed to the buyer.
 // The app's side, as JSON:
 //   GET  /claim/<claim>      the key of the purchase the app opened, once paid; given once.
 //   POST /activate           {key, pc, move?, about?}: Pro on this PC; answers a signed activation.
@@ -57,8 +59,9 @@
 //                            CHALLENGE_SECONDS, and none past DASH_SECONDS after the sign-in.
 //   POST /dashboard/give     {label?}: a new key, after a sign-in, as /give/key, given to `label`.
 //   POST /dashboard/invoice, /dashboard/mail
-//                            {pass, by, at, lic}: a sold key's tax invoice, as a PDF, or emailed to
-//                            its buyer again.
+//                            {pass, by, at, lic, credit?}: a sold key's tax invoice (or with
+//                            `credit`, its latest credit note), as a PDF, or emailed to its buyer
+//                            again.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 
@@ -246,6 +249,7 @@ function shown(k: KeyRow, buyer: Buyer | null) {
     currency: k.currency,
     label: k.label,
     invoice: k.invoice,
+    credits: k.credits,
     buyer,
   };
 }
@@ -312,8 +316,15 @@ export default {
           await ledger.issue(payment.order_id, payment.id, !live(env), payment.amount, payment.currency, sellerTax(env));
         }
       } else if (event.event === 'refund.processed' || event.event === 'payment.refunded') {
-        const id = (event.payload?.refund?.entity?.payment_id as string | undefined) ?? payment?.id;
-        if (id) await ledger.revoke(id);
+        const refund = event.payload?.refund?.entity;
+        const id = (refund?.payment_id as string | undefined) ?? payment?.id;
+        if (id) {
+          await ledger.revoke(id);
+          // Its credit note: Razorpay's refund by its id and amount, when its word gives them.
+          const rid = typeof refund?.id === 'string' && refund.id ? refund.id : null;
+          const amount = typeof refund?.amount === 'number' && Number.isInteger(refund.amount) ? refund.amount : null;
+          await ledger.credit(id, rid, amount);
+        }
       }
       // Anything else signed is taken and left alone, so Razorpay does not send it again.
       return json(200, { ok: true });
@@ -613,12 +624,13 @@ export default {
         if (!who) return json(403, { error: 'pass' });
         const lic = typeof b.lic === 'string' && /^[0-9a-f]{16}$/.test(b.lic) ? b.lic : null;
         if (!lic) return json(400, { error: 'body' });
-        const inv = await ledger.invoiceOf(lic);
-        if (!inv) return json(404, { error: 'no-invoice', ...(await passFor(who.by, who.at)) });
+        const credit = b.credit === true;
+        const doc = credit ? await ledger.creditOf(lic) : await ledger.invoiceOf(lic);
+        if (!doc) return json(404, { error: credit ? 'no-credit' : 'no-invoice', ...(await passFor(who.by, who.at)) });
         if (path === '/dashboard/invoice') {
-          return json(200, { ...(await passFor(who.by, who.at)), name: invoiceFile(inv), pdf: base64(invoicePdf(inv)) });
+          return json(200, { ...(await passFor(who.by, who.at)), name: invoiceFile(doc), pdf: base64(invoicePdf(doc)) });
         }
-        const sent = await ledger.mailAgain(lic);
+        const sent = await ledger.mailAgain(lic, credit);
         const row = (await ledger.all()).find((x) => x.lic === lic);
         const done = sent === 'sent';
         return json(done ? 200 : sent === 'no-mail' ? 503 : 502, {

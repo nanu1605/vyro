@@ -5,7 +5,7 @@
 // written without its accents if that is enough, or as "?": the email that carries the invoice
 // shows every name as typed.
 
-import { countryName, figure, inWords, istDate, SAC, stateName, type Invoice } from './gst';
+import { countryName, figure, inWords, istDate, SAC, stateName, type CreditNote, type Invoice } from './gst';
 
 const A4 = { w: 595.28, h: 841.89 };
 const LEFT = 48;
@@ -141,23 +141,31 @@ function file(content: string, title: string, author: string, issued: number): U
   return bytes;
 }
 
-/** The invoice's title, as its page heads it. */
-export function invoiceTitle(inv: Invoice): string {
-  return inv.test ? 'Test payment: not a tax invoice' : 'Tax invoice';
+/** A credit note, not an invoice. */
+export function isCredit(d: Invoice | CreditNote): d is CreditNote {
+  return 'against' in d;
 }
 
-/** The invoice, as a PDF. */
-export function invoicePdf(inv: Invoice): Uint8Array {
+/** The document's title, as its page heads it. */
+export function invoiceTitle(d: Invoice | CreditNote): string {
+  if (isCredit(d)) return d.test ? 'Test refund: not a credit note' : 'Credit note';
+  return d.test ? 'Test payment: not a tax invoice' : 'Tax invoice';
+}
+
+/** An invoice or a credit note (the refund of one), as a PDF. */
+export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   const p = new Page();
-  const cur = inv.currency;
-  const s = inv.seller;
-  const b = inv.bill;
+  const cur = d.currency;
+  const s = d.seller;
+  const b = d.bill;
+  const credit = isCredit(d);
+  const inv = credit ? null : d;
 
   // The heading, and the copy this is.
-  p.text(LEFT, 62, invoiceTitle(inv).toUpperCase(), 17, true);
+  p.text(LEFT, 62, invoiceTitle(d).toUpperCase(), 17, true);
   p.text(RIGHT, 62, 'Original for recipient', 8.5, false, 'right');
   let y = 80;
-  if (inv.export) {
+  if (inv?.export) {
     y = p.lines(LEFT, y, wrap(inv.export.toUpperCase(), RIGHT - LEFT, 8.5, true), 8.5, true, 11.5);
   }
   p.rule(LEFT, y, RIGHT, 1.2, 0.2);
@@ -169,26 +177,33 @@ export function invoicePdf(inv: Invoice): Uint8Array {
   ly = p.lines(LEFT, ly, [`GSTIN: ${s.gstin}`, `State: ${stateName(s.state)}`]);
   if (s.email) ly = p.lines(LEFT, ly, [`Email: ${s.email}`]);
 
-  const meta: Array<[string, string]> = [
-    ['Invoice no.', inv.number],
-    ['Invoice date', istDate(inv.issued)],
-    ['Place of supply', stateName(inv.tax.placeOfSupply)],
-    ['Reverse charge', 'No'],
-    ['Razorpay payment', inv.payment],
-  ];
-  if (inv.order) meta.push(['Razorpay order', inv.order]);
+  const meta: Array<[string, string]> = credit
+    ? [
+        ['Credit note no.', d.number],
+        ['Credit note date', istDate(d.issued)],
+        ['Against invoice', d.against.number],
+        ['Invoice date', istDate(d.against.issued)],
+      ]
+    : [
+        ['Invoice no.', d.number],
+        ['Invoice date', istDate(d.issued)],
+      ];
+  meta.push(['Place of supply', stateName(d.tax.placeOfSupply)], ['Reverse charge', 'No']);
+  if (credit && d.refund) meta.push(['Razorpay refund', d.refund]);
+  meta.push(['Razorpay payment', d.payment]);
+  if (inv?.order) meta.push(['Razorpay order', inv.order]);
   let ry = top;
-  for (const [k, v] of meta) {
+  meta.forEach(([k, v], i) => {
     p.text(330, ry, k, 8.5);
-    p.text(420, ry, v, 9.5, k === 'Invoice no.');
+    p.text(420, ry, v, 9.5, i === 0);
     ry += 13;
-  }
+  });
   y = Math.max(ly, ry) + 10;
   p.rule(LEFT, y, RIGHT);
 
   // Who it is for.
   y += 18;
-  p.text(LEFT, y, 'BILL TO', 8.5, true);
+  p.text(LEFT, y, credit ? 'ISSUED TO' : 'BILL TO', 8.5, true);
   y += 15;
   y = p.lines(LEFT, y, wrap(b.business || b.name, 300, 10.5, true), 10.5, true, 14);
   if (b.business && b.name !== b.business) y = p.lines(LEFT, y, [`Attn: ${b.name}`]);
@@ -215,20 +230,21 @@ export function invoicePdf(inv: Invoice): Uint8Array {
   p.text(col.amount, head, `Amount (${cur})`, 8.5, true, 'right');
   y += 36;
   p.text(col.n, y, '1', 9.5);
-  p.text(col.desc, y, 'Clokrix Pro: lifetime licence for one PC', 9.5, true);
+  p.text(col.desc, y, `${credit ? 'Refund: ' : ''}Clokrix Pro: lifetime licence for one PC`, 9.5, true);
   p.text(col.sac, y, SAC, 9.5);
   p.text(col.qty, y, '1', 9.5);
-  p.text(col.rate, y, figure(inv.tax.taxable, cur), 9.5, false, 'right');
-  p.text(col.amount, y, figure(inv.tax.taxable, cur), 9.5, false, 'right');
-  y = p.lines(col.desc, y + 13, ['Software licence, delivered online as a key'], 8.5, false, 12);
+  p.text(col.rate, y, figure(d.tax.taxable, cur), 9.5, false, 'right');
+  p.text(col.amount, y, figure(d.tax.taxable, cur), 9.5, false, 'right');
+  const what = credit ? `Against invoice ${d.against.number} of ${istDate(d.against.issued)}` : 'Software licence, delivered online as a key';
+  y = p.lines(col.desc, y + 13, [what], 8.5, false, 12);
   y += 4;
   p.rule(LEFT, y, RIGHT);
 
   // The tax, and the total.
   y += 18;
   const label = 330;
-  const totals: Array<[string, number]> = [['Taxable value', inv.tax.taxable]];
-  for (const t of inv.tax.lines) totals.push([`${t.name} @ ${t.rate}%`, t.amount]);
+  const totals: Array<[string, number]> = [['Taxable value', d.tax.taxable]];
+  for (const t of d.tax.lines) totals.push([`${t.name} @ ${t.rate}%`, t.amount]);
   for (const [k, v] of totals) {
     p.text(label, y, k, 9.5);
     p.text(col.amount, y, figure(v, cur), 9.5, false, 'right');
@@ -236,40 +252,46 @@ export function invoicePdf(inv: Invoice): Uint8Array {
   }
   p.rule(label, y - 6, RIGHT, 0.8, 0.4);
   y += 9;
-  p.text(label, y, `Total (${cur})`, 11, true);
-  p.text(col.amount, y, figure(inv.total, cur), 11, true, 'right');
+  p.text(label, y, `Total${credit ? ' credited' : ''} (${cur})`, 11, true);
+  p.text(col.amount, y, figure(d.total, cur), 11, true, 'right');
   y += 24;
 
-  y = p.lines(LEFT, y, wrap(`Amount in words: ${inWords(inv.total, cur)}`, RIGHT - LEFT, 9.5, true), 9.5, true);
-  const taxTotal = inv.tax.lines.reduce((a, t) => a + t.amount, 0);
+  y = p.lines(LEFT, y, wrap(`Amount in words: ${inWords(d.total, cur)}`, RIGHT - LEFT, 9.5, true), 9.5, true);
+  const taxTotal = d.tax.lines.reduce((a, t) => a + t.amount, 0);
   if (taxTotal > 0) y = p.lines(LEFT, y, wrap(`Tax in words: ${inWords(taxTotal, cur)}`, RIGHT - LEFT, 9.5));
   y += 6;
-  y = p.lines(LEFT, y, wrap(`Paid in full on ${istDate(inv.issued)} through Razorpay. Nothing is due.`, RIGHT - LEFT, 9.5));
+  const settled = credit
+    ? `Refunded on ${istDate(d.issued)} through Razorpay, to the way it was paid. Its key no longer turns Pro on.`
+    : `Paid in full on ${istDate(d.issued)} through Razorpay. Nothing is due.`;
+  y = p.lines(LEFT, y, wrap(settled, RIGHT - LEFT, 9.5));
 
   // What an export invoice must say, and what this one is.
-  if (inv.export) {
+  if (inv?.export) {
     y += 8;
     const notes = [inv.export + '.'];
     if (inv.lut) notes.push(`Letter of Undertaking ARN: ${inv.lut}.`);
     notes.push(`Country of destination: ${countryName(b.country)}.`);
     for (const n of notes) y = p.lines(LEFT, y, wrap(n, RIGHT - LEFT, 9.5));
   }
-  if (inv.test) {
+  if (d.test) {
     y += 8;
-    y = p.lines(LEFT, y, wrap('Paid under Razorpay\'s Test keys: no money changed hands, and no tax is due on it.', RIGHT - LEFT, 9.5, true), 9.5, true);
+    const test = credit
+      ? 'Refunded under Razorpay\'s Test keys: no money changed hands.'
+      : 'Paid under Razorpay\'s Test keys: no money changed hands, and no tax is due on it.';
+    y = p.lines(LEFT, y, wrap(test, RIGHT - LEFT, 9.5, true), 9.5, true);
   }
 
   // Signed by the seller.
   y = Math.max(y + 36, 690);
   p.rule(LEFT, y - 14, RIGHT);
-  p.text(LEFT, y, 'This is a computer-generated invoice.', 8.5);
+  p.text(LEFT, y, `This is a computer-generated ${credit ? 'credit note' : 'invoice'}.`, 8.5);
   p.text(330, y, `For ${s.name}`, 9.5, true);
   p.text(330, y + 40, 'Authorised signatory', 8.5);
 
-  return file(p.ops.join('\n'), `${invoiceTitle(inv)} ${inv.number}`, s.name, inv.issued);
+  return file(p.ops.join('\n'), `${invoiceTitle(d)} ${d.number}`, s.name, d.issued);
 }
 
-/** The invoice's file name: its number, with its slashes as hyphens. */
-export function invoiceFile(inv: Invoice): string {
-  return `${inv.number.replace(/\//g, '-')}.pdf`;
+/** The document's file name: its number, with its slashes as hyphens. */
+export function invoiceFile(d: Invoice | CreditNote): string {
+  return `${d.number.replace(/\//g, '-')}.pdf`;
 }

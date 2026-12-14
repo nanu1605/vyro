@@ -19,12 +19,25 @@
 // Each sale's tax invoice (gst.ts; the owner, 2026-12-11: "invoice format and export treatment
 // make them ASAP"): the buyer's billing details come with the order, and go into the invoice
 // made with the key, in its own series for each financial year. Invoices are kept, as Indian law
-// requires of accounts; an order never paid forgets its billing details after BILL_DAYS. Each is
+// requires of accounts; an order never paid forgets its billing details after BILL_DAYS. A refund
+// of a sale with an invoice makes a credit note against it, in a series of its own. Each is
 // emailed to its buyer (mail.ts), again after a failure, MAIL_TRIES times within MAIL_DAYS.
 
 import { DurableObject } from 'cloudflare:workers';
 import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc } from './rules';
-import { financialYear, makeInvoice, SERIES, TEST_SERIES, type Bill, type Invoice, type SellerTax } from './gst';
+import {
+  CREDIT_SERIES,
+  financialYear,
+  makeCredit,
+  makeInvoice,
+  SERIES,
+  TEST_CREDIT_SERIES,
+  TEST_SERIES,
+  type Bill,
+  type CreditNote,
+  type Invoice,
+  type SellerTax,
+} from './gst';
 import { mailer, sendInvoice } from './mail';
 
 /** What the ledger reads of the Worker's settings: how to email invoices (mail.ts). */
@@ -44,6 +57,8 @@ export const MAIL_TRIES = 6;
 export const MAIL_DAYS = 3;
 /** Seconds to wait after each failed try, the first to the last. */
 const MAIL_WAIT = [60, 300, 1800, 3 * 3600, 12 * 3600];
+/** Where invoices and credit notes are kept: each emailed the same way. */
+type Docs = 'invoices' | 'credits';
 
 export const LEDGER_NAME = 'ledger';
 
@@ -88,6 +103,21 @@ export interface KeyRow {
   label: string | null;
   /** Its tax invoice, if it was sold with one. */
   invoice: InvoiceRow | null;
+  /** Its credit notes, the oldest first: one for each refund of it. */
+  credits: CreditRow[];
+}
+
+/** A credit note, as the dashboard shows it and exports it. */
+export interface CreditRow {
+  number: string;
+  issued: number;
+  mailed: number | null;
+  tries: number;
+  total: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
 }
 
 /** A key's invoice, as the dashboard shows it and exports it for GST's returns. */
@@ -159,6 +189,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
         number TEXT PRIMARY KEY, series TEXT NOT NULL, fy TEXT NOT NULL, seq INTEGER NOT NULL, lic TEXT NOT NULL UNIQUE,
         issued INTEGER NOT NULL, doc TEXT NOT NULL, mailed INTEGER, mailing INTEGER, tries INTEGER NOT NULL DEFAULT 0, next INTEGER,
         UNIQUE (series, fy, seq)
+      );
+      CREATE TABLE IF NOT EXISTS credits (
+        number TEXT PRIMARY KEY, series TEXT NOT NULL, fy TEXT NOT NULL, seq INTEGER NOT NULL, refund TEXT NOT NULL UNIQUE, lic TEXT NOT NULL,
+        issued INTEGER NOT NULL, total INTEGER NOT NULL, doc TEXT NOT NULL, mailed INTEGER, mailing INTEGER, tries INTEGER NOT NULL DEFAULT 0,
+        next INTEGER, UNIQUE (series, fy, seq)
       );
     `);
     // Added with invoices: the buyer's billing details, from the order until its invoice.
@@ -311,53 +346,116 @@ export class Ledger extends DurableObject<LedgerEnv> {
     }
   }
 
-  /** Invoice `number` emailed to its buyer, unless another try is under way: true once Resend has
-   * taken it. `idem` names the sending (mail.ts). A failure counts, and waits its turn. */
-  private async mailOne(number: string, idem: string): Promise<boolean> {
+  /** Invoice or credit note `number` (kept in `table`) emailed to its buyer, unless another try is
+   * under way: true once Resend has taken it. `idem` names the sending (mail.ts). A failure
+   * counts, and waits its turn. An invoice's email carries its key; a credit note's does not. */
+  private async mailOne(table: Docs, number: string, idem: string): Promise<boolean> {
     const m = mailer(this.env);
     if (!m) return false;
     const now = this.now();
     const r = this.sql
-      .exec<{ doc: string; lic: string; mailing: number | null; tries: number }>('SELECT doc, lic, mailing, tries FROM invoices WHERE number = ?', number)
+      .exec<{ doc: string; lic: string; mailing: number | null; tries: number }>(`SELECT doc, lic, mailing, tries FROM ${table} WHERE number = ?`, number)
       .toArray()[0];
     if (!r || (r.mailing !== null && now - r.mailing < 120)) return false;
     // Taken before any wait: no other try starts until this one ends.
-    this.sql.exec('UPDATE invoices SET mailing = ? WHERE number = ?', now, number);
-    const key = this.licence(r.lic)?.key ?? null;
+    this.sql.exec(`UPDATE ${table} SET mailing = ? WHERE number = ?`, now, number);
+    const key = table === 'invoices' ? (this.licence(r.lic)?.key ?? null) : null;
     try {
-      await sendInvoice(m, JSON.parse(r.doc) as Invoice, key, idem);
-      this.sql.exec('UPDATE invoices SET mailed = ?, mailing = NULL, next = NULL WHERE number = ?', this.now(), number);
+      await sendInvoice(m, JSON.parse(r.doc) as Invoice | CreditNote, key, idem);
+      this.sql.exec(`UPDATE ${table} SET mailed = ?, mailing = NULL, next = NULL WHERE number = ?`, this.now(), number);
       return true;
     } catch {
       const wait = MAIL_WAIT[Math.min(r.tries, MAIL_WAIT.length - 1)]!;
-      this.sql.exec('UPDATE invoices SET mailing = NULL, tries = tries + 1, next = ? WHERE number = ?', this.now() + wait, number);
+      this.sql.exec(`UPDATE ${table} SET mailing = NULL, tries = tries + 1, next = ? WHERE number = ?`, this.now() + wait, number);
       return false;
     }
   }
 
-  /** Invoices not yet emailed, tried in turn; the alarm set again for the next one due. */
+  /** Invoices and credit notes not yet emailed, tried in turn; the alarm set again for the next
+   * one due. */
   override async alarm(): Promise<void> {
     if (!mailer(this.env)) return;
-    const now = this.now();
     const pending = 'mailed IS NULL AND tries < ? AND issued >= ?';
-    const since = now - MAIL_DAYS * DAY;
-    const due = this.sql
-      .exec<{ number: string }>(`SELECT number FROM invoices WHERE ${pending} AND COALESCE(next, 0) <= ? ORDER BY issued LIMIT 20`, MAIL_TRIES, since, now)
-      .toArray();
-    for (const d of due) await this.mailOne(d.number, `invoice/${d.number}`);
-    // An invoice another try is still sending is looked at again once that try counts as lost.
-    const next = this.sql
-      .exec<{ at: number | null }>(`SELECT MIN(MAX(COALESCE(next, 0), COALESCE(mailing, 0) + 120)) AS at FROM invoices WHERE ${pending}`, MAIL_TRIES, since)
-      .one().at;
+    let next: number | null = null;
+    for (const table of ['invoices', 'credits'] as const) {
+      const now = this.now();
+      const since = now - MAIL_DAYS * DAY;
+      const due = this.sql
+        .exec<{ number: string }>(`SELECT number FROM ${table} WHERE ${pending} AND COALESCE(next, 0) <= ? ORDER BY issued LIMIT 20`, MAIL_TRIES, since, now)
+        .toArray();
+      for (const d of due) await this.mailOne(table, d.number, `${table === 'invoices' ? 'invoice' : 'credit'}/${d.number}`);
+      // One that another try is still sending is looked at again once that try counts as lost.
+      const at = this.sql
+        .exec<{ at: number | null }>(`SELECT MIN(MAX(COALESCE(next, 0), COALESCE(mailing, 0) + 120)) AS at FROM ${table} WHERE ${pending}`, MAIL_TRIES, since)
+        .one().at;
+      if (at !== null) next = next === null ? at : Math.min(next, at);
+    }
     if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, this.now() + 1) * 1000);
   }
 
-  /** Licence `lic`'s invoice emailed again now, from the dashboard. */
-  async mailAgain(lic: string): Promise<'sent' | 'failed' | 'no-invoice' | 'no-mail'> {
+  /** Licence `lic`'s invoice, or its latest credit note, emailed again now, from the dashboard. */
+  async mailAgain(lic: string, credit = false): Promise<'sent' | 'failed' | 'no-invoice' | 'no-credit' | 'no-mail'> {
     if (!mailer(this.env)) return 'no-mail';
-    const r = this.sql.exec<{ number: string }>('SELECT number FROM invoices WHERE lic = ?', lic).toArray()[0];
-    if (!r) return 'no-invoice';
-    return (await this.mailOne(r.number, `invoice/${r.number}/again/${Date.now()}`)) ? 'sent' : 'failed';
+    const table: Docs = credit ? 'credits' : 'invoices';
+    const r = this.sql.exec<{ number: string }>(`SELECT number FROM ${table} WHERE lic = ? ORDER BY issued DESC, seq DESC LIMIT 1`, lic).toArray()[0];
+    if (!r) return credit ? 'no-credit' : 'no-invoice';
+    return (await this.mailOne(table, r.number, `${credit ? 'credit' : 'invoice'}/${r.number}/again/${Date.now()}`)) ? 'sent' : 'failed';
+  }
+
+  /** A refund of payment `paymentId` as a credit note against its invoice, emailed straight
+   * after: `amount` of it (all not yet credited, if not given), once for each refund
+   * (`refundId`; the payment's whole refund, when Razorpay's word names none). False when there
+   * is nothing to credit: no invoice, that refund credited already, or nothing left of it. A
+   * credit note that cannot be made never keeps the key on. */
+  credit(paymentId: string, refundId: string | null, amount: number | null): boolean {
+    let made = false;
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const r = this.sql
+          .exec<{ doc: string; lic: string }>('SELECT i.doc, i.lic FROM invoices i JOIN licences l ON l.lic = i.lic WHERE l.payment = ?', paymentId)
+          .toArray()[0];
+        if (!r) return;
+        const refund = refundId ?? `payment:${paymentId}`;
+        if (this.sql.exec('SELECT 1 FROM credits WHERE refund = ?', refund).toArray().length > 0) return;
+        const inv = JSON.parse(r.doc) as Invoice;
+        const done = this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(total), 0) AS n FROM credits WHERE lic = ?', r.lic).one().n;
+        const left = inv.total - done;
+        const amt = Math.min(amount !== null && amount > 0 ? amount : left, left);
+        if (amt <= 0) return;
+        const now = this.now();
+        const fy = financialYear(now);
+        const series = inv.test ? TEST_CREDIT_SERIES : CREDIT_SERIES;
+        const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM credits WHERE series = ? AND fy = ?', series, fy).one().n;
+        const cn = makeCredit({ seq, issued: now, inv, amount: amt, refund: refundId });
+        this.sql.exec(
+          'INSERT INTO credits (number, series, fy, seq, refund, lic, issued, total, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          cn.number,
+          series,
+          fy,
+          seq,
+          refund,
+          r.lic,
+          now,
+          amt,
+          JSON.stringify(cn),
+        );
+        made = true;
+      });
+    } catch {
+      made = false;
+    }
+    if (made) void this.ctx.storage.setAlarm(Date.now());
+    return made;
+  }
+
+  /** Licence `lic`'s latest credit note, as issued; null if it has none. */
+  creditOf(lic: string): CreditNote | null {
+    const r = this.sql.exec<{ doc: string }>('SELECT doc FROM credits WHERE lic = ? ORDER BY issued DESC, seq DESC LIMIT 1', lic).toArray()[0];
+    try {
+      return r ? (JSON.parse(r.doc) as CreditNote) : null;
+    } catch {
+      return null;
+    }
   }
 
   /** A key given, not sold (the key page), to `label` if the owner named who (the dashboard). */
@@ -581,6 +679,13 @@ export class Ledger extends DurableObject<LedgerEnv> {
       mailed: number | null;
       tries: number | null;
     };
+    const credits = new Map<string, CreditRow[]>();
+    for (const c of this.sql
+      .exec<{ lic: string; doc: string; mailed: number | null; tries: number }>('SELECT lic, doc, mailed, tries FROM credits ORDER BY issued, seq')
+      .toArray()) {
+      const row = creditRow(c.doc, c.mailed, c.tries);
+      if (row) credits.set(c.lic, [...(credits.get(c.lic) ?? []), row]);
+    }
     return this.sql
       .exec<Row>(
         `SELECT l.lic, l.key, l.payment, (SELECT o.id FROM orders o WHERE o.lic = l.lic LIMIT 1) AS ord, l.issued, l.pc, l.activated,
@@ -613,6 +718,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
           currency: r.currency,
           label: r.label,
           invoice: invoiceRow(r.doc, r.mailed, r.tries ?? 0),
+          credits: credits.get(r.lic) ?? [],
         };
       });
   }
@@ -669,5 +775,27 @@ function invoiceRow(doc: string | null, mailed: number | null, tries: number): I
     igst: tax('IGST'),
     placeOfSupply: inv.tax.placeOfSupply,
     treatment: inv.tax.treatment,
+  };
+}
+
+/** A credit note as the dashboard shows it; null if it cannot be read. */
+function creditRow(doc: string, mailed: number | null, tries: number): CreditRow | null {
+  let cn: CreditNote;
+  try {
+    cn = JSON.parse(doc) as CreditNote;
+  } catch {
+    return null;
+  }
+  const tax = (name: string) => cn.tax.lines.filter((t) => t.name === name).reduce((a, t) => a + t.amount, 0);
+  return {
+    number: cn.number,
+    issued: cn.issued,
+    mailed,
+    tries,
+    total: cn.total,
+    taxable: cn.tax.taxable,
+    cgst: tax('CGST'),
+    sgst: tax('SGST'),
+    igst: tax('IGST'),
   };
 }

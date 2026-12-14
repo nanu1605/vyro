@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   billFrom,
   cleanAddress,
+  creditTax,
+  makeCredit,
   figure,
   financialYear,
   inWords,
@@ -17,7 +19,7 @@ import {
   type SellerTax,
 } from '../src/gst';
 import { invoiceFile, invoicePdf, winAnsi } from '../src/pdf';
-import { invoiceMail, mailer } from '../src/mail';
+import { creditMail, invoiceMail, mailer } from '../src/mail';
 
 const GSTIN = '23AAHCJ6800H1ZS';
 const seller: SellerTax = { name: 'Test Seller', gstin: GSTIN, address: '1 Test Road\nIndore', email: 'help@example.test', lut: null };
@@ -252,5 +254,64 @@ describe('the invoice\'s email', () => {
     expect(m.html).toContain('Hello &lt;A&amp;B&gt;,');
     expect(m.html).not.toContain('<A&B>');
     expect(invoiceMail({ ...inv, test: true }, null).text).not.toContain('Your key');
+  });
+});
+
+describe('a credit note, for a refund', () => {
+  const sale = (bill: Bill, total: number, currency: string, test = false) =>
+    makeInvoice({ seq: 3, issued: Date.UTC(2026, 11, 1, 6) / 1000, test, seller, bill, total, currency, payment: 'pay_T3', order: 'order_T3' });
+
+  it('takes the tax out as its invoice did, at its rates', () => {
+    const intra = sale(india('23'), 1_000_000, 'INR');
+    expect(creditTax(intra, 1_000_000)).toEqual(intra.tax);
+    expect(creditTax(intra, 400_000)).toEqual({
+      treatment: 'intra',
+      taxable: 338_984,
+      lines: [
+        { name: 'CGST', rate: 9, amount: 30_508 },
+        { name: 'SGST', rate: 9, amount: 30_508 },
+      ],
+      placeOfSupply: '23',
+    });
+    expect(creditTax(sale(india('27'), 1_000_000, 'INR'), 1_000_000).lines).toEqual([{ name: 'IGST', rate: 18, amount: 152_542 }]);
+    const lut = makeInvoice({ seq: 1, issued: Date.UTC(2026, 11, 1) / 1000, test: false, seller: { ...seller, lut: parseLut('2026-27:AD2304260000000') }, bill: abroad, total: 10_000, currency: 'USD', payment: 'pay_L', order: null });
+    expect(creditTax(lut, 10_000)).toMatchObject({ taxable: 10_000, lines: [{ name: 'IGST', rate: 0, amount: 0 }] });
+    for (const amount of [1, 333, 400_000, 999_999]) {
+      const t = creditTax(intra, amount);
+      expect(t.taxable + t.lines.reduce((a, l) => a + l.amount, 0)).toBe(amount);
+    }
+  });
+
+  it('is numbered in its own series, names its invoice, and says what was refunded', () => {
+    const inv = sale(india('23'), 1_000_000, 'INR');
+    const cn = makeCredit({ seq: 2, issued: Date.UTC(2026, 11, 5, 6) / 1000, inv, amount: 400_000, refund: 'rfnd_T1' });
+    expect(cn.number).toBe('CRN/26-27/00002');
+    expect(makeCredit({ seq: 1, issued: cn.issued, inv: sale(india('23'), 1_000_000, 'INR', true), amount: 1, refund: null }).number).toBe('TCRN/26-27/00001');
+    const pdf = Buffer.from(invoicePdf(cn)).toString('latin1');
+    for (const s of [
+      '(CREDIT NOTE)',
+      '(CRN/26-27/00002)',
+      '(Against invoice)',
+      `(${inv.number})`,
+      '(1 Dec 2026)',
+      '(5 Dec 2026)',
+      '(rfnd_T1)',
+      '(ISSUED TO)',
+      '(Refund: Clokrix Pro: lifetime licence for one PC)',
+      '(CGST @ 9%)',
+      '(305.08)',
+      '(3,389.84)',
+      '(Total credited \\(INR\\))',
+      '(4,000.00)',
+      '(Amount in words: Indian Rupees Four Thousand Only)',
+      '(This is a computer-generated credit note.)',
+    ])
+      expect(pdf).toContain(s);
+    expect(pdf).not.toContain('(TAX INVOICE)');
+    expect(invoiceFile(cn)).toBe('CRN-26-27-00002.pdf');
+    const m = creditMail(cn);
+    expect(m.subject).toBe('Your Clokrix Pro refund: credit note CRN/26-27/00002');
+    expect(m.text).toContain(`Your refund of INR 4,000.00, against invoice ${inv.number}, has been made through Razorpay`);
+    expect(m.text).not.toContain('CLKX');
   });
 });
