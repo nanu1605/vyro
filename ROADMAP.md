@@ -6624,7 +6624,8 @@ with nothing to show it was given back.
       crossed the turn of a clock minute, which the limit counts by, so they were counted in
       two. It now starts them well inside one minute.
 - [x] **Locally**: the checkout's types and tests; a credit note rendered and read.
-- [ ] **CI.**
+- [x] **CI**: run 49394730852 on c108e40, every job green, among them the checkout's (its 75
+      tests).
 - [ ] **Deploy the checkout**, on the owner's go.
 
 ## Risks
