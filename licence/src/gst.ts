@@ -13,7 +13,7 @@
 //     exchange), so IGST 18%.
 // Not legal advice: the seller's accountant checks the SAC, the rate and these rules.
 
-import { cleanName, type Currency } from './rules';
+import { cleanName } from './rules';
 
 /** The SAC the owner gave for Clokrix Pro. */
 export const SAC = '998313';
@@ -147,9 +147,10 @@ export type BillError = 'name' | 'email' | 'country' | 'state' | 'gstin' | 'busi
 
 /** The buyer's billing details as the checkout sends them (`b`), for a purchase in `currency`:
  * the Bill, or what is wrong. In India: the state (a GSTIN's own, with the business's name and
- * address), and only in rupees, the price there. Elsewhere: the address, which an export invoice
- * must show. */
-export function billFrom(b: Record<string, unknown>, currency: Currency): Bill | { error: BillError } {
+ * address), and only in rupees, the price there, unless `paidAlready` (the owner's invoice for a
+ * sale from before invoices, in whatever it was paid). Elsewhere: the address, which an export
+ * invoice must show. */
+export function billFrom(b: Record<string, unknown>, currency: string, paidAlready = false): Bill | { error: BillError } {
   const name = cleanName(b.name);
   if (!name) return { error: 'name' };
   const email = cleanEmail(b.email);
@@ -158,7 +159,7 @@ export function billFrom(b: Record<string, unknown>, currency: Currency): Bill |
   if (!country) return { error: 'country' };
   const address = cleanAddress(b.address);
   if (country !== 'IN') return address ? { name, email, country, address } : { error: 'address' };
-  if (currency !== 'INR') return { error: 'currency' };
+  if (currency !== 'INR' && !paidAlready) return { error: 'currency' };
   if (typeof b.gstin === 'string' && b.gstin.trim()) {
     const gstin = normalGstin(b.gstin);
     if (!gstin) return { error: 'gstin' };
@@ -361,6 +362,9 @@ export interface Invoice {
   /** The endorsement GST's rules ask of an export invoice, if this is one. */
   export: string | null;
   lut: string | null;
+  /** When it was paid, for an invoice made later than that: one for a sale from before invoices
+   * were (Unix seconds). Otherwise it was paid the moment it was issued. */
+  paid?: number;
 }
 
 /** The invoice for one sale: `seq` its number in the series of `issued`'s financial year. */
@@ -374,6 +378,7 @@ export function makeInvoice(o: {
   currency: string;
   payment: string;
   order: string | null;
+  paid?: number;
 }): Invoice {
   const fy = financialYear(o.issued);
   const tax = taxOf(o.bill, o.total, o.currency, o.seller, fy);
@@ -402,6 +407,7 @@ export function makeInvoice(o: {
     order: o.order,
     export: exp,
     lut: tax.treatment === 'export-lut' ? (o.seller.lut?.arn ?? null) : null,
+    ...(o.paid !== undefined && o.paid < o.issued ? { paid: o.paid } : {}),
   };
 }
 

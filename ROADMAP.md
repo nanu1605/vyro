@@ -6528,8 +6528,8 @@ What it shows, and why:
 - [x] **Tests**: `wheel.test.ts` (level and sideways either way round, with Android's and the
       iPhone's gravity and leaning back; the pedals on a turned page); the relay's end to end at
       390 × 844: the wheel drawn sideways with the pedals at its ends, "Turn the phone sideways,
-      its top to the left, to steer", half right from level is half the stick (16384), the throttle at the page's
-      top full (252), axe while steering.
+      its top to the left, to steer", half right from level is half the stick (16384), the
+      throttle at the page's top full (252), axe while steering.
 - [x] **Locally**: the front end's types and tests (324); the end to end's wheel part, which
       passed whole (sideways, steering, the throttle, letting go when the link goes, Stop). Its
       screen part (the slow view's pictures) does not run in this container, so a local copy
@@ -6630,6 +6630,22 @@ with nothing to show it was given back.
       fast-forwarded to c108e40, then Licence run 49398500190 from `main` passed the checkout's
       checks and 75 tests, and deployed (version fee8a78e); no key in the log. Refunds from now
       on get their credit note.
+
+**Invoices for keys sold before invoices** (on "continue", 2026-12-14): those sales had none.
+
+- [x] **Make invoice** on the dashboard, for a key sold (or bought under Test keys) without one,
+      not refunded, its price known: a form for the buyer (name and email filled in from
+      Razorpay; country, state, a business's GSTIN and name, address), checked as the checkout
+      checks it, but in what the sale was paid (dollars from India too). `Ledger.invoiceLater`
+      makes the next invoice, dated today, "Paid on" the sale's date (`Invoice.paid`), and it is
+      emailed with the key as any other.
+- [x] **Tests**: `gst.test.ts` (20: the two dates on the PDF and in the email, India in dollars);
+      the dashboard's test makes one for a key from before (a GSTIN refused, an address asked
+      abroad, then IGST in dollars, emailed with the key and "Paid on"; again: refused).
+- [x] **Locally**: the checkout's types and tests (75); the form in Chromium at 1280 and 390 px,
+      both themes, axe (nothing found), no sideways scroll, India's fields shown only for India.
+- [ ] **CI.**
+- [ ] **Deploy the checkout**, on the owner's go.
 
 ## Risks
 

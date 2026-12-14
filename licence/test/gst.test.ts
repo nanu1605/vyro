@@ -315,3 +315,33 @@ describe('a credit note, for a refund', () => {
     expect(m.text).not.toContain('CLKX');
   });
 });
+
+describe('an invoice made later, for a sale from before invoices', () => {
+  it('is dated when it is made, and says when it was paid', () => {
+    const inv = makeInvoice({
+      seq: 9,
+      issued: Date.UTC(2026, 11, 14, 6) / 1000,
+      test: false,
+      seller,
+      bill: india('27'),
+      total: 10_000,
+      currency: 'USD',
+      payment: 'pay_old',
+      order: null,
+      paid: Date.UTC(2026, 10, 20, 6) / 1000,
+    });
+    expect(inv.paid).toBe(Date.UTC(2026, 10, 20, 6) / 1000);
+    const pdf = Buffer.from(invoicePdf(inv)).toString('latin1');
+    for (const s of ['(Invoice date)', '(14 Dec 2026)', '(Paid on)', '(20 Nov 2026)', '(Paid in full on 20 Nov 2026 through Razorpay. Nothing is due.)'])
+      expect(pdf).toContain(s);
+    expect(invoiceMail(inv, null).text).toContain('for USD 100.00 paid on 20 Nov 2026');
+    // Paid as it was issued: no second date.
+    expect(makeInvoice({ ...inv, seq: 1, seller, paid: inv.issued }).paid).toBeUndefined();
+  });
+
+  it('takes a buyer in India in what the sale was paid in', () => {
+    const b = { name: 'A', email: 'a@example.test', country: 'IN', state: '27' };
+    expect(billFrom(b, 'USD')).toEqual({ error: 'currency' });
+    expect(billFrom(b, 'USD', true)).toEqual(b);
+  });
+});

@@ -203,9 +203,15 @@ country, state, address, place of supply, treatment, taxable value, CGST, SGST, 
 and its credit notes' numbers, dates and credited taxable value, CGST, SGST, IGST and total, for
 GST's returns.
 
+**A key sold before invoices** has none until the owner makes one: **Make invoice** on its row
+opens a form for the buyer's billing details, the name and email filled in from Razorpay. The
+invoice is the next in the series, dated that day, with "Paid on" the sale's date, in what was
+paid (dollars from a buyer in India too), and emailed with the key. It is not offered for a key
+given, refunded, or with an invoice already. A refund of it after that makes a credit note.
+
 **What it does not do yet:**
 
-- Keys sold before invoices have none, nor credit notes when refunded.
+- A key refunded before it had an invoice gets neither.
 - No e-invoice (IRN), which GST asks of a seller only above ₹5 crore a year.
 - The PDF uses the viewer's Helvetica, so a name in another script (Devanagari, say) shows as
   "?"; the email shows it as typed.

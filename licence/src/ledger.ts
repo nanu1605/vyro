@@ -317,11 +317,28 @@ export class Ledger extends DurableObject<LedgerEnv> {
       bill = null;
     }
     if (!bill) return false;
+    this.addInvoice(lic, orderId, paymentId, test, amount, currency, seller, bill);
+    this.sql.exec('UPDATE orders SET bill = NULL WHERE id = ?', orderId);
+    return true;
+  }
+
+  /** The next invoice in its series, kept: for licence `lic`, paid `paid` if before now. */
+  private addInvoice(
+    lic: string,
+    orderId: string | null,
+    paymentId: string,
+    test: boolean,
+    amount: number,
+    currency: string,
+    seller: SellerTax,
+    bill: Bill,
+    paid?: number,
+  ): Invoice {
     const now = this.now();
     const fy = financialYear(now);
     const series = test ? TEST_SERIES : SERIES;
     const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
-    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId });
+    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid });
     this.sql.exec(
       'INSERT INTO invoices (number, series, fy, seq, lic, issued, doc) VALUES (?, ?, ?, ?, ?, ?, ?)',
       inv.number,
@@ -332,8 +349,31 @@ export class Ledger extends DurableObject<LedgerEnv> {
       now,
       JSON.stringify(inv),
     );
-    this.sql.exec('UPDATE orders SET bill = NULL WHERE id = ?', orderId);
-    return true;
+    return inv;
+  }
+
+  /** An invoice made now by the owner (the dashboard) for licence `lic`, sold before invoices
+   * were, to `bill`: dated today, saying when it was paid, emailed straight after. Or why not: a
+   * key given, not sold; one with an invoice already; one refunded (its sale undone); one whose
+   * price is not known yet. */
+  invoiceLater(lic: string, bill: Bill, seller: SellerTax): Invoice | 'no-key' | 'given' | 'invoiced' | 'refunded' | 'no-price' {
+    const made = this.ctx.storage.transactionSync(() => {
+      const l = this.sql
+        .exec<{ payment: string; issued: number; test: number; amount: number | null; currency: string | null; revoked_by: string | null; revoked: number | null }>(
+          'SELECT payment, issued, test, amount, currency, revoked_by, revoked FROM licences WHERE lic = ?',
+          lic,
+        )
+        .toArray()[0];
+      if (!l) return 'no-key' as const;
+      if (l.payment.startsWith('given:')) return 'given' as const;
+      if (this.sql.exec('SELECT 1 FROM invoices WHERE lic = ?', lic).toArray().length > 0) return 'invoiced' as const;
+      if (l.revoked && l.revoked_by !== 'owner') return 'refunded' as const;
+      if (l.amount === null || l.currency === null) return 'no-price' as const;
+      const order = this.sql.exec<{ id: string }>('SELECT id FROM orders WHERE lic = ? LIMIT 1', lic).toArray()[0]?.id ?? null;
+      return this.addInvoice(lic, order, l.payment, !!l.test, l.amount, l.currency, seller, bill, l.issued);
+    });
+    if (typeof made !== 'string') void this.ctx.storage.setAlarm(Date.now());
+    return made;
   }
 
   /** Licence `lic`'s invoice, as issued; null if it has none. */

@@ -1390,10 +1390,40 @@ describe('the key page (2.5.5)', () => {
       const cMails = mails.slice(cBefore).filter((m) => m.idem.startsWith(`credit/${credits[0]!.number}/again/`));
       expect(cMails.length).toBe(1);
 
+      // A key sold before invoices (its order has no billing details): Make invoice, for the buyer
+      // the owner names, in what it was paid (dollars, from India), saying when that was.
+      const old = payment(await order(null, from(), 'Kiran Rao'), {});
+      const storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+      await storage.exec('UPDATE orders SET bill = NULL WHERE id = ?', old.order_id);
+      const oldKey = keyIn(await (await paid(old)).text())!;
+      await storage.exec('UPDATE licences SET issued = issued - 30 * 86400 WHERE key = ?', oldKey);
+      let d = await post('/dashboard/data', passOf(cAgain.body));
+      const oldRow = rowOf(d.body, oldKey);
+      expect(oldRow.invoice).toBeNull();
+      const make = (extra: Record<string, unknown>) => post('/dashboard/invoice/make', { ...passOf(d.body), lic: oldRow.lic, ...extra });
+      const kiran = { name: 'Kiran Rao', email: 'kiran@example.test', country: 'IN', state: '27' };
+      d = await make({ ...kiran, gstin: '27AAHCJ6800H1ZX' });
+      expect(d.status).toBe(400);
+      expect(d.body.error).toBe('bill-gstin');
+      d = await make({ ...kiran, country: 'US' });
+      expect(d.body.error).toBe('bill-address');
+      const mBefore = mails.length;
+      d = await make(kiran);
+      expect(d.status).toBe(200);
+      expect((d.body.row as Row).invoice).toMatchObject({ currency: 'USD', total: 10000, taxable: 8475, igst: 1525, placeOfSupply: '27', treatment: 'inter' });
+      const late = await mailTo('kiran@example.test', mBefore);
+      expect(late.body.text).toContain(`Your key: ${oldKey}`);
+      const latePdf = Buffer.from(late.body.attachments[0]!.content, 'base64').toString('latin1');
+      expect(latePdf).toContain('(Paid on) Tj');
+      d = await make(kiran);
+      expect(d.status).toBe(409);
+      expect(d.body.error).toBe('invoiced');
+      const ownerPass = passOf(d.body);
+
       // Not without a pass, nor for a key with no invoice.
       expect((await post('/dashboard/invoice', { pass: 'x', by: owner.id, at: 1, lic: row.lic })).status).toBe(403);
       const plain = (seen.body.keys as Row[]).find((k) => !k.invoice)!;
-      const none = await post('/dashboard/invoice', { ...passOf(cAgain.body), lic: plain.lic });
+      const none = await post('/dashboard/invoice', { ...ownerPass, lic: plain.lic });
       expect(none.status).toBe(404);
       expect(none.body.error).toBe('no-invoice');
       const noCredit = await post('/dashboard/invoice', { ...passOf(none.body), lic: plain.lic, credit: true });

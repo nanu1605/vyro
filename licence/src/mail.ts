@@ -52,7 +52,7 @@ export function invoiceMail(inv: Invoice, key: string | null): { subject: string
     '',
     inv.test
       ? `This is a test payment, made under Razorpay's Test keys: nothing was charged. Its invoice, ${inv.number}, is attached.`
-      : `Thank you for buying Clokrix Pro. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.issued)}, is attached.`,
+      : `Thank you for buying Clokrix Pro. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
   ];
   if (key) {
     lines.push(

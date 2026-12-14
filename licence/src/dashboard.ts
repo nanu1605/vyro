@@ -5,7 +5,8 @@
 // textContent: what a PC says of itself comes from anyone's app.
 
 import { IN_USE_DAYS } from './rules';
-import { page, PASSKEY_SCRIPT } from './page';
+import { esc, page, PASSKEY_SCRIPT } from './page';
+import { STATES } from './gst';
 
 const STYLE = `
   :root { --bar: #2563eb; --grid: rgb(23 32 43 / 10%); --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --idle: #8a93a3; }
@@ -62,6 +63,9 @@ const STYLE = `
   .give-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
   .give-row > div { flex: 1 1 16rem; }
   .give-row input { margin: 0; }
+  .bill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 12px; margin-top: 8px; }
+  .bill-grid .wide { grid-column: 1 / -1; }
+  #bill .tools { margin-bottom: 6px; }
   @media (max-width: 760px) {
     .table thead { display: none; }
     .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
@@ -76,7 +80,18 @@ const STYLE = `
 
 /** The dashboard: `ready` once a device is set up on the key page, to sign in with. Before the
  * sign-in it says only that: no keys, no names. */
-export function dashboardPage(o: { nonce: string; seller: string; ready: boolean }): string {
+export function dashboardPage(o: { nonce: string; seller: string; ready: boolean; countries: Array<[string, string]> }): string {
+  // For an invoice made later (Make invoice): every country, and India's states.
+  const countryOptions = ['<option value="">Choose the country</option>']
+    .concat(o.countries.map(([c, name]) => `<option value="${c}">${esc(name)}</option>`))
+    .join('');
+  const stateOptions = ['<option value="">Choose the state</option>']
+    .concat(
+      Object.entries(STATES)
+        .sort((a, b) => a[1].localeCompare(b[1], 'en'))
+        .map(([code, name]) => `<option value="${code}">${esc(name)}</option>`),
+    )
+    .join('');
   const ask = o.ready
     ? `<h1>Sign in</h1>
 <p>With the passkey set up on this device.</p>
@@ -110,6 +125,25 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button type="submit">Give a key</button>
     </div>
     <div id="given" hidden><code id="given-key" class="key"></code><button id="given-copy" class="quiet" type="button">Copy</button></div>
+  </form>
+  <form id="bill" class="card" hidden>
+    <h2>Make an invoice</h2>
+    <p id="bill-for" class="muted"></p>
+    <div class="bill-grid">
+      <div><label for="bill-name">Name</label><input id="bill-name" maxlength="80" autocomplete="off"></div>
+      <div><label for="bill-email">Email</label><input id="bill-email" type="email" maxlength="254" autocomplete="off"></div>
+      <div><label for="bill-country">Country</label><select id="bill-country">${countryOptions}</select></div>
+      <div id="bill-india"><label for="bill-state">State</label><select id="bill-state">${stateOptions}</select></div>
+      <div class="in-india"><label for="bill-gstin">GSTIN <span class="muted">(a business, optional)</span></label>
+        <input id="bill-gstin" maxlength="15" autocomplete="off" spellcheck="false"></div>
+      <div class="in-india"><label for="bill-business">The business's legal name</label><input id="bill-business" maxlength="120" autocomplete="off"></div>
+      <div class="wide"><label for="bill-address">Billing address <span class="muted">(needed abroad, and for a business)</span></label>
+        <textarea id="bill-address" rows="3" maxlength="300"></textarea></div>
+    </div>
+    <div class="tools">
+      <button type="submit">Make the invoice</button>
+      <button id="bill-cancel" class="quiet" type="button">Cancel</button>
+    </div>
   </form>
   <div class="hero"><b id="in-use">0</b><span>keys in use now: on a PC that checked in within ${IN_USE_DAYS} days</span></div>
   <div id="tiles" class="tiles"></div>
@@ -147,6 +181,18 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'no-key': 'That key is not here any more.',
     'no-invoice': 'That key has no invoice: it was given, or sold before invoices were made.',
     'no-credit': 'That key has no credit note: only a refund of a sale with an invoice makes one.',
+    'bill-name': 'Type the name of the buyer.',
+    'bill-email': 'Type the email of the buyer: the invoice goes there.',
+    'bill-country': 'Choose the country of the buyer.',
+    'bill-state': 'Choose the state of the buyer.',
+    'bill-gstin': 'That GSTIN is not right: check it, or leave it empty.',
+    'bill-business': 'Type the legal name of the business, as its GSTIN has it.',
+    'bill-address': 'Type the billing address: an invoice abroad, or for a business, shows it.',
+    invoiced: 'That key has an invoice already.',
+    refunded: 'That key was refunded: its sale was undone, so it needs no invoice.',
+    given: 'That key was given, not sold: it needs no invoice.',
+    'no-price': 'What was paid for that key is not known yet: Refresh, then try again.',
+    'no-gstin': 'The checkout has no GSTIN set, so it makes no invoices.',
     'no-mail': 'Invoices cannot be emailed: the checkout has no mail key set (docs/pro.md).',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
@@ -210,6 +256,7 @@ ${PASSKEY_SCRIPT}
     $('given-key').textContent = '';
     $('given').hidden = true;
     $('give').hidden = true;
+    $('bill').hidden = true;
     $('dash').hidden = true;
     $('ask').hidden = false;
     if (why) err.textContent = why;
@@ -437,6 +484,7 @@ ${PASSKEY_SCRIPT}
         tools.append(button(k.label ? 'Rename' : 'Name', () => nameKey(k), ''));
         if (k.invoice) tools.append(button('Invoice', () => invoiceOf(k, false), ''), button('Email invoice', () => mailInvoice(k, false), ''));
         if (k.credits && k.credits.length) tools.append(button('Credit note', () => invoiceOf(k, true), ''), button('Email credit note', () => mailInvoice(k, true), ''));
+        if (k.source !== 'given' && !k.invoice && k.revokedBy !== 'refund' && k.amount) tools.append(button('Make invoice', async () => billFor(k), ''));
         tr.append(
           cell('Status', null, el('span', 'badge ' + s.tone, s.label)),
           cell('Owner', 'owner', who),
@@ -528,6 +576,57 @@ ${PASSKEY_SCRIPT}
     took(j);
     save(new Blob([Uint8Array.from(atob(j.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }), j.name);
     done.textContent = 'Saved ' + j.name + '.';
+  }
+  // An invoice for a key sold before invoices were: the owner says who it is for.
+  let billing = null;
+  function syncBill() {
+    const india = $('bill-country').value === 'IN';
+    $('bill-india').hidden = !india;
+    for (const d of document.querySelectorAll('#bill .in-india')) d.hidden = !india;
+  }
+  function billFor(k) {
+    billing = k;
+    const o = owner(k);
+    $('bill-for').textContent = 'For the key ' + masked(k.key) + ', bought ' + day(k.issued) + ' for ' + money(k.amount, k.currency) +
+      '. Dated today, it says when it was paid, and is emailed to the buyer with their key.';
+    $('bill-name').value = o.name || '';
+    $('bill-email').value = o.email || '';
+    $('bill-country').value = k.currency === 'INR' ? 'IN' : '';
+    for (const id of ['bill-state', 'bill-gstin', 'bill-business', 'bill-address']) $(id).value = '';
+    syncBill();
+    $('bill').hidden = false;
+    $('bill').scrollIntoView({ block: 'start' });
+    $('bill-name').focus();
+  }
+  async function makeBill() {
+    const k = billing;
+    if (!k) return;
+    const india = $('bill-country').value === 'IN';
+    const v = (id) => $(id).value.trim();
+    const body = {
+      lic: k.lic,
+      name: v('bill-name'),
+      email: v('bill-email'),
+      country: $('bill-country').value,
+      state: india ? $('bill-state').value : '',
+      gstin: india ? v('bill-gstin') : '',
+      business: india ? v('bill-business') : '',
+      address: $('bill-address').value,
+    };
+    let j;
+    try {
+      j = await api('/dashboard/invoice/make', Object.assign({}, pass, body));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    update(j.row);
+    render();
+    $('bill').hidden = true;
+    billing = null;
+    done.textContent = 'Invoice ' + j.row.invoice.number + ' made, for ' + body.email + ': its row says when it is emailed.';
   }
   async function mailInvoice(k, credit) {
     const iv = k.invoice;
@@ -645,6 +744,15 @@ ${PASSKEY_SCRIPT}
     }, ''),
   );
   $('csv').addEventListener('click', csv);
+  $('bill-country').addEventListener('change', syncBill);
+  $('bill-cancel').addEventListener('click', () => {
+    $('bill').hidden = true;
+    billing = null;
+  });
+  $('bill').addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(e.target.querySelector('button[type=submit]'), makeBill, '');
+  });
   $('out').addEventListener('click', () => signedOut(''));
   for (const id of ['q', 'status', 'source']) $(id).addEventListener('input', rows);
   let resized = 0;

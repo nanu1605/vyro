@@ -62,6 +62,10 @@
 //                            {pass, by, at, lic, credit?}: a sold key's tax invoice (or with
 //                            `credit`, its latest credit note), as a PDF, or emailed to its buyer
 //                            again.
+//   POST /dashboard/invoice/make
+//                            {pass, by, at, lic, name, email, country, state?, gstin?, business?,
+//                            address?}: an invoice now for a key sold before invoices were, to the
+//                            buyer the owner names, emailed to them.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 
@@ -446,7 +450,7 @@ export default {
         if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'not-allowed' });
         if (!open) return html(503, n, errorPage(at, 'Not open', 'Nothing is here.'));
         const ready = (await ledger.passkeys(setup)).some((p) => p.rp === rpId);
-        return html(200, n, dashboardPage({ ...at, ready }));
+        return html(200, n, dashboardPage({ ...at, ready, countries: countries() }));
       }
       if (req.method !== 'POST') return json(405, { error: 'not-allowed' });
       if (!open) return json(503, { error: 'not-open' });
@@ -616,6 +620,25 @@ export default {
         const l = await ledger.give(label);
         const row = (await ledger.all()).find((x) => x.lic === l.lic);
         return json(200, { ...(await passFor(pk.id, now)), key: l.key, row: row ? shown(row, null) : null });
+      }
+
+      // An invoice for a key sold before invoices were: the owner gives who it is for.
+      if (path === '/dashboard/invoice/make') {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const lic = typeof b.lic === 'string' && /^[0-9a-f]{16}$/.test(b.lic) ? b.lic : null;
+        if (!lic) return json(400, { error: 'body' });
+        const next = await passFor(who.by, who.at);
+        const seller = sellerTax(env);
+        if (!seller) return json(503, { ...next, error: 'no-gstin' });
+        const row = (await ledger.all()).find((x) => x.lic === lic);
+        if (!row) return json(404, { ...next, error: 'no-key' });
+        const bill = billFrom(b, row.currency ?? '', true);
+        if ('error' in bill) return json(400, { ...next, error: `bill-${bill.error}` });
+        const made = await ledger.invoiceLater(lic, bill, seller);
+        if (typeof made === 'string') return json(made === 'no-key' ? 404 : 409, { ...next, error: made });
+        const now = (await ledger.all()).find((x) => x.lic === lic);
+        return json(200, { ...next, row: now ? shown(now, null) : null });
       }
 
       // A sold key's invoice: the PDF, for the owner to keep or send on; or emailed again.

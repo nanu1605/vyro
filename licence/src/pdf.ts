@@ -187,6 +187,7 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
     : [
         ['Invoice no.', d.number],
         ['Invoice date', istDate(d.issued)],
+        ...(d.paid !== undefined ? [['Paid on', istDate(d.paid)] as [string, string]] : []),
       ];
   meta.push(['Place of supply', stateName(d.tax.placeOfSupply)], ['Reverse charge', 'No']);
   if (credit && d.refund) meta.push(['Razorpay refund', d.refund]);
@@ -262,7 +263,7 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   y += 6;
   const settled = credit
     ? `Refunded on ${istDate(d.issued)} through Razorpay, to the way it was paid. Its key no longer turns Pro on.`
-    : `Paid in full on ${istDate(d.issued)} through Razorpay. Nothing is due.`;
+    : `Paid in full on ${istDate(d.paid ?? d.issued)} through Razorpay. Nothing is due.`;
   y = p.lines(LEFT, y, wrap(settled, RIGHT - LEFT, 9.5));
 
   // What an export invoice must say, and what this one is.
