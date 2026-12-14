@@ -6645,7 +6645,10 @@ with nothing to show it was given back.
 - [x] **Locally**: the checkout's types and tests (77); the form in Chromium at 1280 and 390 px,
       both themes, axe (nothing found), no sideways scroll, India's fields shown only for India.
 - [x] **CI**: run 49399806107 on 56d5eb0, every job green, among them the checkout's.
-- [ ] **Deploy the checkout**, on the owner's go.
+- [x] **The checkout deployed** (2026-12-14, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to 56d5eb0, then Licence run 49404155905 from `main` passed the checkout's
+      checks and 77 tests, and deployed (version 89ba82f8); no key in the log. Make invoice is
+      on the dashboard.
 
 ## Risks
 
