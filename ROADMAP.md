@@ -6642,9 +6642,9 @@ with nothing to show it was given back.
 - [x] **Tests**: `gst.test.ts` (20: the two dates on the PDF and in the email, India in dollars);
       the dashboard's test makes one for a key from before (a GSTIN refused, an address asked
       abroad, then IGST in dollars, emailed with the key and "Paid on"; again: refused).
-- [x] **Locally**: the checkout's types and tests (75); the form in Chromium at 1280 and 390 px,
+- [x] **Locally**: the checkout's types and tests (77); the form in Chromium at 1280 and 390 px,
       both themes, axe (nothing found), no sideways scroll, India's fields shown only for India.
-- [ ] **CI.**
+- [x] **CI**: run 49399806107 on 56d5eb0, every job green, among them the checkout's.
 - [ ] **Deploy the checkout**, on the owner's go.
 
 ## Risks
