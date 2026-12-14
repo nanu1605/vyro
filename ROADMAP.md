@@ -6626,7 +6626,10 @@ with nothing to show it was given back.
 - [x] **Locally**: the checkout's types and tests; a credit note rendered and read.
 - [x] **CI**: run 49394730852 on c108e40, every job green, among them the checkout's (its 75
       tests).
-- [ ] **Deploy the checkout**, on the owner's go.
+- [x] **The checkout deployed** (2026-12-14, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to c108e40, then Licence run 49398500190 from `main` passed the checkout's
+      checks and 75 tests, and deployed (version fee8a78e); no key in the log. Refunds from now
+      on get their credit note.
 
 ## Risks
 
