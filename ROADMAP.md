@@ -6594,7 +6594,11 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
       are made and shown on the dashboard, but not emailed.
 - [ ] **The owner: a Letter of Undertaking** for 2026-27, its ARN for `GST_LUT`. Until then an
       export pays IGST 18% out of the $100.
-- [ ] **Deploy the checkout**, on the owner's go.
+- [x] **The checkout deployed** (2026-12-14, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to 1a6e01c, then Licence run 49391485040 from `main` passed the checkout's
+      checks and 71 tests, and deployed (version d1cc7754), the GSTIN among its settings; no key
+      in the log. Sales from now on get their invoice. Whether Resend's key was set first is not
+      seen from here: until it is, invoices wait on the dashboard, unsent.
 - [ ] **The owner's accountant** checks the SAC, the rate and the treatments.
 - Not done: credit notes on refunds; invoices for keys sold before; e-invoices (IRN).
 
