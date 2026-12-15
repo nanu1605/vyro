@@ -6776,7 +6776,9 @@ run while checking GST for a month, found two things from 2.6.0's dashboard.
       sales and a refund made through the checkout, the GST card open: axe found nothing on the
       whole page at 1280 and 390 px in both themes, and nothing scrolls sideways.
 - [x] **CI**: run 49630713040 on 16edb20, every job green, among them the checkout's.
-- [ ] **The checkout deployed**, on the owner's go.
+- [x] **The checkout deployed** (2026-12-15, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to 16edb20, then Licence run 49650810045 from `main` passed the checkout's
+      checks and 84 tests, and deployed (version 3ab037fd); no key in the log.
 
 ## Risks
 
