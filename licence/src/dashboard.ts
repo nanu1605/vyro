@@ -59,6 +59,8 @@ const STYLE = `
   .badge.off::before { background: var(--critical); }
   .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: nowrap; }
   .row-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Read by screen readers, not shown: the buttons' column's header. */
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   .row-tools button { padding: 6px 10px; font-size: 0.84rem; white-space: nowrap; }
   #give { margin-top: 16px; }
   #give .key { text-align: left; }
@@ -185,7 +187,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
   </div>
   <p id="count" class="muted"></p>
   <table class="table">
-    <thead><tr><th>Status</th><th>Owner</th><th>Key</th><th>Bought or given</th><th>PC</th><th>Turned on</th><th>Last seen</th><th></th></tr></thead>
+    <thead><tr><th>Status</th><th>Owner</th><th>Key</th><th>Bought or given</th><th>PC</th><th>Turned on</th><th>Last seen</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
 </div>
@@ -356,7 +358,9 @@ ${PASSKEY_SCRIPT}
     const band = (W - left - right) / months.length;
     const bw = Math.min(24, band * 0.6);
     const total = months.reduce((a, b) => a + b.n, 0);
-    const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': 'Keys sold each month, the last 12 months: ' + total + ' in all' });
+    // A group, not an image: an image's parts are not read, and each month's bar is focused and
+    // named on its own.
+    const svg = svgEl('svg', { width: W, height: H, role: 'group', 'aria-label': 'Keys sold each month, the last 12 months: ' + total + ' in all' });
     for (let v = 0; v <= scale; v += step) {
       const y = top + plot - (v / scale) * plot;
       svg.append(svgEl('line', { x1: left, x2: W - right, y1: y, y2: y, stroke: 'var(--grid)', 'stroke-width': 1 }));
@@ -372,7 +376,7 @@ ${PASSKEY_SCRIPT}
       const h = (b.n / scale) * plot;
       const yb = top + plot;
       const y = yb - h;
-      const hit = svgEl('rect', { x: left + i * band, y: top, width: band, height: plot, class: 'hit', tabindex: 0, 'aria-label': b.long + ': ' + b.n + ' sold' });
+      const hit = svgEl('rect', { x: left + i * band, y: top, width: band, height: plot, class: 'hit', tabindex: 0, role: 'img', 'aria-label': b.long + ': ' + b.n + ' sold' });
       const mark = svgEl('path', {
         class: 'mark',
         fill: 'var(--bar)',

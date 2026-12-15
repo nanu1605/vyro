@@ -6763,6 +6763,20 @@ itself.
       Licence run 49627241549 from `main` (acc22c1) passed the checks and 84 tests, and
       deployed (version 44061146); no key in the log. So 10013 was Cloudflare's, and passed.
 
+**The dashboard, read aloud** (on "continue", 2026-12-15): axe on the whole signed-in dashboard,
+run while checking GST for a month, found two things from 2.6.0's dashboard.
+
+- [x] **The chart's bars**: each month's bar is focusable and named ("December 2026: 1 sold"),
+      but sat in an SVG marked as one image, whose parts are not read, and a bar had no role a
+      name is allowed on. The chart is now a named group, and each bar an image with its name;
+      focus still shows its tooltip.
+- [x] **The buttons' column** had an empty header; it is now "Actions", read by screen readers
+      and not shown.
+- [x] **Locally**: the checkout's types and tests (84); the signed-in dashboard in Chromium, with
+      sales and a refund made through the checkout, the GST card open: axe found nothing on the
+      whole page at 1280 and 390 px in both themes, and nothing scrolls sideways.
+- [ ] **CI**, then the checkout deployed on the owner's go.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
