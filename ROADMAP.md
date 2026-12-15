@@ -6751,7 +6751,15 @@ itself.
 - [x] **CI**: run 49514443562 on acc22c1, every job green, among them the checkout's (its 84
       tests).
 - [ ] **The checkout deployed**, on the owner's go: the deploy itself starts the ledger again,
-      which sends whatever waited.
+      which sends whatever waited. Tried 2026-12-15 on the owner's go ("Deploy the checkout"):
+      `main` fast-forwarded to acc22c1, then Licence run 49613857832 passed the checkout's
+      checks and 84 tests, and its deploy step failed: Cloudflare's API answered Wrangler's
+      request for the Worker's deployments with "An unknown error has occurred [code: 10013]",
+      before any upload, so the live checkout stayed version 2f4ac603. Its one re-run (attempt
+      2) failed the same way. The same token read the R2 bucket in that step, and the deploy of
+      09:43 that day went through; the owner had set `MAIL_API_KEY` in Cloudflare's dashboard
+      between the two. Others report 10013 as Cloudflare's own, sometimes for a day; no known
+      fix. No key in either log.
 
 ## Risks
 
