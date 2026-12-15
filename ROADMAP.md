@@ -6650,7 +6650,8 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
       in the log. Sales from now on get their invoice. Whether Resend's key was set first is not
       seen from here: until it is, invoices wait on the dashboard, unsent.
 - [ ] **The owner's accountant** checks the SAC, the rate and the treatments.
-- Not done: invoices for keys sold before; e-invoices (IRN).
+- Not done: e-invoices (IRN), not needed below ₹5 crore of turnover a year. (Invoices for keys
+  sold before: Make invoice, below.)
 
 **Credit notes on refunds** (on "continue", 2026-12-14): a refund left the sale's GST declared,
 with nothing to show it was given back.

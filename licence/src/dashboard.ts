@@ -680,7 +680,9 @@ ${PASSKEY_SCRIPT}
       if (s && bad.includes(s[0])) s = "'" + s;
       return '"' + s.split('"').join('""') + '"';
     };
-    const iso = (t) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : '');
+    // Dates as in India (IST, UTC+5:30), as the invoices and credit notes are dated: in UTC, a sale
+    // before 5:30 in the morning took the day before, and on the 1st the month before.
+    const iso = (t) => (t ? new Date((t + 19800) * 1000).toISOString().slice(0, 10) : '');
     const lines = [head.map(q).join(',')];
     for (const k of keys.filter(matches)) {
       const b = k.buyer || {};
@@ -697,7 +699,7 @@ ${PASSKEY_SCRIPT}
         cn.map((c) => c.number).join(' '), cn.map((c) => iso(c.issued)).join(' '), credited('taxable'), credited('cgst'), credited('sgst'),
         credited('igst'), credited('total')].map(q).join(','));
     }
-    save(new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' }), 'clokrix-keys-' + new Date().toISOString().slice(0, 10) + '.csv');
+    save(new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' }), 'clokrix-keys-' + iso(Date.now() / 1000) + '.csv');
   }
 
   async function run(button, work, cancelled) {
