@@ -6748,8 +6748,10 @@ itself.
 - [x] **Tests**: the checkout's test of an invoice made without the key now ages it 5 days, sets
       the key, and sees it emailed at the next start with no sale to wake it; run on the code
       before, it waited in vain (84 in all).
-- [ ] **CI**, then the checkout deployed on the owner's go: the deploy itself starts the ledger
-      again, which sends whatever waited.
+- [x] **CI**: run 49514443562 on acc22c1, every job green, among them the checkout's (its 84
+      tests).
+- [ ] **The checkout deployed**, on the owner's go: the deploy itself starts the ledger again,
+      which sends whatever waited.
 
 ## Risks
 
