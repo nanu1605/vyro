@@ -6726,7 +6726,10 @@ show, and chose "Keep dollars (Recommended)".
       scrolls sideways, the CSV saved with its tables.
 - [x] **CI**: run 49492656317 on 2ddb4ac, every job green, among them the checkout's (its 84
       tests).
-- [ ] **The checkout deployed**, on the owner's go: until then the dashboard is as before.
+- [x] **The checkout deployed** (2026-12-15, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to 2ddb4ac, then Licence run 49510649810 from `main` passed the checkout's
+      checks and 84 tests, and deployed (version 2f4ac603); no key in the log. GST for a month
+      is on the dashboard, and the keys CSV dates as the invoices do.
 - [ ] **The owner's accountant**: whether the tables are as they want them.
 
 ## Risks
