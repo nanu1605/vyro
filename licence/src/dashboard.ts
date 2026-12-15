@@ -16,7 +16,7 @@ const STYLE = `
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
   .bar h1 { margin: 0; }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tools button, .row-tools button, #give button { width: auto; margin: 0; padding: 8px 14px; font-size: 0.92rem; }
+  .tools button, .row-tools button, #give button, #gst button { width: auto; margin: 0; padding: 8px 14px; font-size: 0.92rem; }
   .notice { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
   .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 18px 0 6px; }
   .hero b { font-size: 3.2rem; line-height: 1; font-weight: 700; }
@@ -50,6 +50,8 @@ const STYLE = `
   .table td.owner { min-width: 12rem; }
   .table td.pc { min-width: 14rem; }
   .table td.date { white-space: nowrap; }
+  /* A sale's invoice and credit notes wrap, so the table fits the window (the date stays whole). */
+  .table td.sale .muted { white-space: normal; }
   .badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
   .badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--idle); }
   .badge.good::before { background: var(--good); }
@@ -63,6 +65,12 @@ const STYLE = `
   .give-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
   .give-row > div { flex: 1 1 16rem; }
   .give-row input { margin: 0; }
+  #gst .give-row > div { flex: 0 1 18rem; }
+  #gst select { margin: 0; }
+  .gst-sum { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 12px 0 4px; }
+  .gst-sum dt { color: var(--muted); }
+  .gst-sum dd { margin: 0; overflow-wrap: anywhere; }
+  @media (max-width: 560px) { .gst-sum { grid-template-columns: minmax(0, 1fr); gap: 0; } .gst-sum dd { margin-bottom: 8px; } }
   .bill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 12px; margin-top: 8px; }
   .bill-grid .wide { grid-column: 1 / -1; }
   #bill .tools { margin-bottom: 6px; }
@@ -112,6 +120,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="refresh" class="quiet" type="button">Refresh</button>
       <button id="give-open" class="quiet" type="button">Give a key</button>
       <button id="csv" class="quiet" type="button">Export CSV</button>
+      <button id="gst-open" class="quiet" type="button">GST for a month</button>
       <button id="out" class="quiet" type="button">Sign out</button>
     </div>
   </div>
@@ -145,6 +154,17 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="bill-cancel" class="quiet" type="button">Cancel</button>
     </div>
   </form>
+  <section id="gst" class="card" hidden>
+    <h2>GST for a month</h2>
+    <p class="muted">For your accountant: the month's invoices and credit notes, by India's date, grouped as
+    GSTR-1 and GSTR-3B ask. Dollar sales stay in dollars, for them to convert at the rate they use; Test keys
+    are left out. Not a file the GST portal takes.</p>
+    <div class="give-row">
+      <div><label for="gst-month">Month</label><select id="gst-month"></select></div>
+      <button id="gst-csv" type="button">Download for the accountant (CSV)</button>
+    </div>
+    <dl id="gst-sum" class="gst-sum"></dl>
+  </section>
   <div class="hero"><b id="in-use">0</b><span>keys in use now: on a PC that checked in within ${IN_USE_DAYS} days</span></div>
   <div id="tiles" class="tiles"></div>
   <section class="card">
@@ -202,6 +222,8 @@ ${PASSKEY_SCRIPT}
   const err = $('err');
   const done = $('done');
   let pass = null;
+  /** The month's GST figures shown, with their CSV. */
+  let gstNow = null;
   let keys = [];
   let live = false;
   let rz = 'ok';
@@ -257,6 +279,8 @@ ${PASSKEY_SCRIPT}
     $('given').hidden = true;
     $('give').hidden = true;
     $('bill').hidden = true;
+    $('gst').hidden = true;
+    gstNow = null;
     $('dash').hidden = true;
     $('ask').hidden = false;
     if (why) err.textContent = why;
@@ -489,7 +513,7 @@ ${PASSKEY_SCRIPT}
           cell('Status', null, el('span', 'badge ' + s.tone, s.label)),
           cell('Owner', 'owner', who),
           cell('Key', null, keyText, keyTools),
-          cell('Bought or given', 'date', src),
+          cell('Bought or given', 'date sale', src),
           cell('PC', 'pc', pc),
           cell('Turned on', 'date', on),
           cell('Last seen', 'date', seen),
@@ -702,6 +726,61 @@ ${PASSKEY_SCRIPT}
     save(new Blob([lines.join(String.fromCharCode(13, 10))], { type: 'text/csv' }), 'clokrix-keys-' + iso(Date.now() / 1000) + '.csv');
   }
 
+  // A month's GST figures for the accountant (returns.ts): a few lines here, all of it in the CSV.
+  const money2 = (amount, currency) => {
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2 }).format(amount / 100);
+    } catch {
+      return (amount / 100).toFixed(2) + ' ' + currency;
+    }
+  };
+  const monthLabel = (m) => {
+    const [y, n] = m.split('-').map(Number);
+    return new Date(Date.UTC(y, n - 1, 1)).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  };
+  async function gstFor(month) {
+    let j;
+    try {
+      j = await api('/dashboard/gst', Object.assign({}, pass, month ? { month } : {}));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    gstNow = j;
+    const sel = $('gst-month');
+    sel.replaceChildren();
+    for (const m of j.months.includes(j.month) ? j.months : [j.month].concat(j.months)) {
+      const o = el('option', null, monthLabel(m));
+      o.value = m;
+      sel.append(o);
+    }
+    sel.value = j.month;
+    const r = j.returns;
+    const sum = $('gst-sum');
+    sum.replaceChildren();
+    const line = (name, list, f) => sum.append(el('dt', null, name), el('dd', null, list.length ? list.map(f).join('; ') : 'None'));
+    const tax = (x) =>
+      money2(x.taxable, x.currency) + ' taxable, ' +
+      [['IGST', x.igst], ['CGST', x.cgst], ['SGST', x.sgst]].filter((t) => t[1]).map((t) => t[0] + ' ' + money2(t[1], x.currency)).join(', ');
+    line('Invoices', r.totals.filter((t) => t.invoices), (t) => t.invoices + ' for ' + money2(t.value, t.currency));
+    line('Credit notes', r.totals.filter((t) => t.credits), (t) => t.credits + ' for ' + money2(t.credited, t.currency));
+    line('3B, 3.1(a): in India and abroad in rupees', r.outward, tax);
+    line('3B, 3.1(b): exports', r.zeroRated, tax);
+    if (r.test.invoices || r.test.credits) line('Left out', [r.test], (t) => t.invoices + ' Test-key invoices, ' + t.credits + ' Test-key credit notes');
+    if (r.totals.some((t) => t.currency !== 'INR')) {
+      sum.append(el('dt', null, 'Dollars'), el('dd', null, 'Dollar figures stay in dollars: GST is paid in rupees, so your accountant converts them at the rate they use.'));
+    }
+  }
+  function gstCsv() {
+    if (!gstNow) return;
+    const name = 'clokrix-gst-' + gstNow.month + '.csv';
+    // A byte-order mark first, so a spreadsheet reads the names and the rupee sign as UTF-8.
+    save(new Blob([String.fromCharCode(0xfeff) + gstNow.csv], { type: 'text/csv' }), name);
+    done.textContent = 'Saved ' + name + '.';
+  }
+
   async function run(button, work, cancelled) {
     err.textContent = '';
     done.textContent = '';
@@ -746,6 +825,20 @@ ${PASSKEY_SCRIPT}
     }, ''),
   );
   $('csv').addEventListener('click', csv);
+  $('gst-open').addEventListener('click', (e) => {
+    if (!$('gst').hidden) {
+      $('gst').hidden = true;
+      return;
+    }
+    run(e.target, async () => {
+      await gstFor(null);
+      $('gst').hidden = false;
+      $('gst').scrollIntoView({ block: 'start' });
+      $('gst-month').focus();
+    }, '');
+  });
+  $('gst-month').addEventListener('change', (e) => run(e.target, () => gstFor(e.target.value), ''));
+  $('gst-csv').addEventListener('click', gstCsv);
   $('bill-country').addEventListener('change', syncBill);
   $('bill-cancel').addEventListener('click', () => {
     $('bill').hidden = true;

@@ -66,6 +66,8 @@
 //                            {pass, by, at, lic, name, email, country, state?, gstin?, business?,
 //                            address?}: an invoice now for a key sold before invoices were, to the
 //                            buyer the owner names, emailed to them.
+//   POST /dashboard/gst      {pass, by, at, month?}: a month's GST figures for the accountant
+//                            (returns.ts), and the months there are: the latest without `month`.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 
@@ -79,6 +81,7 @@ import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
 import { base64, mailer } from './mail';
 import { invoiceFile, invoicePdf } from './pdf';
+import { cleanMonth, monthOf, monthsOf, returnsCsv, returnsOf } from './returns';
 import {
   aboutPc,
   b64url,
@@ -639,6 +642,22 @@ export default {
         if (typeof made === 'string') return json(made === 'no-key' ? 404 : 409, { ...next, error: made });
         const now = (await ledger.all()).find((x) => x.lic === lic);
         return json(200, { ...next, row: now ? shown(now, null) : null });
+      }
+
+      // A month's GST figures, grouped as GSTR-1 and GSTR-3B ask, and as a CSV for the accountant.
+      if (path === '/dashboard/gst') {
+        // A month not as the page sends one is refused before the pass is spent.
+        const asked = b.month === undefined ? null : cleanMonth(b.month);
+        if (b.month !== undefined && !asked) return json(400, { error: 'body' });
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const { invoices, credits } = await ledger.gstDocs();
+        const months = monthsOf(invoices, credits);
+        const month = asked ?? months[0] ?? monthOf(now);
+        const returns = returnsOf(month, invoices, credits);
+        const seller = sellerTax(env);
+        const named = { name: seller?.name ?? invoices[0]?.seller.name ?? '', gstin: seller?.gstin ?? invoices[0]?.seller.gstin ?? '' };
+        return json(200, { ...(await passFor(who.by, who.at)), months, month, returns, csv: returnsCsv(returns, named) });
       }
 
       // A sold key's invoice: the PDF, for the owner to keep or send on; or emailed again.

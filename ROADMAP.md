@@ -6700,6 +6700,33 @@ with nothing to show it was given back.
       checks and 77 tests, and deployed (version 89ba82f8); no key in the log. Make invoice is
       on the dashboard.
 
+**GST for a month, for the accountant** (on "continue", 2026-12-15): the invoices were made, but
+each month's returns still had to be added up from the CSV. Razorpay gives no rupee figure for a
+dollar payment (its own SDK's payment has none), so the owner was asked how dollar sales should
+show, and chose "Keep dollars (Recommended)".
+
+- [x] **The figures** (`returns.ts`): a month's invoices and credit notes, by India's date,
+      grouped as GSTR-1 asks (4A B2B, 5 B2C Large, 6A exports, 7 B2C Others by place of supply,
+      9B CDNR and CDNUR, 12 SAC summary, 13 documents) and GSTR-3B (3.1(a), 3.1(b), 3.2). A
+      credit note counts in its own month, against its invoice's table: B2C (Others) nets, the
+      others are listed. Each figure in its document's currency; Test keys' documents left out.
+- [x] **The dashboard**: GST for a month (the toolbar): the months there are, the month's
+      invoices, credit notes and GSTR-3B lines on the page, and one CSV with every table under
+      its heading (a byte-order mark first, for spreadsheets). `POST /dashboard/gst`.
+- [x] **Found on the way**: the keys CSV's dates were UTC, so a sale before 5:30 in the morning
+      took the day before (on the 1st, the month before); now India's, as the invoices are. The
+      keys table grew past a 1280-pixel window once a sale had a credit note (its line did not
+      wrap); now it wraps.
+- [x] **Tests**: `returns.test.ts` (7: the month in India, every table with constructed sales
+      and refunds, netting, totals that add up, the CSV's headings, figures and formula-proof
+      names, an empty month); the dashboard's test asks for a month, a month not as the page
+      sends it (refused before the pass is spent), and an empty month (84 in all).
+- [x] **Locally**: the checkout's types and tests; the card in Chromium with sales made through
+      the checkout and a refund (1280 and 390 px, both themes): axe on it found nothing, nothing
+      scrolls sideways, the CSV saved with its tables.
+- [ ] **CI**, then the checkout deployed on the owner's go.
+- [ ] **The owner's accountant**: whether the tables are as they want them.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

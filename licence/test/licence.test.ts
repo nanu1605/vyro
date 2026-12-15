@@ -1429,9 +1429,25 @@ describe('the key page (2.5.5)', () => {
       const noCredit = await post('/dashboard/invoice', { ...passOf(none.body), lic: plain.lic, credit: true });
       expect(noCredit.body.error).toBe('no-credit');
 
+      // This month's GST figures for the accountant (returns.ts has them in full), and its CSV.
+      expect((await post('/dashboard/gst', { ...passOf(noCredit.body), month: '2026-13' })).status).toBe(400);
+      expect((await post('/dashboard/gst', { pass: 'x', by: owner.id, at: 1 })).status).toBe(403);
+      const gst = await post('/dashboard/gst', passOf(noCredit.body));
+      expect(gst.status).toBe(200);
+      const month = gst.body.month as string;
+      expect(gst.body.months).toContain(month);
+      const ret = gst.body.returns as { totals: Array<{ invoices: number; credits: number }>; docs: Array<{ kind: string; from: string }> };
+      expect(ret.totals.reduce((a, t) => a + t.invoices, 0)).toBeGreaterThan(1);
+      expect(ret.totals.reduce((a, t) => a + t.credits, 0)).toBeGreaterThan(0);
+      expect(ret.docs.find((x) => x.kind === 'Invoices for outward supply')!.from).toMatch(/^CLX\//);
+      expect(gst.body.csv as string).toContain('GSTIN 23AAHCJ6800H1ZS"');
+      expect(gst.body.csv as string).toContain('"GSTR-3B, 3.1(a)');
+      const lastMonth = await post('/dashboard/gst', { ...passOf(gst.body), month: '2020-01' });
+      expect((lastMonth.body.returns as { totals: unknown[] }).totals).toEqual([]);
+
       // Without Resend's key, it says so.
       await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH });
-      const off = await post('/dashboard/mail', { ...passOf(noCredit.body), lic: row.lic });
+      const off = await post('/dashboard/mail', { ...passOf(lastMonth.body), lic: row.lic });
       expect(off.status).toBe(503);
       expect(off.body.error).toBe('no-mail');
     } finally {

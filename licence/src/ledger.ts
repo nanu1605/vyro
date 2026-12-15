@@ -696,6 +696,23 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return r.rowsWritten > 0;
   }
 
+  /** Every invoice and credit note issued, Test keys' too, as issued: for a month's GST figures
+   * (returns.ts). */
+  gstDocs(): { invoices: Invoice[]; credits: CreditNote[] } {
+    const read = <T>(table: Docs): T[] =>
+      this.sql
+        .exec<{ doc: string }>(`SELECT doc FROM ${table} ORDER BY issued, seq`)
+        .toArray()
+        .flatMap((r) => {
+          try {
+            return [JSON.parse(r.doc) as T];
+          } catch {
+            return [];
+          }
+        });
+    return { invoices: read<Invoice>('invoices'), credits: read<CreditNote>('credits') };
+  }
+
   /** Every key, the newest first, for the dashboard (2.6). */
   all(): KeyRow[] {
     type Row = {

@@ -201,7 +201,29 @@ A sale without an invoice gets none.
 **Email credit note** for the latest. Export CSV adds each invoice's number, date, buyer, GSTIN,
 country, state, address, place of supply, treatment, taxable value, CGST, SGST, IGST and total,
 and its credit notes' numbers, dates and credited taxable value, CGST, SGST, IGST and total, for
-GST's returns.
+GST's returns. Its dates are in India's time, as the documents are dated.
+
+**GST for a month** (the dashboard's toolbar), for the owner's accountant: a month's invoices and
+credit notes, by India's date, grouped as GSTR-1 and GSTR-3B ask (`licence/src/returns.ts`). On
+the page: the month's invoices and credit notes, and GSTR-3B's 3.1(a) and 3.1(b). **Download for
+the accountant (CSV)** gives one file with each table under its heading:
+
+| Table | What is in it |
+| --- | --- |
+| GSTR-1 4A, B2B | Each invoice to a GSTIN |
+| GSTR-1 5, B2C (Large) | Each inter-state invoice to a buyer without a GSTIN over ₹1,00,000 (none at Clokrix Pro's price) |
+| GSTR-1 6A, exports | Each export: WPAY with IGST paid (no Letter of Undertaking), WOPAY under one |
+| GSTR-1 7, B2C (Others) | The rest, by place of supply (96, Other Countries, for rupees from abroad), net of the month's credit notes against them |
+| GSTR-1 9B, CDNR and CDNUR | Each credit note to a GSTIN, and against an export or a B2C (Large) invoice, with its invoice |
+| GSTR-1 12, HSN/SAC | SAC 998313, B2B and B2C, net of credit notes |
+| GSTR-1 13, documents | Each series' first and last number in the month, none cancelled |
+| GSTR-3B 3.1(a), 3.1(b), 3.2 | Taxable supplies, exports, and inter-state supplies to buyers without a GSTIN by place of supply, net of credit notes |
+
+A credit note counts in the month it is issued. Every figure stays in its document's currency:
+GST is paid in rupees, and Razorpay gives no rupee figure for a dollar payment, so the
+accountant converts dollar rows at the rate they use for each document's date (the owner,
+2026-12-15, chose to keep dollars). Test keys' documents are left out, and counted. It is not a
+file the GST portal takes: the accountant enters it, or makes the portal's file from it.
 
 **A key sold before invoices** has none until the owner makes one: **Make invoice** on its row
 opens a form for the buyer's billing details, the name and email filled in from Razorpay. The
@@ -243,7 +265,8 @@ the sign-in it shows only Sign in. After it:
   turns the key off by itself, for good. **Restore** turns on again a key the owner cancelled,
   never one refunded. **Free from its PC** takes a key off its PC, so it can be entered on any
   other without waiting for a move. **Name** sets who a key was given to.
-- **Give a key**, with who it is for; **Export CSV** of the keys shown.
+- **Give a key**, with who it is for; **Export CSV** of the keys shown; **GST for a month**
+  (Tax invoices, above).
 
 A sign-in keeps the dashboard open for 30 minutes at most, each action within 5 minutes of the
 one before (it refreshes itself every 4 minutes while it is looked at). A device removed on the
