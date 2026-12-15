@@ -6750,7 +6750,7 @@ itself.
       before, it waited in vain (84 in all).
 - [x] **CI**: run 49514443562 on acc22c1, every job green, among them the checkout's (its 84
       tests).
-- [ ] **The checkout deployed**, on the owner's go: the deploy itself starts the ledger again,
+- [x] **The checkout deployed**, on the owner's go: the deploy itself starts the ledger again,
       which sends whatever waited. Tried 2026-12-15 on the owner's go ("Deploy the checkout"):
       `main` fast-forwarded to acc22c1, then Licence run 49613857832 passed the checkout's
       checks and 84 tests, and its deploy step failed: Cloudflare's API answered Wrangler's
@@ -6759,7 +6759,9 @@ itself.
       2) failed the same way. The same token read the R2 bucket in that step, and the deploy of
       09:43 that day went through; the owner had set `MAIL_API_KEY` in Cloudflare's dashboard
       between the two. Others report 10013 as Cloudflare's own, sometimes for a day; no known
-      fix. No key in either log.
+      fix. No key in either log. An hour later, on the owner's word ("Retry in an hour"),
+      Licence run 49627241549 from `main` (acc22c1) passed the checks and 84 tests, and
+      deployed (version 44061146); no key in the log. So 10013 was Cloudflare's, and passed.
 
 ## Risks
 
