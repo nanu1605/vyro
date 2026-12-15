@@ -9,4 +9,9 @@ export type WheelOptions = {
  * 0 to 30: a game's own dead zone in the middle of the stick, in percent, made up for, so
  * the slightest turn of the phone already steers.
  */
-antiDeadzone: number, pedals: Pedals, };
+antiDeadzone: number, pedals: Pedals, 
+/**
+ * The virtual controller stays plugged in while Clokrix runs (2.6.6), so a game started
+ * before a phone steers sees it; off, it is plugged in only while a phone steers.
+ */
+keepPlugged: boolean, };

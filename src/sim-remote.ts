@@ -170,11 +170,12 @@ export function simPhoneWheel(id: string, on: boolean): RemoteStatus {
 }
 
 // The phone wheel (2.6): `?wheel` shows a phone steering, for the banner; `?wheel=missing`, a PC
-// without the virtual controller's driver.
+// without the virtual controller's driver; `?wheel=kept`, the controller kept plugged in (2.6.6).
 let wheel: WheelStatus = {
   driver: screenParamOf('wheel') === 'missing' ? 'missing' : 'installed',
   session: screenParamOf('wheel') === '' ? { phone: 'iPhone · Safari', id: '5e6f7a8b', since: now() - 240 } : null,
-  options: { antiDeadzone: 0, pedals: 'triggers' },
+  options: { antiDeadzone: 0, pedals: 'triggers', keepPlugged: screenParamOf('wheel') === 'kept' },
+  plugged: screenParamOf('wheel') === '' || screenParamOf('wheel') === 'kept',
 };
 function screenParamOf(k: string): string | null {
   return typeof location !== 'undefined' ? new URLSearchParams(location.search).get(k) : null;
@@ -190,12 +191,17 @@ export function simWheelStatus(): WheelStatus {
 }
 
 export function simStopWheel(): WheelStatus {
-  wheel = { ...wheel, session: null };
+  wheel = { ...wheel, session: null, plugged: wheel.options.keepPlugged };
   return wheelChanged();
 }
 
 export function simWheelOptions(options: WheelOptions): WheelStatus {
-  wheel = { ...wheel, options: { antiDeadzone: Math.max(0, Math.min(30, Math.round(options.antiDeadzone))), pedals: options.pedals } };
+  const keepPlugged = options.keepPlugged && wheel.driver === 'installed';
+  wheel = {
+    ...wheel,
+    options: { antiDeadzone: Math.max(0, Math.min(30, Math.round(options.antiDeadzone))), pedals: options.pedals, keepPlugged },
+    plugged: keepPlugged || wheel.session !== null,
+  };
   return wheelChanged();
 }
 

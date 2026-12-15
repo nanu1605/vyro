@@ -12,13 +12,14 @@ third-party monitoring app or library).
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 2.6.5. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
+**Status:** 2.6.6. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
 mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
 sets up for you, from 2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge
 RK61 by Clokrix itself, with smoother fades; 2.6.5 also draws its own dropdown lists, as
 Windows' own closed at once on some PCs; and [the phone
 wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with pedals that the PC plays
-as an Xbox controller in driving games. New in 2.2: the new name, Clokrix, and its logo; an
+as an Xbox controller in driving games, which 2.6.6 can keep plugged in for games started first.
+New in 2.2: the new name, Clokrix, and its logo; an
 installed Vyro updates to it and keeps its settings and history ([the relay](docs/remote.md#the-relays-new-address-22) has
 a new address, so phones pair again once). Live CPU, GPU, board, fan, voltage, RAM, storage and
 network sensors on Windows (low-level ones through PawnIO, read by the Clokrix Sensor Service),
@@ -522,6 +523,9 @@ Truck Simulator 2, SnowRunner and other driving games bind like any controller.
   the PC.
 - **Letting go:** a phone that stops sending for 0.4 s releases the pedals and buttons and
   centres the steering. The PC shows a banner with Stop while a phone steers.
+- **A game started first** (2.6.6): some games may look for controllers only as they start.
+  Start steering before the game, or turn on Settings → Remote → Wheel → "Keep the controller
+  plugged in", which keeps it there while Clokrix runs; it does nothing until a phone steers.
 - **Limits:** no force feedback (Android phones vibrate with the game's rumble; iPhones cannot);
   some online games' anti-cheat refuses virtual controllers.
   [`docs/remote.md`](docs/remote.md#the-phone-wheel-26) has the details.

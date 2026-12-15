@@ -6498,6 +6498,39 @@ name Steam Input, and picking the "XInput Gamepad" entry in Options → Controls
       Disable Steam Input. If the order is what matters, the controller stays plugged in while
       Clokrix runs, so a game sees it whenever it starts.
 
+**Keep the controller plugged in** (on "continue", 2026-12-15): the controller was plugged in
+only while a phone steered, so a game started first, as the owner's was, could miss it. Rather
+than wait on the test above, the PC can now keep it plugged in. Off by default: a game that
+reads only the first controller may read this one instead of a real one.
+
+- [x] **The rules** (`clokrix_core::wheel::slot`): one controller, taken by each session and
+      given back as it ends; kept plugged in between sessions while the option is on (with Pro
+      and the driver set up), else unplugged. A session the same phone replaced gives back
+      nothing, so it can't let go of or unplug the new one's controller. Turned off, it is
+      unplugged at once, or when the phone steering stops; a controller that refused a report is
+      unplugged, not kept; Clokrix quitting unplugs it.
+- [x] **The app** (`wheel.rs`): `WheelOptions.keep_plugged` (settings from before load with it
+      off). The controller is plugged in at start, when the option is turned on, when the driver
+      is set up and when Pro comes back, on a thread of its own; Pro ending unplugs it. Each
+      session lets go of everything as it ends. The game's rumble comes from the controller's
+      own thread and goes only to the phone steering. The status says whether one is plugged in.
+- [x] **Settings → Remote → Wheel**: "Keep the controller plugged in while Clokrix runs", with
+      its More (games that look only as they start; the first-controller catch) and "Plugged in
+      now: a game started from now on sees it". Settings' search finds it. The wheel's More says
+      to start steering first, or keep it plugged in.
+- [x] **Version 2.6.6**: What's new has this, and the sideways wheel for phones (shown by the
+      phone app once the PC is 2.6.6). README, docs/remote.md and the field check (§2 step 6,
+      "Started first") say it.
+- [x] **Tests**: `slot.rs` (6: a session's own controller unplugged after it, the kept one
+      before and after, off now or at the session's end, a replaced session, a failed plug,
+      quitting); the options from before 2.6.6.
+- [x] **Locally**: the core's tests (1002); clippy for Windows (core, app, service) and Linux
+      (core, service); the front end's types and tests (324); the Wheel tab in the preview at
+      1280 and 390 px, the switch on and off, no sideways scroll.
+- [ ] **CI**.
+- [ ] **The owner, on 2.6.6** (once released, on "release 2.6.6"): turn it on, start Euro Truck
+      Simulator 2, then start steering: the game sees the controller in Options → Controls.
+
 The owner's screenshot of the phone (2026-12-10):
 
 > this is what i can see on the phone, make the steering horizontal so it is easy to use like a

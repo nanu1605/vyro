@@ -97,6 +97,8 @@ fn main() {
             app.manage(screen::ScreenState::load(app.handle()));
             app.manage(lighting::LightingState::load(app.handle()));
             app.manage(wheel::WheelState::load(app.handle()));
+            // A controller kept plugged in is there before any game starts.
+            wheel::keep(app.handle());
             tray::build(app.handle())?;
             let settings = app.state::<tray::SettingsStore>().get();
             if let Err(e) = tray::apply(app.handle(), settings) {
@@ -273,8 +275,9 @@ pub(crate) fn wind_down(handle: &tauri::AppHandle, why: &str) {
     gpu_tune::stop_and_wait(handle, std::time::Duration::from_secs(3));
     // Lets go of keys a phone holds, and puts the default microphone back.
     screen::end_all(handle, why);
-    // A phone steering lets go of the controller, which is unplugged.
+    // A phone steering lets go of the controller, which is unplugged, kept or not.
     wheel::end_all(handle, why);
+    wheel::release(handle);
     // A microphone left playing without a session too.
     voice::mic_off(handle, why);
     // The lights back as they were.

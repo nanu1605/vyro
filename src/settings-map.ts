@@ -88,6 +88,7 @@ export const SETTINGS: readonly Setting[] = [
   { id: 'set-remote-lock', label: 'Lock this PC when a phone’s session ends', part: 'remote', tab: 'screen', keys: 'lock screen' },
   { id: 'set-remote-mic', label: 'The phone as this PC’s microphone', part: 'remote', tab: 'screen', keys: 'mic microphone vb-cable audio voice default' },
   { id: 'set-remote-wheel', label: 'Phone wheel', part: 'remote', tab: 'wheel', keys: 'steer steering games driving controller gamepad xbox vigem gyro euro truck' },
+  { id: 'set-remote-wheel-keep', label: 'Keep the controller plugged in', part: 'remote', tab: 'wheel', keys: 'virtual controller gamepad xbox game started first not detected ets2' },
   { id: 'set-remote-wake', label: 'Wake from phone', part: 'remote', tab: 'wake', keys: 'wake on lan power on magic packet' },
   { id: 'set-remote-activity', label: 'Recent from your phones', part: 'remote', tab: 'activity', keys: 'history log actions' },
   { id: 'set-remote-port', label: 'Port on this network', part: 'remote', tab: 'options', keys: 'port' },

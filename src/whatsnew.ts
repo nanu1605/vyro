@@ -21,6 +21,22 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '2.6.6',
+    items: [
+      {
+        icon: 'wheel',
+        title: 'Steer games you started first',
+        text: 'Some games, Euro Truck Simulator 2 among them, may look for controllers only as they start, and miss the phone’s controller when it is plugged in later. Settings → Remote → Wheel → Keep the controller plugged in keeps it there while Clokrix runs, so a game sees it whenever it starts; it does nothing until a phone steers. Or start steering before the game.',
+      },
+      {
+        icon: 'wheel',
+        title: 'The wheel sideways on an iPhone',
+        text: 'An iPhone’s browser never turns the page, so the wheel is now drawn sideways for the phone held with its top to the left, clear of the clock and the home bar, and the phone held level is straight on.',
+        phone: true,
+      },
+    ],
+  },
+  {
     version: '2.6.5',
     items: [
       {

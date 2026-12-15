@@ -10,6 +10,7 @@
 //! steering eases back to centre, so a truck never keeps driving on its own.
 
 pub mod packet;
+pub mod slot;
 #[cfg(windows)]
 pub mod vigem;
 
@@ -47,6 +48,9 @@ pub struct WheelOptions {
     /// the slightest turn of the phone already steers.
     pub anti_deadzone: u8,
     pub pedals: Pedals,
+    /// The virtual controller stays plugged in while Clokrix runs (2.6.6), so a game started
+    /// before a phone steers sees it; off, it is plugged in only while a phone steers.
+    pub keep_plugged: bool,
 }
 
 impl Default for WheelOptions {
@@ -54,6 +58,7 @@ impl Default for WheelOptions {
         Self {
             anti_deadzone: 0,
             pedals: Pedals::Triggers,
+            keep_plugged: false,
         }
     }
 }
@@ -292,6 +297,22 @@ mod tests {
             .anti_deadzone,
             30
         );
+    }
+
+    #[test]
+    fn settings_from_before_2_6_6_leave_the_controller_unplugged() {
+        let o: WheelOptions =
+            serde_json::from_str(r#"{"antiDeadzone":12,"pedals":"rightStick"}"#).unwrap();
+        assert_eq!(
+            o,
+            WheelOptions {
+                anti_deadzone: 12,
+                pedals: Pedals::RightStick,
+                keep_plugged: false,
+            }
+        );
+        let kept: WheelOptions = serde_json::from_str(r#"{"keepPlugged":true}"#).unwrap();
+        assert!(kept.keep_plugged);
     }
 
     #[test]

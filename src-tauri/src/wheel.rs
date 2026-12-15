@@ -7,6 +7,10 @@
 //! One phone at a time; while it lasts the PC shows a banner with Stop. ViGEmBus is set up only
 //! from the PC (Settings → Remote, "Set up the virtual controller"), with one administrator
 //! prompt; a phone never starts the install.
+//!
+//! The controller is plugged in while a phone steers, or (2.6.6, "Keep the controller plugged
+//! in") while Clokrix runs, so a game started first sees it; `clokrix_core::wheel::slot` holds
+//! the rules.
 
 // Elsewhere only the commands and the ends are built (and never reached).
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
@@ -57,6 +61,8 @@ pub struct WheelStatus {
     pub driver: Driver,
     pub session: Option<WheelSession>,
     pub options: WheelOptions,
+    /// A virtual controller is plugged in now: a phone steers, or it is kept.
+    pub plugged: bool,
 }
 
 struct Live {
@@ -73,6 +79,11 @@ pub struct WheelState {
     live: Mutex<Option<Live>>,
     serial: AtomicU64,
     installing: AtomicBool,
+    /// The virtual controller: a session's, or kept plugged in.
+    #[cfg(windows)]
+    pad: Mutex<clokrix_core::wheel::slot::Slot<win::Plugged>>,
+    /// Whether one is plugged in, for the status without waiting while one is plugged in.
+    plugged: AtomicBool,
 }
 
 impl WheelState {
@@ -90,6 +101,9 @@ impl WheelState {
             live: Mutex::new(None),
             serial: AtomicU64::new(0),
             installing: AtomicBool::new(false),
+            #[cfg(windows)]
+            pad: Mutex::default(),
+            plugged: AtomicBool::new(false),
         }
     }
 
@@ -98,6 +112,7 @@ impl WheelState {
             driver: driver(self),
             session: lock(&self.live).as_ref().map(|l| l.session.clone()),
             options: *lock(&self.options),
+            plugged: self.plugged.load(Ordering::SeqCst),
         }
     }
 }
@@ -206,6 +221,32 @@ pub fn end_all(app: &AppHandle, why: &str) {
     }
 }
 
+/// Plugs the virtual controller in, or unplugs it, as "Keep the controller plugged in", Pro and
+/// the driver say: at start, and when any of them changes. On a thread of its own, as plugging
+/// one in waits for Windows to see it.
+pub fn keep(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        let spawned = std::thread::Builder::new()
+            .name("clokrix-wheel-keep".into())
+            .spawn(move || win::keep(&app));
+        if let Err(e) = spawned {
+            log::warn!("wheel: cannot keep the controller plugged in: {e}");
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+/// Clokrix quits: the controller is unplugged, kept or not.
+pub fn release(app: &AppHandle) {
+    #[cfg(windows)]
+    win::release(app);
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
 #[cfg(windows)]
 mod win {
     use std::net::IpAddr;
@@ -214,8 +255,9 @@ mod win {
     use clokrix_core::screen::rtc::{self, SessionEvent, WHEEL_ECHO, WHEEL_RUMBLE};
     use clokrix_core::screen::share::Note;
     use clokrix_core::wheel::packet;
+    use clokrix_core::wheel::slot::{Given, Slot};
     use clokrix_core::wheel::vigem::{self, Pad};
-    use clokrix_core::wheel::Wheel;
+    use clokrix_core::wheel::{Report, Wheel};
     use serde_json::json;
     use tauri_plugin_notification::NotificationExt;
 
@@ -229,6 +271,138 @@ mod win {
     const LOOK: Duration = Duration::from_millis(8);
     /// A session nobody steers in (no packet, no "here") ends after this long.
     const IDLE: Duration = Duration::from_secs(10 * 60);
+
+    /// The virtual controller, and the session the game's rumble goes to.
+    pub struct Plugged {
+        pad: Pad,
+        rumble_to: Mutex<Option<Arc<rtc::Session>>>,
+    }
+
+    /// Plugs a controller in, with a thread that gives the game's rumble to the session steering.
+    /// Woken (`Pad::wake`), the thread ends, and the controller's last owner unplugs it.
+    fn plug() -> Result<Arc<Plugged>, String> {
+        let p = Arc::new(Plugged {
+            pad: Pad::plug()?,
+            rumble_to: Mutex::new(None),
+        });
+        let held = Arc::clone(&p);
+        std::thread::Builder::new()
+            .name("clokrix-wheel-rumble".into())
+            .spawn(move || {
+                while let Some((large, small)) = held.pad.rumble() {
+                    if let Some(s) = lock(&held.rumble_to).as_ref() {
+                        s.wheel_send(WHEEL_RUMBLE, packet::rumble(large, small).to_vec());
+                    }
+                }
+            })
+            .map_err(|e| format!("cannot start the controller's rumble: {e}"))?;
+        Ok(p)
+    }
+
+    /// Kept plugged in: the option on, with Pro and the driver.
+    fn keeping(app: &AppHandle, state: &WheelState) -> bool {
+        lock(&state.options).keep_plugged && crate::edition::full(app) && vigem::installed()
+    }
+
+    /// After the slot changed: true if whether one is plugged in did (the window is told).
+    fn mirror(state: &WheelState, slot: &Slot<Plugged>) -> bool {
+        state.plugged.swap(slot.plugged(), Ordering::SeqCst) != slot.plugged()
+    }
+
+    pub fn keep(app: &AppHandle) {
+        let Some(state) = state(app) else {
+            return;
+        };
+        let (gone, changed) = {
+            let mut slot = lock(&state.pad);
+            let want = keeping(app, &state);
+            let gone = slot.keep(want, plug).unwrap_or_else(|e| {
+                log::warn!("wheel: the controller could not be kept plugged in: {e}");
+                None
+            });
+            if want && slot.plugged() && !state.plugged.load(Ordering::SeqCst) {
+                log::info!("wheel: the controller is kept plugged in");
+            }
+            (gone, mirror(&state, &slot))
+        };
+        if let Some(p) = gone {
+            log::info!("wheel: the controller is no longer kept plugged in");
+            p.pad.wake();
+        }
+        if changed {
+            announce(app);
+        }
+    }
+
+    pub fn release(app: &AppHandle) {
+        let Some(state) = state(app) else {
+            return;
+        };
+        let gone = {
+            let mut slot = lock(&state.pad);
+            let gone = slot.release();
+            mirror(&state, &slot);
+            gone
+        };
+        if let Some(p) = gone {
+            let _ = p.pad.submit(&Report::default());
+            p.pad.wake();
+        }
+    }
+
+    /// A session's hold on the controller, given back when dropped: so every way a session ends
+    /// (Stop, the link gone, a failed start) lets go of everything, and unplugs it unless kept.
+    struct Hold {
+        app: AppHandle,
+        serial: u64,
+        pad: Arc<Plugged>,
+        /// The controller refused a report: unplugged, not kept, so the next session plugs in a
+        /// new one.
+        broken: bool,
+    }
+
+    impl Hold {
+        fn take(app: &AppHandle, state: &WheelState, serial: u64) -> Result<Self, String> {
+            let (pad, changed) = {
+                let mut slot = lock(&state.pad);
+                let pad = slot.take(serial, plug);
+                (pad, mirror(state, &slot))
+            };
+            if changed {
+                announce(app);
+            }
+            Ok(Self {
+                app: app.clone(),
+                serial,
+                pad: pad?,
+                broken: false,
+            })
+        }
+    }
+
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            let Some(state) = state(&self.app) else {
+                return;
+            };
+            let changed = {
+                let mut slot = lock(&state.pad);
+                let keep = !self.broken && keeping(&self.app, &state);
+                // Nothing if a newer session has it already (the same phone started again).
+                if let Some(Given { pad, unplug }) = slot.give_back(self.serial, keep) {
+                    *lock(&pad.rumble_to) = None;
+                    let _ = pad.pad.submit(&Report::default());
+                    if unplug {
+                        pad.pad.wake();
+                    }
+                }
+                mirror(&state, &slot)
+            };
+            if changed {
+                announce(&self.app);
+            }
+        }
+    }
 
     pub fn handle(app: &AppHandle, r: &Request) -> Result<Value, String> {
         match r.method.as_str() {
@@ -273,7 +447,9 @@ mod win {
             Some((serial, ..)) => end(app, serial, "the phone started again"),
             None => {}
         }
-        let pad = Arc::new(Pad::plug()?);
+        let serial = state.serial.fetch_add(1, Ordering::SeqCst) + 1;
+        // The kept controller, or one plugged in now; let go of however the session ends.
+        let mut hold = Hold::take(app, &state, serial)?;
         let hosts: Vec<IpAddr> = crate::remote_api::wake_sources()
             .into_iter()
             .map(|(ip, _)| IpAddr::V4(ip))
@@ -282,7 +458,6 @@ mod win {
             hosts,
             ..rtc::Options::default()
         };
-        let serial = state.serial.fetch_add(1, Ordering::SeqCst) + 1;
         let stop = Arc::new(AtomicBool::new(false));
         let wheel = Arc::new(Mutex::new(Wheel::new(*lock(&state.options))));
         let used = Arc::new(Mutex::new(Instant::now()));
@@ -312,6 +487,7 @@ mod win {
         };
         let (session, answer) = rtc::start(&offer, &opts, sink)?;
         let session = Arc::new(session);
+        *lock(&hold.pad.rumble_to) = Some(Arc::clone(&session));
         session.tell(&Note::Pad {
             ok: true,
             why: None,
@@ -342,14 +518,10 @@ mod win {
         }
         announce(app);
 
-        // The controller: a report on each packet, and as the dead man eases it to centre.
+        // The controller: a report on each packet, and as the dead man eases it to centre. The
+        // game's rumble goes to the phone from the controller's own thread (`plug`).
         {
-            let (owner, pad, session, stop) = (
-                app.clone(),
-                Arc::clone(&pad),
-                Arc::clone(&session),
-                Arc::clone(&stop),
-            );
+            let (owner, session, stop) = (app.clone(), Arc::clone(&session), Arc::clone(&stop));
             let spawned = std::thread::Builder::new()
                 .name("clokrix-wheel".into())
                 .spawn(move || {
@@ -363,7 +535,8 @@ mod win {
                             (w.report(now), w.newest())
                         };
                         if last != Some(report) {
-                            if let Err(e) = pad.submit(&report) {
+                            if let Err(e) = hold.pad.pad.submit(&report) {
+                                hold.broken = true;
                                 log::warn!("wheel: {e}");
                                 session.tell(&Note::Pad {
                                     ok: false,
@@ -385,29 +558,13 @@ mod win {
                             break;
                         }
                     }
-                    // Let go of everything before the controller goes.
-                    let _ = pad.submit(&clokrix_core::wheel::Report::default());
-                    pad.wake();
+                    // Let go of everything; unplugged unless kept.
+                    drop(hold);
                 });
             if let Err(e) = spawned {
                 end(app, serial, "it could not start");
                 return Err(format!("cannot start the wheel: {e}"));
             }
-        }
-        // The game's rumble, to the phone.
-        {
-            let (pad, session, stop) = (pad, session, stop);
-            let _ = std::thread::Builder::new()
-                .name("clokrix-wheel-rumble".into())
-                .spawn(move || {
-                    while !stop.load(Ordering::SeqCst) {
-                        let Some((large, small)) = pad.rumble() else {
-                            break;
-                        };
-                        session.wheel_send(WHEEL_RUMBLE, packet::rumble(large, small).to_vec());
-                    }
-                    // The last owner of the controller unplugs it here, or in the thread above.
-                });
         }
         Ok(json!({ "answer": answer }))
     }
@@ -475,6 +632,7 @@ pub fn set_wheel_options(
             log::warn!("wheel: cannot write {}: {e}", p.display());
         }
     }
+    keep(&app);
     announce(&app);
     state.status()
 }
@@ -504,6 +662,7 @@ pub async fn install_wheel_driver(app: AppHandle) -> Result<String, String> {
     match done {
         Ok(true) => {
             log::info!("wheel: ViGEmBus installed");
+            keep(&app);
             Ok("The virtual controller is set up: a phone allowed to steer can start now.".into())
         }
         Ok(false) => {

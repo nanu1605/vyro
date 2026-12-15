@@ -100,6 +100,8 @@ export interface WheelStatus {
   driver: 'installed' | 'missing' | 'installing' | 'unsupported';
   session: { phone: string; id: string; since: number } | null;
   options: WheelOptions;
+  /** A virtual controller is plugged in now: a phone steers, or it is kept (2.6.6). */
+  plugged: boolean;
 }
 export type { PendingPower } from './bindings/PendingPower';
 export type { WakeReadiness } from './bindings/WakeReadiness';

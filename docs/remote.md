@@ -170,7 +170,8 @@ should be no lag."*
   a signed driver that comes with the installer and is set up only when the owner presses "Set
   up the virtual controller" (Settings → Remote → Wheel): one administrator prompt on the PC,
   never on the phone. A phone asking never starts the install. The controller is plugged in
-  only while a phone steers; uninstalling Clokrix leaves the driver, which other apps share.
+  only while a phone steers, unless "Keep the controller plugged in" (below) is on; uninstalling
+  Clokrix leaves the driver, which other apps share.
 - **Steering.** The phone is held sideways like a wheel, its screen towards the driver. Its turn
   in the screen's plane is measured from gravity (the accelerometer) against the centre, smoothed
   by the gyro, which also carries it where gravity says little. From 2.6.6 a session's centre is
@@ -200,6 +201,16 @@ should be no lag."*
 - **The PC's options** (Settings → Remote → Wheel): making up for a game's dead zone (most games
   ignore the first part of a stick's movement; 0 to 30 %), and where the pedals go: the triggers
   (most games), or the right stick's up and down, for games that read the triggers as one axis.
+- **Keep the controller plugged in** (2.6.6, off until turned on; Settings → Remote → Wheel).
+  The owner's Euro Truck Simulator 2, started before the phone steered, ignored a controller
+  Windows saw move: some games may look for controllers only as they start. With this on, the
+  PC plugs one controller in at start (with Pro and the driver set up) and every session steers
+  through it, so a game started first sees it. It does nothing between sessions, each of which
+  lets go of everything as it ends, and the game's rumble goes only to a phone steering. A game
+  that reads only the first controller may then read it instead of another one. Turning it off,
+  Pro ending or Clokrix closing unplugs it (a phone steering keeps it until it stops); one that
+  refuses a report is unplugged, and the next session plugs in a new one. The rules are
+  `clokrix_core::wheel::slot`, with their tests.
 - **In the game,** choose a controller and bind steering to the left stick's left and right,
   and the throttle and brake to the right and left triggers (or the right stick). The bindings
   for Euro Truck Simulator 2, American Truck Simulator and SnowRunner are written here after the

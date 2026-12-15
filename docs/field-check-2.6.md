@@ -162,6 +162,11 @@ On the owner's PC, steps 1 to 3 are not needed: its lights go through MSI Center
    - Does the truck steer smoothly, with no jumps? Does a small turn of the phone steer a little?
    - "Full lock at" on the phone (before Start): try 60°, 90° and 120°; which feels right?
    - The pedals: press each harder by sliding your thumb up.
+   - **Started first** (2.6.6): close the game and Stop steering. Settings → Remote → Wheel →
+     Keep the controller plugged in: on. It says "Plugged in now", and `joy.cpl` lists the
+     controller with no phone steering. Start the game, then Start steering on the phone: does
+     the game see it in Options → Controls, and steer? Turn the setting off: `joy.cpl` lists
+     nothing.
 7. **SnowRunner:** the same, with its own controller settings. If the game reads the triggers as
    one, set Settings → Remote → Wheel → The pedals to "On the right stick".
 8. **Letting go.** Driving with the throttle held, turn off the phone's Wi-Fi: within half a

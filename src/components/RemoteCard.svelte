@@ -677,7 +677,8 @@
                 The phone sends its turn and pedals straight to this PC over your network, so it needs to reach this PC
                 directly (the same Wi-Fi is best). It cannot push back like a force-feedback wheel; Android phones vibrate with
                 the game's rumble. A phone that stops sending for 0.4 s lets go of everything. Some online games' anti-cheat
-                refuses virtual controllers.
+                refuses virtual controllers. A game started before the phone steers may not see the controller: start steering
+                first, or keep the controller plugged in (below).
               </More>
             </div>
             <div class="row plain">
@@ -696,6 +697,37 @@
               {/if}
             </div>
             {#if wheelNote}<p class="note" role="status">{wheelNote}</p>{/if}
+            {#if wheel.driver === 'installed'}
+              <div class="row" id="set-remote-wheel-keep">
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    role="switch"
+                    checked={wheel.options.keepPlugged}
+                    onchange={(e) => {
+                      const keepPlugged = e.currentTarget.checked;
+                      const o = wheel!.options;
+                      void wheelCall(() => setWheelOptions({ ...o, keepPlugged }));
+                    }}
+                  />
+                  <span
+                    >Keep the controller plugged in while Clokrix runs<small
+                      >So a game started before the phone steers sees it.</small
+                    ></span
+                  >
+                </label>
+                <More about="keeping the controller plugged in">
+                  Some games, Euro Truck Simulator 2 among them, may look for controllers only as they start, and miss one plugged
+                  in later. Kept plugged in, it is there before any game starts, and does nothing until a phone steers. A game that
+                  reads only the first controller may then read this one instead of yours: turn this off to play with another
+                  controller.
+                </More>
+              </div>
+              {#if wheel.options.keepPlugged && wheel.plugged && !wheel.session}
+                <p class="note" role="status">Plugged in now: a game started from now on sees it.</p>
+              {/if}
+            {/if}
             <label class="range">
               <span
                 >Make up for a game's dead zone: {wheel.options.antiDeadzone}%<small

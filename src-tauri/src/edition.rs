@@ -167,6 +167,8 @@ fn apply(app: &AppHandle, on: bool) {
         crate::screen::end_all(app, "this PC turned Free");
         crate::wheel::end_all(app, "this PC turned Free");
     }
+    // A kept controller goes with Pro, and comes back with it.
+    crate::wheel::keep(app);
     crate::lighting::set_pro(app, on);
     if !on {
         let app = app.clone();
