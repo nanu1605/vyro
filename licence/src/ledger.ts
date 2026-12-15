@@ -21,7 +21,9 @@
 // made with the key, in its own series for each financial year. Invoices are kept, as Indian law
 // requires of accounts; an order never paid forgets its billing details after BILL_DAYS. A refund
 // of a sale with an invoice makes a credit note against it, in a series of its own. Each is
-// emailed to its buyer (mail.ts), again after a failure, MAIL_TRIES times within MAIL_DAYS.
+// emailed to its buyer (mail.ts), again after a failure, MAIL_TRIES times within MAIL_DAYS. One
+// made while Resend's key was missing gets its first try once the key is there, at the ledger's
+// next start (setting a secret, or a deploy, starts it again), whatever its age.
 
 import { DurableObject } from 'cloudflare:workers';
 import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc } from './rules';
@@ -53,10 +55,13 @@ export interface LedgerEnv {
 export const BILL_DAYS = 7;
 /** An invoice's email is tried this many times, by itself... */
 export const MAIL_TRIES = 6;
-/** ...within this many days of the sale; after that, only from the dashboard. */
+/** ...within this many days of the sale; after that, only from the dashboard. A first try is never
+ * too late: a document made while Resend's key was missing has had none. */
 export const MAIL_DAYS = 3;
 /** Seconds to wait after each failed try, the first to the last. */
 const MAIL_WAIT = [60, 300, 1800, 3 * 3600, 12 * 3600];
+/** A document still to email (with MAIL_TRIES and the oldest issue time retried). */
+const PENDING = 'mailed IS NULL AND tries < ? AND (issued >= ? OR tries = 0)';
 /** Where invoices and credit notes are kept: each emailed the same way. */
 type Docs = 'invoices' | 'credits';
 
@@ -218,6 +223,22 @@ export class Ledger extends DurableObject<LedgerEnv> {
     ]) {
       if (!cols.some((c) => c.name === name)) this.sql.exec(`ALTER TABLE licences ADD COLUMN ${name} ${type}`);
     }
+    this.mailWaiting();
+  }
+
+  /** The alarm now, if an invoice or credit note is due to be emailed. Without Resend's key the
+   * alarm does nothing and is not set again, so documents made then (and any whose try is
+   * overdue) would otherwise wait for the next sale. */
+  private mailWaiting(): void {
+    if (!mailer(this.env)) return;
+    const now = this.now();
+    const due = (['invoices', 'credits'] as const).some(
+      (t) =>
+        this.sql
+          .exec(`SELECT 1 FROM ${t} WHERE ${PENDING} AND COALESCE(next, 0) <= ? AND COALESCE(mailing, 0) <= ? LIMIT 1`, MAIL_TRIES, now - MAIL_DAYS * DAY, now, now - 120)
+          .toArray().length > 0,
+    );
+    if (due) void this.ctx.storage.setAlarm(Date.now());
   }
 
   private now(): number {
@@ -415,7 +436,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
    * one due. */
   override async alarm(): Promise<void> {
     if (!mailer(this.env)) return;
-    const pending = 'mailed IS NULL AND tries < ? AND issued >= ?';
+    const pending = PENDING;
     let next: number | null = null;
     for (const table of ['invoices', 'credits'] as const) {
       const now = this.now();

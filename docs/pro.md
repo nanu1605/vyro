@@ -238,8 +238,8 @@ given, refunded, or with an invoice already. A refund of it after that makes a c
 - The PDF uses the viewer's Helvetica, so a name in another script (Devanagari, say) shows as
   "?"; the email shows it as typed.
 
-This is not legal advice: the owner's accountant checks the SAC (998313, as the owner gave it),
-the rate and the rules above.
+The owner's accountant approved SAC 998313 (2026-12-15). This is not legal advice: the
+accountant checks the rate and the rules above.
 
 ## The owner's dashboard (2.6)
 
@@ -386,6 +386,8 @@ last two variables.
    - **Its API key:** API Keys → Create (sending access is enough). In Cloudflare → Workers &
      Pages → `clokrix-licence` → Settings → Variables and Secrets → Add, type **Secret**, name
      `MAIL_API_KEY`, the key as its value. A secret set there stays through every deploy.
+     Invoices and credit notes made before the key was set are emailed at the checkout's next
+     start with it (setting the secret, or a deploy, starts it again), whatever their age.
    - Invoices then come from `Clokrix <billing@<host>>`. For another address on a domain
      verified in Resend, add the secret `MAIL_FROM` the same way, such as `Clokrix
      <billing@example.com>`.

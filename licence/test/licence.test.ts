@@ -1683,7 +1683,7 @@ describe('tax invoices (the owner, 2026-12-11)', () => {
     }
   });
 
-  it('none without the seller\'s GSTIN; made, but not emailed, without Resend\'s key', async () => {
+  it('none without the seller\'s GSTIN; without Resend\'s key, made, and emailed once it is set', async () => {
     await restart(LIVE_KEY_ID, { ...mailVars(), GSTIN: '' }, MAIL_KEY);
     try {
       const before = mailTries;
@@ -1699,6 +1699,16 @@ describe('tax invoices (the owner, 2026-12-11)', () => {
       const lic = (k: string) => `(SELECT lic FROM licences WHERE payment = '${k}')`;
       expect(await ledger.exec(`SELECT count(*) AS n FROM invoices WHERE lic = ${lic(p.id)}`)).toEqual([{ n: 0 }]);
       expect(await ledger.exec(`SELECT mailed, tries FROM invoices WHERE lic = ${lic(q.id)}`)).toEqual([{ mailed: null, tries: 0 }]);
+      // Resend's key set days later (past MAIL_DAYS): the checkout starts again with it, and the
+      // invoice, never tried, goes at its first start, with no sale to wake it.
+      await ledger.exec(`UPDATE invoices SET issued = issued - 5 * 86400 WHERE lic = ${lic(q.id)}`);
+      const mBefore = mails.length;
+      await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+      expect((await fetch(`${base}/buy`, { headers: from() })).status).toBe(200);
+      const late = await mailTo('nokey@example.test', mBefore);
+      expect(late.body.attachments).toHaveLength(1);
+      const after = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+      await until(async () => ((await after.exec(`SELECT mailed FROM invoices WHERE lic = ${lic(q.id)}`)) as Array<{ mailed: number | null }>)[0]!.mailed !== null);
     } finally {
       await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
     }

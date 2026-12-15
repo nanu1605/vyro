@@ -6638,9 +6638,11 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
       the dollar page) clicked through; sample invoices rendered and read.
 - [x] **CI**: run 48793022953 on 1a6e01c, every job green, among them the checkout's (its 71
       tests).
-- [ ] **The owner: Resend**: an account, the website's host verified there, and its key as the
-      Worker's secret `MAIL_API_KEY` (docs/pro.md → Setting it up, step 7). Until then invoices
-      are made and shown on the dashboard, but not emailed.
+- [x] **The owner: Resend**: an account, the website's host verified there, and its key as the
+      Worker's secret `MAIL_API_KEY` (docs/pro.md → Setting it up, step 7). The owner,
+      2026-12-15: "continue, MAIL_API_KEY set in cloudflare. accountant approved SAC 998313".
+      Whether Resend's domain check passed is not seen from here: the dashboard's rows say
+      "Emailed" once a send goes, "Email failed" if Resend refuses it.
 - [x] **A Letter of Undertaking**: none (the owner, 2026-12-14: "continue, No Letter of
       Undertaking ARN."). `GST_LUT` stays unset, so every export pays IGST 18% out of the $100,
       as each export invoice says ("… on payment of integrated tax").
@@ -6649,7 +6651,9 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
       checks and 71 tests, and deployed (version d1cc7754), the GSTIN among its settings; no key
       in the log. Sales from now on get their invoice. Whether Resend's key was set first is not
       seen from here: until it is, invoices wait on the dashboard, unsent.
-- [ ] **The owner's accountant** checks the SAC, the rate and the treatments.
+- [x] **The SAC**: the owner's accountant approved SAC 998313 (the owner, 2026-12-15, as above).
+- [ ] **The owner's accountant**: the treatments (exports with IGST paid, rupees from abroad
+      not an export) and GST for a month's tables, below.
 - Not done: e-invoices (IRN), not needed below ₹5 crore of turnover a year. (Invoices for keys
   sold before: Make invoice, below.)
 
@@ -6731,6 +6735,21 @@ show, and chose "Keep dollars (Recommended)".
       checks and 84 tests, and deployed (version 2f4ac603); no key in the log. GST for a month
       is on the dashboard, and the keys CSV dates as the invoices do.
 - [ ] **The owner's accountant**: whether the tables are as they want them.
+
+**Mail that waited for Resend's key** (on the owner's word that it is set, 2026-12-15): the
+ledger's alarm did nothing without the key and was not set again, so an invoice made before the
+key waited for the next sale to wake it, and one older than MAIL_DAYS (3) was never tried by
+itself.
+
+- [x] **Sent once the key is there** (`Ledger.mailWaiting`): each start of the ledger (a secret
+      set, or a deploy, starts it again) with the key sets the alarm at once if an invoice or a
+      credit note is due. A document never tried gets its first try whatever its age; MAIL_DAYS
+      still ends the retries after a failure.
+- [x] **Tests**: the checkout's test of an invoice made without the key now ages it 5 days, sets
+      the key, and sees it emailed at the next start with no sale to wake it; run on the code
+      before, it waited in vain (84 in all).
+- [ ] **CI**, then the checkout deployed on the owner's go: the deploy itself starts the ledger
+      again, which sends whatever waited.
 
 ## Risks
 

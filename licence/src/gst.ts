@@ -11,7 +11,8 @@
 //     back as a refund);
 //   - a buyer outside India who pays in rupees: not an export (it is not paid in foreign
 //     exchange), so IGST 18%.
-// Not legal advice: the seller's accountant checks the SAC, the rate and these rules.
+// The seller's accountant approved SAC 998313 (2026-12-15). Not legal advice: they check the rate
+// and these rules.
 
 import { cleanName } from './rules';
 
