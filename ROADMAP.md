@@ -6775,7 +6775,8 @@ run while checking GST for a month, found two things from 2.6.0's dashboard.
 - [x] **Locally**: the checkout's types and tests (84); the signed-in dashboard in Chromium, with
       sales and a refund made through the checkout, the GST card open: axe found nothing on the
       whole page at 1280 and 390 px in both themes, and nothing scrolls sideways.
-- [ ] **CI**, then the checkout deployed on the owner's go.
+- [x] **CI**: run 49630713040 on 16edb20, every job green, among them the checkout's.
+- [ ] **The checkout deployed**, on the owner's go.
 
 ## Risks
 
