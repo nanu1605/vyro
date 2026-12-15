@@ -6531,8 +6531,21 @@ reads only the first controller may read this one instead of a real one.
       headless shell doesn't).
 - [x] **CI**: run 49479203410 on 4c1d2c8, every job green, among them the Windows app's and the
       accessibility sweep.
-- [ ] **The owner, on 2.6.6** (once released, on "release 2.6.6"): turn it on, start Euro Truck
-      Simulator 2, then start steering: the game sees the controller in Options → Controls.
+- [x] **2.6.6 released** (2026-12-15, on the owner's go: "Release 2.6.6"). `main` fast-forwarded
+      to 4c1d2c8 (green on CI in run 49479203410; ROADMAP after it), then Release run
+      49481959865 from `main` tagged `v2.6.6` on 4c1d2c8. It fetched PawnIO, PresentMon and
+      ViGEmBus against their pinned hashes, checked that OpenRGB's pinned installer still
+      downloads as pinned, built the relay and Pro's checkout in, and put the 19.85 MB
+      (19,845,120 bytes) `Clokrix_2.6.6_x64_en-US.msi`, its checksums and then `latest.json` in
+      the bucket. It then checked that the website's `/download` gives the 2.6.6 installer and
+      `/updates/latest.json` offers 2.6.6, and published the same files here and to the private
+      copy in `nanu1605/vyro-releases`. GitHub's digests here: MSI `1bbb4f6b…`, `latest.json`
+      `63cb055e…`, `SHA256SUMS.txt` `241bef8a…`. Unsigned, as before (the signing steps
+      skipped); no secret in the log. Installed copies of 2.5.2 and later update to it from the
+      website at their next check. No deploy was needed: the website, the checkout and the
+      relay are unchanged by it.
+- [ ] **The owner, on 2.6.6**: turn it on, start Euro Truck Simulator 2, then start steering:
+      the game sees the controller in Options → Controls.
 
 The owner's screenshot of the phone (2026-12-10):
 
