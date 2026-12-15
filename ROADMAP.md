@@ -6526,8 +6526,11 @@ reads only the first controller may read this one instead of a real one.
       quitting); the options from before 2.6.6.
 - [x] **Locally**: the core's tests (1002); clippy for Windows (core, app, service) and Linux
       (core, service); the front end's types and tests (324); the Wheel tab in the preview at
-      1280 and 390 px, the switch on and off, no sideways scroll.
-- [ ] **CI**.
+      1280 and 390 px, the switch on and off, no sideways scroll; the accessibility sweep (2488
+      checks; its only finds were the full Chromium here asking for /favicon.ico, which CI's
+      headless shell doesn't).
+- [x] **CI**: run 49479203410 on 4c1d2c8, every job green, among them the Windows app's and the
+      accessibility sweep.
 - [ ] **The owner, on 2.6.6** (once released, on "release 2.6.6"): turn it on, start Euro Truck
       Simulator 2, then start steering: the game sees the controller in Options → Controls.
 
