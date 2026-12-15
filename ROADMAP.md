@@ -6724,7 +6724,9 @@ show, and chose "Keep dollars (Recommended)".
 - [x] **Locally**: the checkout's types and tests; the card in Chromium with sales made through
       the checkout and a refund (1280 and 390 px, both themes): axe on it found nothing, nothing
       scrolls sideways, the CSV saved with its tables.
-- [ ] **CI**, then the checkout deployed on the owner's go.
+- [x] **CI**: run 49492656317 on 2ddb4ac, every job green, among them the checkout's (its 84
+      tests).
+- [ ] **The checkout deployed**, on the owner's go: until then the dashboard is as before.
 - [ ] **The owner's accountant**: whether the tables are as they want them.
 
 ## Risks
