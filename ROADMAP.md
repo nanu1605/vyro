@@ -6813,8 +6813,9 @@ side by side; nothing is live until they say so.
       without it. Its check run locally with and without each variable.
 - [ ] **The owner sets** the repository variable `CLOKRIX_GRIEVANCE_OFFICER`, and checks the
       contact variables read as the company's details.
-- [ ] **CI**, then **the checkout deployed** on the owner's OK, with each changed page dated the
-      day it goes live.
+- [x] **CI**: run 49779428695 on 14e6178, every job green, among them the checkout's (88 tests).
+- [ ] **The checkout deployed** on the owner's OK, once `CLOKRIX_GRIEVANCE_OFFICER` is set, with
+      each changed page dated the day it goes live (16 December 2026 in the code now).
 
 ## Risks
 
