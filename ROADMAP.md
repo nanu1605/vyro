@@ -6873,6 +6873,16 @@ complaint as recorded; until now both were by hand.
       (2026-12-17, on the owner's go: "Approve and deploy"): `main` fast-forwarded to a6653a4,
       then Licence run 49879464074 from `main` passed every check and 96 tests, and deployed
       (version d41e87d6) at 12:34 am IST, the day the privacy page is dated; no key in the log.
+- [x] **Kept open across refreshes** (on "continue"): the dashboard refreshes itself every 4
+      minutes, and each time drew the register again, closing a complaint's text the owner had
+      opened and losing focus from its buttons. Now the open ones stay open, and focus goes back
+      to the same control of the same complaint, or to its first button when that control went
+      with its action. Checked in Chromium: opened, focused, redrawn; marked acknowledged.
+- [x] **docs/pro.md**: setup lists `CLOKRIX_GRIEVANCE_OFFICER` (the deploy needs it with the
+      host), and the CIN and hours in `wrangler.jsonc`; The website says what the policy pages
+      show, and how to change one: its date the day it is deployed, the version it replaces
+      added to `earlier.ts`.
+- [ ] **CI**, then the checkout deployed on the owner's go.
 
 ## Risks
 

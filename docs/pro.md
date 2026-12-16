@@ -315,7 +315,9 @@ The checkout also serves Clokrix's website, all naming Jainav Infotech Private L
 
 - `/`: what Clokrix is, Free and Pro, the price, the trial, Download and Buy Pro;
 - `/terms`, `/privacy`, `/refunds` (a full refund within 14 days, on request; the owner,
-  2026-11-16), `/delivery` and `/contact` (the contact variables above);
+  2026-11-16), `/delivery` and `/contact` (the contact variables above); the terms, refunds,
+  privacy and contact pages name the company (its CIN, registered office, email, phone and
+  hours) and its Grievance Officer, who answers complaints (The owner's dashboard: Complaints);
 - `/buy`: the payment page, with the same links at its foot.
 
 With `CLOKRIX_SITE_HOST` set, these pages are served only there: asked for on the workers.dev
@@ -324,8 +326,12 @@ kept. The app's own requests and Razorpay's webhook work on either address. From
 `CLOKRIX_LICENCE_URL` is the website, so Buy Pro opens it directly and the app's requests go
 there; 2.5.0 keeps using the workers.dev address, which must stay.
 
-The policy pages are a plain starting point, written from what Clokrix does; the owner checks
-them before giving the website to Razorpay.
+The policy pages were rewritten on 2026-12-16 from the owner's review, and say only what the
+checkout and the app do. Each shows the date it last changed and lists its earlier versions,
+served word for word at `/terms/v1` and so on with when each applied, since the terms of the day
+of a purchase apply to it. To change one: set its date in `UPDATED` (`licence/src/site.ts`) to the
+day it is deployed, and add the version it replaces to `licence/src/earlier.ts`, rendered from the
+code before the change with the seller's details as placeholders (that file says how).
 
 ## The code
 
@@ -354,8 +360,11 @@ last two variables.
      → Add a domain). The website goes on a host of it, such as `clokrix.<company domain>`.
    - **The variables** (GitHub → Settings → Secrets and variables → Actions → Variables):
      `CLOKRIX_SITE_HOST` (the host alone, such as `clokrix.example.com`),
-     `CLOKRIX_CONTACT_EMAIL`, `CLOKRIX_CONTACT_PHONE` and `CLOKRIX_CONTACT_ADDRESS` (the
-     registered address, in lines). They go on a public website, as Razorpay asks.
+     `CLOKRIX_CONTACT_EMAIL`, `CLOKRIX_CONTACT_PHONE`, `CLOKRIX_CONTACT_ADDRESS` (the
+     registered address, in lines) and `CLOKRIX_GRIEVANCE_OFFICER` (`<name>, <title>`, whom the
+     policy pages name; 2026-12-16). They go on a public website, as Razorpay asks; with the
+     host set, the deploy refuses to run without any of them. The company's CIN and hours are
+     vars in `licence/wrangler.jsonc`, next to its GSTIN.
    - **Deploy** (step 5). The run's summary lists the website's pages. If the deploy is refused on
      the domain, give the Cloudflare token (`CLOUDFLARE_API_TOKEN`) the Zone permissions Workers
      Routes: Edit and DNS: Edit for that domain, and run it again.

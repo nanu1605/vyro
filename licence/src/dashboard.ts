@@ -268,6 +268,9 @@ ${PASSKEY_SCRIPT}
   let keys = [];
   /** The complaints register, the newest first, each with when it is due. */
   let complaints = [];
+  /** The complaints whose text is open, read from the page each time the register is drawn
+   * again (every 4 minutes, as the page refreshes itself), so they stay open. */
+  const openText = new Set();
   let live = false;
   let rz = 'ok';
   const shownKeys = new Set();
@@ -329,6 +332,7 @@ ${PASSKEY_SCRIPT}
     $('gst').hidden = true;
     gstNow = null;
     complaints = [];
+    openText.clear();
     $('complaints').hidden = true;
     $('c-list').replaceChildren();
     $('complaint-new').reset();
@@ -845,10 +849,20 @@ ${PASSKEY_SCRIPT}
       ? complaints.length + (complaints.length === 1 ? ' complaint, ' : ' complaints, ') + n + ' open.'
       : 'None recorded.';
     const list = $('c-list');
+    // Where focus was in the list, to put it back: the same control of the same complaint, or its
+    // first button if that control is gone (its action done).
+    const f = document.activeElement;
+    const had = f && list.contains(f) && f.closest('li') ? { n: f.closest('li').dataset.n, t: f.textContent } : null;
+    for (const li of list.children) {
+      const d = li.querySelector('details');
+      if (d && d.open) openText.add(li.dataset.n);
+      else openText.delete(li.dataset.n);
+    }
     list.replaceChildren();
     const now = nowS();
     for (const c of complaints) {
       const li = el('li', 'c-item');
+      li.dataset.n = c.number;
       const late = (!c.acked && now > c.ackBy) || (!c.resolved && now > c.resolveBy);
       const state = c.resolved
         ? { label: 'Resolved', tone: 'good' }
@@ -874,6 +888,7 @@ ${PASSKEY_SCRIPT}
       li.append(ack, res);
       const d = el('details');
       d.append(el('summary', null, 'The complaint, as recorded'), el('p', 'c-text', c.text));
+      d.open = openText.has(c.number);
       li.append(d);
       const tools = el('div', 'row-tools');
       const button = (label, f) => {
@@ -895,6 +910,11 @@ ${PASSKEY_SCRIPT}
       }
       li.append(tools);
       list.append(li);
+    }
+    if (had) {
+      const back = [...list.children].find((x) => x.dataset.n === had.n);
+      const to = back && ([...back.querySelectorAll('button, summary, a')].find((x) => x.textContent === had.t) || back.querySelector('button'));
+      if (to) to.focus();
     }
   }
   async function step(what, c, extra, said) {
