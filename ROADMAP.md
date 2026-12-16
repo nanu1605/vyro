@@ -6820,8 +6820,13 @@ side by side; nothing is live until they say so.
       refund test checks both; run on the ledger before, it fails.
 - [x] **CI**: run 49779428695 on 14e6178, every job green, among them the checkout's (88 tests).
       Then run 49785355268 on d3fa05f, with the refund's PC details (below): every job green.
-- [ ] **The checkout deployed** on the owner's OK, once `CLOKRIX_GRIEVANCE_OFFICER` is set, with
-      each changed page dated the day it goes live (16 December 2026 in the code now).
+- [x] **The checkout deployed** (2026-12-16, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to d3fa05f, then Licence run 49816994672 from `main` passed every check (the
+      new one for the officer among them) and 88 tests, and deployed (version 579a7a56) at 7:45 pm
+      IST, the day the changed pages are dated. The log shows the CIN and hours, and the officer
+      and contact details as hidden; no key in it. So the earlier versions dated "until the
+      version of 16 December 2026" ran until then.
+- [ ] **The owner**: a complaint by email gets its ticket number by hand, in the acknowledgement.
 
 ## Risks
 
