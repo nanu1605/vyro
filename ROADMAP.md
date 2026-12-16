@@ -6840,7 +6840,10 @@ website to invoices").
       emailed invoice carries the CIN and phone (89 in all). A constructed invoice, rendered:
       the seller block grows by three lines, the rest of the page unchanged.
 - [x] **CI**: run 49867001520 on e4b51a6, every job green, among them the checkout's (89 tests).
-- [ ] **The checkout deployed** on the owner's go.
+- [x] **The checkout deployed** (2026-12-16, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to e4b51a6, then Licence run 49871530012 from `main` passed every check and
+      89 tests, and deployed (version 10a037a7); no key in the log. Invoices and credit notes
+      made from then on carry the CIN, phone and website.
 
 ## Risks
 
