@@ -6819,7 +6819,7 @@ side by side; nothing is live until they say so.
       deletes them. A key the owner turns off keeps them, to be turned back on there. The
       refund test checks both; run on the ledger before, it fails.
 - [x] **CI**: run 49779428695 on 14e6178, every job green, among them the checkout's (88 tests).
-      Then again for the refund's PC details (below).
+      Then run 49785355268 on d3fa05f, with the refund's PC details (below): every job green.
 - [ ] **The checkout deployed** on the owner's OK, once `CLOKRIX_GRIEVANCE_OFFICER` is set, with
       each changed page dated the day it goes live (16 December 2026 in the code now).
 
