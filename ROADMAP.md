@@ -6826,7 +6826,8 @@ side by side; nothing is live until they say so.
       IST, the day the changed pages are dated. The log shows the CIN and hours, and the officer
       and contact details as hidden; no key in it. So the earlier versions dated "until the
       version of 16 December 2026" ran until then.
-- [ ] **The owner**: a complaint by email gets its ticket number by hand, in the acknowledgement.
+- [x] **The owner**: a complaint by email gets its ticket number by hand, in the acknowledgement.
+      Now from the dashboard's register (below).
 
 **The CIN, phone and website on invoices** (the owner, 2026-12-16: "add the CIN, phone and
 website to invoices").
@@ -6844,6 +6845,31 @@ website to invoices").
       fast-forwarded to e4b51a6, then Licence run 49871530012 from `main` passed every check and
       89 tests, and deployed (version 10a037a7); no key in the log. Invoices and credit notes
       made from then on carry the CIN, phone and website.
+
+**The complaints register** (offered on "continue"; the owner, 2026-12-16: "Build the
+register"). The terms promise a ticket number with each acknowledgement and a copy of the
+complaint as recorded; until now both were by hand.
+
+- [x] **The register** (`complaints.ts`, the ledger's `complaints` table): each complaint gets a
+      ticket, `GRV/26-27/00001`, by its financial year. Its acknowledgement, emailed through
+      Resend with a copy to the seller, gives the number, when it will be resolved by, and the
+      complaint as recorded; one sent by hand is marked so. Due: acknowledged within 48 hours,
+      resolved within a month (the same day of the next month in India, or that month's last).
+      Resolved with how, in the owner's words, or opened again. Deleted three years after it is
+      resolved.
+- [x] **The dashboard**: a Complaints button (counting the open ones) and card: the form, then
+      the register, each with its state (to acknowledge, acknowledged, overdue, resolved), its
+      due dates in IST, the complaint as recorded, and its actions.
+- [x] **The privacy page** (dated 17 December 2026): complaints among what is kept, and for how
+      long; Resend sends acknowledgements too. Its version of 16 December is kept as
+      `/privacy/v4`, the company's details in it filled in when shown, as set.
+- [x] **Locally**: the checkout's types and tests (96: the module's 6, and the register end to
+      end: numbers, the acknowledgement and its copy, again, by hand, resolve, reopen, without
+      Resend's key, deleted after three years); the card in Chromium with constructed complaints
+      and the server stubbed, recording one through the form: axe found nothing at 1280 and 390
+      px in both themes, and nothing scrolls sideways; the same for the privacy page and its v4.
+- [ ] **The owner**: OK the privacy page's new lines, then CI and the checkout deployed on their
+      go.
 
 ## Risks
 

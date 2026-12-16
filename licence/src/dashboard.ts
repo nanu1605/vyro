@@ -73,6 +73,17 @@ const STYLE = `
   .gst-sum dt { color: var(--muted); }
   .gst-sum dd { margin: 0; overflow-wrap: anywhere; }
   @media (max-width: 560px) { .gst-sum { grid-template-columns: minmax(0, 1fr); gap: 0; } .gst-sum dd { margin-bottom: 8px; } }
+  .check { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; font-weight: 400; }
+  .check input { width: auto; margin: 0; }
+  #complaints h3 { margin: 18px 0 4px; font-size: 1rem; }
+  .c-list { list-style: none; margin: 6px 0 0; padding: 0; }
+  .c-item { padding: 12px 0; border-top: 1px solid var(--line); }
+  .c-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .c-item p { margin: 4px 0; overflow-wrap: anywhere; }
+  .c-item .late { color: var(--critical); font-weight: 600; }
+  .c-item details { margin: 6px 0; }
+  .c-item summary { cursor: pointer; color: var(--muted); }
+  .c-text { white-space: pre-wrap; padding: 8px 12px; border-left: 3px solid var(--line); }
   .bill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 12px; margin-top: 8px; }
   .bill-grid .wide { grid-column: 1 / -1; }
   #bill .tools { margin-bottom: 6px; }
@@ -123,6 +134,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="give-open" class="quiet" type="button">Give a key</button>
       <button id="csv" class="quiet" type="button">Export CSV</button>
       <button id="gst-open" class="quiet" type="button">GST for a month</button>
+      <button id="complaints-open" class="quiet" type="button">Complaints</button>
       <button id="out" class="quiet" type="button">Sign out</button>
     </div>
   </div>
@@ -166,6 +178,27 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="gst-csv" type="button">Download for the accountant (CSV)</button>
     </div>
     <dl id="gst-sum" class="gst-sum"></dl>
+  </section>
+  <section id="complaints" class="card" hidden>
+    <h2>Complaints</h2>
+    <p class="muted">Record each complaint as it comes in: it gets a ticket number. Acknowledge it within 48 hours,
+    which emails the person the number and a copy of the complaint as recorded, and resolve it within one month.
+    A complaint is deleted three years after it is resolved.</p>
+    <form id="complaint-new">
+      <div class="bill-grid">
+        <div><label for="c-name">Name</label><input id="c-name" maxlength="80" autocomplete="off"></div>
+        <div><label for="c-email">Email</label><input id="c-email" type="email" maxlength="254" autocomplete="off"></div>
+        <div><label for="c-about">About <span class="muted">(optional)</span></label>
+          <input id="c-about" maxlength="100" autocomplete="off" placeholder="A key, payment or invoice"></div>
+        <div><label for="c-received">Received <span class="muted">(your time)</span></label><input id="c-received" type="datetime-local"></div>
+        <div class="wide"><label for="c-text">The complaint, as received</label><textarea id="c-text" rows="5" maxlength="5000"></textarea></div>
+      </div>
+      <label class="check"><input id="c-ack" type="checkbox" checked> Email the acknowledgement now</label>
+      <div class="tools"><button type="submit">Record the complaint</button></div>
+    </form>
+    <h3>The register</h3>
+    <p id="c-count" class="muted"></p>
+    <ol id="c-list" class="c-list"></ol>
   </section>
   <div class="hero"><b id="in-use">0</b><span>keys in use now: on a PC that checked in within ${IN_USE_DAYS} days</span></div>
   <div id="tiles" class="tiles"></div>
@@ -215,7 +248,13 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     given: 'That key was given, not sold: it needs no invoice.',
     'no-price': 'What was paid for that key is not known yet: Refresh, then try again.',
     'no-gstin': 'The checkout has no GSTIN set, so it makes no invoices.',
-    'no-mail': 'Invoices cannot be emailed: the checkout has no mail key set (docs/pro.md).',
+    'no-mail': 'Nothing can be emailed: the checkout has no mail key set (docs/pro.md).',
+    'complaint-name': 'Type the name of the person complaining.',
+    'complaint-email': 'Type their email: the acknowledgement goes there.',
+    'complaint-text': 'Type or paste the complaint as received.',
+    'complaint-received': 'When it came in must be within the last year, and not later than now.',
+    'complaint-resolution': 'Say how it was resolved.',
+    'no-complaint': 'That complaint is not in the register any more.',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
 ${PASSKEY_SCRIPT}
@@ -227,6 +266,8 @@ ${PASSKEY_SCRIPT}
   /** The month's GST figures shown, with their CSV. */
   let gstNow = null;
   let keys = [];
+  /** The complaints register, the newest first, each with when it is due. */
+  let complaints = [];
   let live = false;
   let rz = 'ok';
   const shownKeys = new Set();
@@ -272,6 +313,10 @@ ${PASSKEY_SCRIPT}
     if (j.keys) keys = j.keys;
     if (typeof j.live === 'boolean') live = j.live;
     if (j.razorpay) rz = j.razorpay;
+    if (j.complaints) {
+      complaints = j.complaints;
+      register();
+    }
   }
   function signedOut(why) {
     pass = null;
@@ -283,6 +328,10 @@ ${PASSKEY_SCRIPT}
     $('bill').hidden = true;
     $('gst').hidden = true;
     gstNow = null;
+    complaints = [];
+    $('complaints').hidden = true;
+    $('c-list').replaceChildren();
+    $('complaint-new').reset();
     $('dash').hidden = true;
     $('ask').hidden = false;
     if (why) err.textContent = why;
@@ -785,6 +834,123 @@ ${PASSKEY_SCRIPT}
     done.textContent = 'Saved ' + name + '.';
   }
 
+  // The complaints register (complaints.ts). Times in India's, as the acknowledgement says them.
+  const ist = (t) =>
+    new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' IST';
+  const open = () => complaints.filter((c) => !c.resolved);
+  function register() {
+    const n = open().length;
+    $('complaints-open').textContent = n ? 'Complaints (' + n + ' open)' : 'Complaints';
+    $('c-count').textContent = complaints.length
+      ? complaints.length + (complaints.length === 1 ? ' complaint, ' : ' complaints, ') + n + ' open.'
+      : 'None recorded.';
+    const list = $('c-list');
+    list.replaceChildren();
+    const now = nowS();
+    for (const c of complaints) {
+      const li = el('li', 'c-item');
+      const late = (!c.acked && now > c.ackBy) || (!c.resolved && now > c.resolveBy);
+      const state = c.resolved
+        ? { label: 'Resolved', tone: 'good' }
+        : late
+          ? { label: 'Overdue', tone: 'off' }
+          : c.acked
+            ? { label: 'Acknowledged', tone: '' }
+            : { label: 'To acknowledge', tone: 'quiet' };
+      const head = el('div', 'c-head');
+      head.append(el('span', 'badge ' + state.tone, state.label), el('b', 'mono', c.number));
+      li.append(head);
+      const who = el('p');
+      const mail = el('a', null, c.email);
+      mail.href = 'mailto:' + c.email;
+      who.append(el('span', null, c.name + ' · '), mail);
+      li.append(who, el('p', 'muted', 'Received ' + ist(c.received) + (c.about ? ' · About: ' + c.about : '')));
+      const ack = c.acked
+        ? el('p', null, 'Acknowledged ' + ist(c.acked) + (c.ackedBy === 'hand' ? ', by your own reply' : ', by email from here'))
+        : el('p', now > c.ackBy ? 'late' : null, 'Acknowledge by ' + ist(c.ackBy) + (now > c.ackBy ? ': overdue' : ''));
+      const res = c.resolved
+        ? el('p', null, 'Resolved ' + ist(c.resolved) + ': ' + c.resolution)
+        : el('p', now > c.resolveBy ? 'late' : null, 'Resolve by ' + ist(c.resolveBy) + (now > c.resolveBy ? ': overdue' : ''));
+      li.append(ack, res);
+      const d = el('details');
+      d.append(el('summary', null, 'The complaint, as recorded'), el('p', 'c-text', c.text));
+      li.append(d);
+      const tools = el('div', 'row-tools');
+      const button = (label, f) => {
+        const b = el('button', 'quiet', label);
+        b.type = 'button';
+        b.addEventListener('click', (e) => run(e.target, f, ''));
+        tools.append(b);
+      };
+      if (!c.resolved) {
+        button(c.acked ? 'Email it again' : 'Email acknowledgement', () => ackComplaint(c));
+        if (!c.acked) button('Mark acknowledged', () => step('hand', c, {}, c.number + ': marked acknowledged, by your own reply.'));
+        button('Resolve', async () => {
+          const how = prompt('How was ' + c.number + ' resolved? (Kept with it, for you.)', '');
+          if (how === null) return;
+          await step('resolve', c, { resolution: how }, c.number + ': resolved.');
+        });
+      } else {
+        button('Reopen', () => step('reopen', c, {}, c.number + ': open again.'));
+      }
+      li.append(tools);
+      list.append(li);
+    }
+  }
+  async function step(what, c, extra, said) {
+    let j;
+    try {
+      j = await api('/dashboard/complaint/' + what, Object.assign({}, pass, { number: c.number }, extra));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    done.textContent = said;
+  }
+  async function ackComplaint(c) {
+    if (c.acked && !confirm('Email the acknowledgement of ' + c.number + ' to ' + c.email + ' again?')) return;
+    await step('ack', c, {}, c.number + ': acknowledgement emailed to ' + c.email + '.');
+  }
+  /** Now, as a datetime-local field takes it: this device's own time. */
+  function localNow() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+  async function recordComplaint() {
+    const at = $('c-received').value;
+    const body = {
+      name: $('c-name').value,
+      email: $('c-email').value.trim(),
+      about: $('c-about').value,
+      text: $('c-text').value,
+      received: at ? Math.floor(new Date(at).getTime() / 1000) : null,
+      ack: $('c-ack').checked,
+    };
+    let j;
+    try {
+      j = await api('/dashboard/complaint', Object.assign({}, pass, body));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    $('complaint-new').reset();
+    $('c-received').value = localNow();
+    const mailed =
+      j.mailed === 'sent'
+        ? ': its acknowledgement is emailed to ' + body.email + '.'
+        : j.mailed === 'failed'
+          ? ', but its acknowledgement did not go: Resend refused it or could not be reached. Email it from the register.'
+          : j.mailed === 'no-mail'
+            ? ', but nothing can be emailed: the checkout has no mail key set. Acknowledge it from your own email, then mark it.'
+            : '. Acknowledge it within 48 hours.';
+    done.textContent = 'Recorded as ' + j.number + mailed;
+  }
+
   async function run(button, work, cancelled) {
     err.textContent = '';
     done.textContent = '';
@@ -843,6 +1009,18 @@ ${PASSKEY_SCRIPT}
   });
   $('gst-month').addEventListener('change', (e) => run(e.target, () => gstFor(e.target.value), ''));
   $('gst-csv').addEventListener('click', gstCsv);
+  $('complaints-open').addEventListener('click', () => {
+    const c = $('complaints');
+    c.hidden = !c.hidden;
+    if (c.hidden) return;
+    if (!$('c-received').value) $('c-received').value = localNow();
+    c.scrollIntoView({ block: 'start' });
+    $('c-name').focus();
+  });
+  $('complaint-new').addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(e.target.querySelector('button[type=submit]'), recordComplaint, '');
+  });
   $('bill-country').addEventListener('change', syncBill);
   $('bill-cancel').addEventListener('click', () => {
     $('bill').hidden = true;

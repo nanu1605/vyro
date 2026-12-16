@@ -33,7 +33,7 @@ const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
   '/terms': '16 December 2026',
-  '/privacy': '16 December 2026',
+  '/privacy': '17 December 2026',
   '/refunds': '16 December 2026',
   '/delivery': '15 December 2026',
 };
@@ -199,6 +199,8 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
   (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
   <li>For each key: the PC it is on, as a one-way hash of Windows' installation id (never the id itself), when it
   was turned on or moved and when it last checked in, and what the app says of that PC (below).</li>
+  <li>For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket
+  number, and when we acknowledged and resolved it.</li>
 </ul>
 <p>We keep nothing else about you here: no phone or card details. The name you give when you buy also goes to
 Razorpay with your order.</p>
@@ -211,6 +213,7 @@ Razorpay with your order.</p>
   Freeing the key from the PC deletes them, and so does a refund; moving it replaces them with the new PC's. A key we
   turn off ourselves keeps them, so that it can be turned back on there.</li>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
+  <li>Complaints: until three years after they are resolved, then deleted.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
   minute, then forgotten.</li>
   <li>Emails between you and us, and our copy of each invoice and credit note we email you: as long as we need them
@@ -224,8 +227,8 @@ Razorpay with your order.</p>
   <li><strong>Razorpay</strong> takes the payment. Your name, and what you type into Razorpay's payment window (such
   as your email, phone and payment details), go to Razorpay, under its own privacy policy. We see your payment in
   our Razorpay account, to send receipts, answer questions, make refunds and know whose key is whose.</li>
-  <li><strong>Resend</strong> sends our emails, with your invoice and key. It sees the emails it sends, under its own
-  privacy policy.</li>
+  <li><strong>Resend</strong> sends our emails: your invoice and key, and the acknowledgement of a complaint. It sees
+  the emails it sends, under its own privacy policy.</li>
 </ul>
 <p>We use no error reporting, analytics or advertising service.</p>
 <h2>Where it is kept</h2>
@@ -334,6 +337,22 @@ export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency):
   return page({ title: p.title, body: p.body(s, c), nonce, seller: s.name, wide: true, index: true });
 }
 
+/** An earlier version's text with the seller's details filled in (earlier.ts names each). */
+function filled(html: string, s: Seller): string {
+  const swap: Record<string, string> = {
+    NAME: esc(s.name),
+    WRITE: writeTo(s),
+    EMAIL: esc(s.email ?? ''),
+    PHONE: esc(s.phone ?? ''),
+    TEL: esc((s.phone ?? '').replace(/[^+0-9]/g, '')),
+    ADDRESS: esc(oneLine(s.address ?? '')),
+    CIN: esc(s.cin ?? ''),
+    HOURS: esc(s.hours ?? ''),
+    OFFICER: esc(s.officer ?? ''),
+  };
+  return html.replace(/@@([A-Z]+)@@/g, (m: string, k: string) => swap[k] ?? m);
+}
+
 /** Each policy page's heading. */
 const HEADING: Record<LegalPath, string> = {
   '/terms': 'Terms of sale',
@@ -361,6 +380,6 @@ export function earlierPage(path: string, s: Seller, nonce: string): string | nu
   const title = PAGES[at].title;
   const body = `<h1>${HEADING[at]}: an earlier version</h1>
 <p class="note">In force from ${esc(e.from)}, until ${esc(until)}. ${esc(e.said)} <a href="${at}">The current version</a>.</p>
-${e.html.replace(/@@NAME@@/g, esc(s.name)).replace(/@@WRITE@@/g, writeTo(s))}`;
+${filled(e.html, s)}`;
   return page({ title: `${title}, an earlier version (from ${e.label})`, body, nonce, seller: s.name, wide: true });
 }

@@ -68,6 +68,13 @@
 //                            buyer the owner names, emailed to them.
 //   POST /dashboard/gst      {pass, by, at, month?}: a month's GST figures for the accountant
 //                            (returns.ts), and the months there are: the latest without `month`.
+//   POST /dashboard/complaint {pass, by, at, name, email, about?, text, received?, ack?}: a
+//                            complaint recorded with its ticket (complaints.ts), its
+//                            acknowledgement emailed at once with `ack`. The register comes with
+//                            /dashboard/data, and with each of these:
+//   POST /dashboard/complaint/ack, /hand, /resolve, /reopen {pass, by, at, number, resolution?}:
+//                            its acknowledgement emailed (again), or marked as sent by hand; it
+//                            resolved, saying how, or opened again.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 
@@ -82,6 +89,7 @@ import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax
 import { base64, mailer } from './mail';
 import { invoiceFile, invoicePdf } from './pdf';
 import { cleanMonth, monthOf, monthsOf, returnsCsv, returnsOf } from './returns';
+import { ackBy, cleanNumber, cleanText, complaintFrom, resolveBy, sendAck, type Complaint, type Signer } from './complaints';
 import {
   aboutPc,
   b64url,
@@ -627,6 +635,9 @@ export default {
         return (await freshChallenge(set, `dash:${by}:${signedAt}`, b.pass, now)) ? { by, at: signedAt } : null;
       };
 
+      /** The complaints register as the dashboard shows it: each with when it is due. */
+      const register = async () => (await ledger.complaints()).map((c) => ({ ...c, ackBy: ackBy(c.received), resolveBy: resolveBy(c.received) }));
+
       if (path === '/dashboard/data') {
         let who = typeof b.pass === 'string' ? await passed() : null;
         if (!who && typeof b.pass !== 'string') {
@@ -635,7 +646,7 @@ export default {
         }
         if (!who) return json(403, { error: typeof b.pass === 'string' ? 'pass' : 'passkey' });
         const { keys, razorpay: rz } = await dashboard(ledger, razorpay(env));
-        return json(200, { ...(await passFor(who.by, who.at)), keys, razorpay: rz, live: live(env) });
+        return json(200, { ...(await passFor(who.by, who.at)), keys, razorpay: rz, live: live(env), complaints: await register() });
       }
 
       if (path === '/dashboard/give') {
@@ -680,6 +691,60 @@ export default {
         const seller = sellerTax(env);
         const named = { name: seller?.name ?? invoices[0]?.seller.name ?? '', gstin: seller?.gstin ?? invoices[0]?.seller.gstin ?? '' };
         return json(200, { ...(await passFor(who.by, who.at)), months, month, returns, csv: returnsCsv(returns, named) });
+      }
+
+      // The complaints register (complaints.ts): a complaint recorded with its ticket, its
+      // acknowledgement emailed (or marked as sent by the owner's own reply), then resolved, or
+      // opened again. Each answer carries the register as it is now.
+      const ackNow = async (c: Complaint): Promise<'sent' | 'failed' | 'no-mail'> => {
+        const m = mailer(env);
+        if (!m) return 'no-mail';
+        const s = seller(env);
+        const signer: Signer = { name: s.name, officer: s.officer, email: s.email, phone: s.phone };
+        // The first acknowledgement is sent once, however often it is tried; one asked for after
+        // that is a new email.
+        const idem = c.acked === null ? `complaint/${c.number}/ack` : `complaint/${c.number}/again/${Date.now()}`;
+        try {
+          await sendAck(m, c, signer, idem);
+        } catch {
+          return 'failed';
+        }
+        await ledger.ackComplaint(c.number, 'email');
+        return 'sent';
+      };
+      if (path === '/dashboard/complaint') {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const next = await passFor(who.by, who.at);
+        const c = complaintFrom(b, now);
+        if ('error' in c) return json(400, { ...next, error: `complaint-${c.error}` });
+        const made = await ledger.addComplaint(c);
+        const mailed = b.ack === true ? await ackNow(made) : null;
+        return json(200, { ...next, number: made.number, mailed, complaints: await register() });
+      }
+      const step = /^\/dashboard\/complaint\/(ack|hand|resolve|reopen)$/.exec(path)?.[1];
+      if (step) {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const number = cleanNumber(b.number);
+        if (!number) return json(400, { error: 'body' });
+        const next = await passFor(who.by, who.at);
+        const c = await ledger.complaint(number);
+        if (!c) return json(404, { ...next, error: 'no-complaint' });
+        if (step === 'ack') {
+          const sent = await ackNow(c);
+          const status = sent === 'sent' ? 200 : sent === 'no-mail' ? 503 : 502;
+          return json(status, { ...next, ...(sent === 'sent' ? {} : { error: sent }), complaints: await register() });
+        }
+        let ok = true;
+        if (step === 'hand') await ledger.ackComplaint(number, 'hand');
+        else if (step === 'reopen') ok = await ledger.resolveComplaint(number, null);
+        else {
+          const resolution = cleanText(b.resolution, 1000);
+          if (!resolution) return json(400, { ...next, error: 'complaint-resolution' });
+          ok = await ledger.resolveComplaint(number, resolution);
+        }
+        return json(ok ? 200 : 409, { ...next, ...(ok ? {} : { error: 'state' }), complaints: await register() });
       }
 
       // A sold key's invoice: the PDF, for the owner to keep or send on; or emailed again.

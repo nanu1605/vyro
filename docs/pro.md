@@ -269,6 +269,15 @@ the sign-in it shows only Sign in. After it:
   other without waiting for a move. **Name** sets who a key was given to.
 - **Give a key**, with who it is for; **Export CSV** of the keys shown; **GST for a month**
   (Tax invoices, above).
+- **Complaints** (2026-12-16): the register the website's terms promise. Each complaint recorded
+  (who, their email, what it is about, when it came in, the complaint as received) gets a ticket,
+  `GRV/26-27/00001`, each financial year from 1. Its acknowledgement, emailed from here through
+  Resend (with a copy to the seller, who gets the replies), gives the number and the complaint
+  as recorded; one sent from the owner's own email is marked instead. Each shows when it is due:
+  acknowledged within 48 hours, resolved within a month (the same day of the next month, in
+  India). Resolving it keeps how, in the owner's words; it can be opened again. A complaint is
+  deleted three years after it is resolved, as the privacy page says. The toolbar's button counts
+  the open ones.
 
 A sign-in keeps the dashboard open for 30 minutes at most, each action within 5 minutes of the
 one before (it refreshes itself every 4 minutes while it is looked at). A device removed on the

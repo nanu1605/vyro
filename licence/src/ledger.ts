@@ -41,6 +41,7 @@ import {
   type SellerTax,
 } from './gst';
 import { mailer, sendInvoice } from './mail';
+import { KEEP_DAYS, ticketNumber, type Complaint, type NewComplaint } from './complaints';
 
 /** What the ledger reads of the Worker's settings: how to email invoices (mail.ts). */
 export interface LedgerEnv {
@@ -200,6 +201,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
         issued INTEGER NOT NULL, total INTEGER NOT NULL, doc TEXT NOT NULL, mailed INTEGER, mailing INTEGER, tries INTEGER NOT NULL DEFAULT 0,
         next INTEGER, UNIQUE (series, fy, seq)
       );
+      CREATE TABLE IF NOT EXISTS complaints (
+        number TEXT PRIMARY KEY, fy TEXT NOT NULL, seq INTEGER NOT NULL, received INTEGER NOT NULL, recorded INTEGER NOT NULL,
+        name TEXT NOT NULL, email TEXT NOT NULL, about TEXT, text TEXT NOT NULL, acked INTEGER, acked_by TEXT, resolved INTEGER,
+        resolution TEXT, UNIQUE (fy, seq)
+      );
     `);
     // Added with invoices: the buyer's billing details, from the order until its invoice.
     const orderCols = this.sql.exec<{ name: string }>('PRAGMA table_info(orders)').toArray();
@@ -266,9 +272,64 @@ export class Ledger extends DurableObject<LedgerEnv> {
     this.sql.exec('INSERT OR IGNORE INTO orders (id, claim, created, bill) VALUES (?, ?, ?, ?)', id, claim, this.now(), bill ? JSON.stringify(bill) : null);
   }
 
-  /** The billing details of orders never paid, forgotten once BILL_DAYS old. */
+  /** The billing details of orders never paid, forgotten once BILL_DAYS old; and complaints
+   * resolved KEEP_DAYS ago, deleted (complaints.ts). */
   private forgetBills(): void {
     this.sql.exec('UPDATE orders SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
+    this.sql.exec('DELETE FROM complaints WHERE resolved IS NOT NULL AND resolved < ?', this.now() - KEEP_DAYS * DAY);
+  }
+
+  /** Every complaint in the register, the newest first. */
+  complaints(): Complaint[] {
+    this.forgetBills();
+    return this.sql.exec<ComplaintRow>('SELECT * FROM complaints ORDER BY recorded DESC, seq DESC').toArray().map(complaintOf);
+  }
+
+  /** One complaint, by its ticket's number. */
+  complaint(number: string): Complaint | null {
+    const r = this.sql.exec<ComplaintRow>('SELECT * FROM complaints WHERE number = ?', number).toArray()[0];
+    return r ? complaintOf(r) : null;
+  }
+
+  /** A complaint recorded, with its ticket: the next number in this financial year's series. */
+  addComplaint(c: NewComplaint): Complaint {
+    const now = this.now();
+    const fy = financialYear(now);
+    const number = this.ctx.storage.transactionSync(() => {
+      const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM complaints WHERE fy = ?', fy).one().n;
+      const n = ticketNumber(now, seq);
+      this.sql.exec(
+        'INSERT INTO complaints (number, fy, seq, received, recorded, name, email, about, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        n,
+        fy,
+        seq,
+        c.received,
+        now,
+        c.name,
+        c.email,
+        c.about,
+        c.text,
+      );
+      return n;
+    });
+    return this.complaint(number)!;
+  }
+
+  /** A complaint acknowledged, by email from here or by the owner's own reply. The first
+   * acknowledgement is the one kept. False if there is no such complaint. */
+  ackComplaint(number: string, by: 'email' | 'hand'): boolean {
+    this.sql.exec('UPDATE complaints SET acked = ?, acked_by = ? WHERE number = ? AND acked IS NULL', this.now(), by, number);
+    return this.complaint(number) !== null;
+  }
+
+  /** A complaint resolved, saying how; or open again (`resolution` null). False if there is no
+   * such complaint, or it already is so. */
+  resolveComplaint(number: string, resolution: string | null): boolean {
+    const r =
+      resolution === null
+        ? this.sql.exec('UPDATE complaints SET resolved = NULL, resolution = NULL WHERE number = ? AND resolved IS NOT NULL', number)
+        : this.sql.exec('UPDATE complaints SET resolved = ?, resolution = ? WHERE number = ? AND resolved IS NULL', this.now(), resolution, number);
+    return r.rowsWritten > 0;
   }
 
   /** Started from the app (it waits for the key itself)? */
@@ -878,5 +939,37 @@ function creditRow(doc: string, mailed: number | null, tries: number): CreditRow
     cgst: tax('CGST'),
     sgst: tax('SGST'),
     igst: tax('IGST'),
+  };
+}
+
+/** A complaint as the register's table has it. */
+interface ComplaintRow {
+  number: string;
+  received: number;
+  recorded: number;
+  name: string;
+  email: string;
+  about: string | null;
+  text: string;
+  acked: number | null;
+  acked_by: string | null;
+  resolved: number | null;
+  resolution: string | null;
+  [k: string]: SqlStorageValue;
+}
+
+function complaintOf(r: ComplaintRow): Complaint {
+  return {
+    number: r.number,
+    received: r.received,
+    recorded: r.recorded,
+    name: r.name,
+    email: r.email,
+    about: r.about,
+    text: r.text,
+    acked: r.acked,
+    ackedBy: r.acked_by === 'email' || r.acked_by === 'hand' ? r.acked_by : null,
+    resolved: r.resolved,
+    resolution: r.resolution,
   };
 }

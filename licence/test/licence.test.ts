@@ -9,6 +9,7 @@ import { createTestHarness, type TestHarness, type TestHarnessOptions } from 'wr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deviceName } from '../src/rules';
 import { financialYear } from '../src/gst';
+import { KEEP_DAYS } from '../src/complaints';
 
 const KEY_ID = 'rzp_test_clokrix';
 /** Razorpay's Live keys, as the checkout runs once Razorpay has checked the website. */
@@ -639,16 +640,18 @@ describe('the website', () => {
       'We acknowledge your request within 48 hours and answer it within one month.',
       'complain to the Data Protection Board of India.',
       'We use no error reporting, analytics or advertising service.',
+      'For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket',
+      'Complaints: until three years after they are resolved, then deleted.',
     ]) {
       expect(privacy).toContain(text);
     }
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 3, '/privacy': 3, '/refunds': 3, '/delivery': 1 };
+    const counts: Record<string, number> = { '/terms': 3, '/privacy': 4, '/refunds': 3, '/delivery': 1 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated 1[56] December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated 1[5-7] December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -673,6 +676,21 @@ describe('the website', () => {
     expect(last).toContain('until the version of 16 December 2026.');
     expect(last).toContain('Purchases are final');
     expect((await fetch(`${base}/terms/v1`, { method: 'POST', headers: from() })).status).toBe(405);
+    // The privacy page of 16 December, with the company's details filled in as they are set.
+    const v4 = await (await fetch(`${base}/privacy/v4`, { headers: from() })).text();
+    expect(v4).toContain('In force from 16 December 2026, 7:45 pm IST, until the version of 17 December 2026.');
+    for (const text of [
+      'Test Seller, CIN U00000MH2000PTC000000',
+      'Registered office: 1 &lt;Test&gt; Road, Pune, India',
+      'Phone: <a href="tel:+910000000000">+91 00000 00000</a>',
+      'Hours: 9:00 am to 6:00 pm IST, Monday to Saturday',
+      'Our Grievance Officer is A. Tester, Director, at the email',
+    ]) {
+      expect(v4).toContain(text);
+    }
+    expect(v4).not.toContain('For each complaint');
+    const v3 = await (await fetch(`${base}/privacy/v3`, { headers: from() })).text();
+    expect(v3).toContain('until 16 December 2026, 7:45 pm IST.');
   });
 
   it('puts the policies next to the payment too', async () => {
@@ -1572,6 +1590,105 @@ describe('the key page (2.5.5)', () => {
       expect(off.body.error).toBe('no-mail');
     } finally {
       mailDown = false;
+      await restart();
+    }
+  });
+
+  it('keeps a register of complaints: each a ticket, its acknowledgement with the copy, and when it is due', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    type C = Record<string, unknown>;
+    const list = (body: Record<string, unknown>) => body.complaints as C[];
+    try {
+      let seen = await signedInData(owner);
+      expect(list(seen.body)).toEqual([]);
+      // A field to fix: said, with the next pass. No pass: nothing.
+      const bad = await post('/dashboard/complaint', { ...passOf(seen.body), name: 'Asha Verma', email: 'not an email', text: 'x' });
+      expect([bad.status, bad.body.error]).toEqual([400, 'complaint-email']);
+      expect((await post('/dashboard/complaint', { name: 'A', email: 'a@example.test', text: 'x' })).status).toBe(403);
+
+      // Recorded, and acknowledged at once: the number, and the complaint as recorded.
+      const before = mails.length;
+      const received = Math.floor(Date.now() / 1000) - 3 * 3600;
+      const text = 'Pro turned off after a week.\n\nThe key says it is in use.';
+      const made = await post('/dashboard/complaint', {
+        ...passOf(bad.body),
+        name: 'Asha Verma',
+        email: 'asha.c@example.test',
+        about: 'CLX/26-27/00001',
+        text,
+        received,
+        ack: true,
+      });
+      expect(made.status).toBe(200);
+      const first = made.body.number as string;
+      expect(first).toBe(`GRV/${financialYear(Math.floor(Date.now() / 1000)).slice(2)}/00001`);
+      expect(made.body.mailed).toBe('sent');
+      const ack = mails.slice(before).find((m) => m.body.to[0] === 'asha.c@example.test')!;
+      expect(ack.idem).toBe(`complaint/${first}/ack`);
+      expect(ack.body).toMatchObject({ bcc: ['help@example.test'], reply_to: 'help@example.test', subject: `Your complaint: ticket ${first}` });
+      expect(ack.body.text).toContain(`recorded it as ticket ${first}`);
+      expect(ack.body.text).toContain(`About: CLX/26-27/00001\n\n${text}`);
+      expect(ack.body.text).toContain('Grievance Officer: A. Tester, Director');
+      expect(ack.body.attachments).toBeUndefined();
+      const [one] = list(made.body);
+      expect(one).toMatchObject({ number: first, name: 'Asha Verma', email: 'asha.c@example.test', text, received, ackedBy: 'email', resolved: null });
+      expect(one!.ackBy).toBe(received + 48 * 3600);
+      expect(one!.resolveBy as number).toBeGreaterThan(received + 27 * 86400);
+      const ackedAt = one!.acked as number;
+      expect(ackedAt).toBeGreaterThanOrEqual(received);
+
+      // A second, the next number, shown first; acknowledged by the owner's own reply.
+      const second = await post('/dashboard/complaint', { ...passOf(made.body), name: 'Ravi Rao', email: 'ravi@example.test', text: 'No key came.' });
+      expect(second.body.number).toBe(first.replace(/00001$/, '00002'));
+      expect(second.body.mailed).toBeNull();
+      expect(list(second.body).map((c) => c.number)).toEqual([second.body.number, first]);
+      expect(list(second.body)[0]).toMatchObject({ acked: null, about: null });
+      const hand = await post('/dashboard/complaint/hand', { ...passOf(second.body), number: second.body.number });
+      expect(hand.status).toBe(200);
+      expect(list(hand.body)[0]).toMatchObject({ ackedBy: 'hand' });
+
+      // Emailed again when asked: a new email; the first acknowledgement stays the one kept.
+      const sent = mails.length;
+      const again = await post('/dashboard/complaint/ack', { ...passOf(hand.body), number: first });
+      expect(again.status).toBe(200);
+      await until(() => mails.length > sent);
+      expect(mails[mails.length - 1]!.idem.startsWith(`complaint/${first}/again/`)).toBe(true);
+      expect(list(again.body)[1]).toMatchObject({ acked: ackedAt, ackedBy: 'email' });
+
+      // Resolved, saying how; not twice; open again.
+      const noHow = await post('/dashboard/complaint/resolve', { ...passOf(again.body), number: first, resolution: ' \n ' });
+      expect([noHow.status, noHow.body.error]).toEqual([400, 'complaint-resolution']);
+      const res = await post('/dashboard/complaint/resolve', { ...passOf(noHow.body), number: first, resolution: 'Freed the key from the old PC.' });
+      expect(res.status).toBe(200);
+      expect(list(res.body)[1]).toMatchObject({ resolution: 'Freed the key from the old PC.' });
+      expect(list(res.body)[1]!.resolved).toEqual(expect.any(Number));
+      const twice = await post('/dashboard/complaint/resolve', { ...passOf(res.body), number: first, resolution: 'Again.' });
+      expect([twice.status, twice.body.error]).toEqual([409, 'state']);
+      const reopened = await post('/dashboard/complaint/reopen', { ...passOf(twice.body), number: first });
+      expect(list(reopened.body)[1]).toMatchObject({ resolved: null, resolution: null });
+      const unknown = await post('/dashboard/complaint/ack', { ...passOf(reopened.body), number: 'GRV/26-27/09999' });
+      expect([unknown.status, unknown.body.error]).toEqual([404, 'no-complaint']);
+      // The register comes with the dashboard's data.
+      seen = await post('/dashboard/data', passOf(unknown.body));
+      expect(list(seen.body).length).toBe(2);
+
+      // Without Resend's key: recorded all the same, and asking to email it says so.
+      await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH });
+      seen = await signedInData(owner);
+      const third = await post('/dashboard/complaint', { ...passOf(seen.body), name: 'Meera', email: 'meera.c@example.test', text: 'x', ack: true });
+      expect([third.status, third.body.mailed]).toEqual([200, 'no-mail']);
+      const off = await post('/dashboard/complaint/ack', { ...passOf(third.body), number: third.body.number });
+      expect([off.status, off.body.error]).toEqual([503, 'no-mail']);
+      expect(list(off.body)[0]).toMatchObject({ acked: null });
+
+      // Three years after it was resolved, a complaint is deleted.
+      const done = await post('/dashboard/complaint/resolve', { ...passOf(off.body), number: first, resolution: 'Freed the key.' });
+      expect(done.status).toBe(200);
+      const storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+      await storage.exec('UPDATE complaints SET resolved = resolved - ? WHERE number = ?', KEEP_DAYS * 86400 + 60, first);
+      seen = await post('/dashboard/data', passOf(done.body));
+      expect(list(seen.body).map((c) => c.number)).toEqual([third.body.number, second.body.number]);
+    } finally {
       await restart();
     }
   });
