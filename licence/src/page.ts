@@ -393,8 +393,9 @@ export const PASSKEY_SCRIPT = `
 `;
 
 /** The key page (2.5.5): `setup` to set this device's passkey up with the setup passphrase, then
- * `sign-in`, where the passkey (fingerprint, face or PIN) gets a key. Worded so a visitor learns
- * nothing from it: it names no keys until one is given. */
+ * `sign-in`, where devices are added and removed. It gave a key at each sign-in until 2026-12-17;
+ * keys are given from the dashboard now, each with its bill. Worded so a visitor learns nothing
+ * from it: it names no keys. */
 export function keyPage(o: { nonce: string; seller: string; mode: 'setup' | 'sign-in' }): string {
   const setup = o.mode === 'setup';
   const body = setup
@@ -406,9 +407,8 @@ once it has checked you (fingerprint, face or PIN), signs in here.</p>
   <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
   <button type="submit">Set up this device</button>
 </form>`
-    : `<h1>Sign in</h1>
-<p>With the passkey set up on this device.</p>
-<form id="go"><button type="submit">Sign in</button></form>
+    : `<h1>Devices</h1>
+<p>Add or remove the devices that sign in here and on <a href="/dashboard">the dashboard</a>.</p>
 <button id="add" class="quiet" type="button">Add another device</button>
 <p id="about" class="muted after">Another device (your phone, a password manager or a security
 key) can sign in here too, as a backup. Adding one asks this device first.</p>
@@ -440,14 +440,6 @@ key) can sign in here too, as a backup. Adding one asks this device first.</p>
     seller: o.seller,
     nonce: o.nonce,
     body: `<div id="ask">${body}</div>
-<div id="got" hidden>
-  <h1>A Clokrix Pro key</h1>
-  <code id="key" class="key"></code>
-  <p class="muted">Given, not sold: no payment or receipt goes with it. Like a bought key, it is Pro
-  on one PC at a time and can move to another. In Clokrix: Settings → Clokrix Pro → Enter key. Keep
-  it: it is not shown again, and each sign-in makes a new one.</p>
-  <p><a href="/give">Sign in again</a></p>
-</div>
 <p id="done" class="after" role="status"></p>
 <p id="err" class="err after" role="alert"></p>
 <script nonce="${o.nonce}">
@@ -531,13 +523,7 @@ ${PASSKEY_SCRIPT}
     joining = null;
     document.getElementById('join').hidden = true;
     document.getElementById('done').textContent =
-      'This device is set up: ' + added.devices + ' devices can sign in here now. Choose Sign in to use it.';
-  }
-  async function signIn() {
-    const got = await api('/give/key', await signature());
-    document.getElementById('key').textContent = got.key;
-    document.getElementById('ask').hidden = true;
-    document.getElementById('got').hidden = false;
+      'This device is set up: ' + added.devices + ' devices can sign in here now, and on the dashboard.';
   }
   // The devices set up, after a sign-in, each with Remove but the last that signs in here. The
   // pass that removes them is good for 5 minutes, and only while the device signed in with is.
@@ -630,14 +616,13 @@ ${PASSKEY_SCRIPT}
   }
   const signInCancelled = 'Signing in on this device did not finish: cancelled, timed out, or this device has no passkey for this page.';
   const otherCancelled = 'The other device was not set up: cancelled, timed out, or it could not be reached. A phone needs Bluetooth on, on both it and this PC; or pick a password manager or a security key. Then choose Set up the other device again.';
-  document.getElementById('go').addEventListener('submit', (e) => {
-    e.preventDefault();
-    run(
-      e.target.querySelector('button'),
-      () => (setup ? setUp(document.getElementById('passphrase').value) : signIn()),
-      setup ? 'Setting up this device did not finish: cancelled or timed out.' : signInCancelled,
-    );
-  });
+  // Setting up the first device; once one is, keys are given from the dashboard.
+  const go = document.getElementById('go');
+  if (go)
+    go.addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(e.target.querySelector('button'), () => setUp(document.getElementById('passphrase').value), 'Setting up this device did not finish: cancelled or timed out.');
+    });
   const add = document.getElementById('add');
   if (add) add.addEventListener('click', () => run(add, addDevice, signInCancelled));
   const other = document.getElementById('other');

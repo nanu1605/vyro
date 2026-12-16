@@ -37,9 +37,9 @@
 //                            the passkey made and kept: with the passphrase, while none is set up.
 //                            WRONG_PER_HOUR wrong passphrases in an hour close setup for the rest
 //                            of it.
-//   POST /give/start, /give/key
-//                            a sign-in with the passkey, checked (fingerprint, face or PIN); then a
-//                            new key.
+//   POST /give/start         the challenge of a sign-in with the passkey, checked (fingerprint,
+//                            face or PIN), for the requests below that ask for one.
+//   POST /give/key           410: keys are given from the dashboard (2026-12-17).
 //   POST /give/add/start, /give/add/finish
 //                            another device's passkey (up to MAX_DEVICES), after a sign-in with one
 //                            set up. The start also gives a code for the other device itself:
@@ -57,7 +57,12 @@
 //                            {pass, by, at, lic, label?}: a key turned off or on again, taken off
 //                            its PC, or named. Each answers a new pass; a pass is good for
 //                            CHALLENGE_SECONDS, and none past DASH_SECONDS after the sign-in.
-//   POST /dashboard/give     {label?}: a new key, after a sign-in, as /give/key, given to `label`.
+//   POST /dashboard/give     {name, email, country, state?, gstin?, business?, address?}: a new key,
+//                            after a sign-in, given to that person, with its bill: GIV series,
+//                            priced ₹0, emailed to them (the owner's accountant, 2026-12-17). With
+//                            {check: true} instead of a sign-in, only whether the details are good.
+//   POST /dashboard/remove   {pass, by, at, lic}: a given key the owner cancelled, deleted; its
+//                            bill kept.
 //   POST /dashboard/invoice, /dashboard/mail
 //                            {pass, by, at, lic, credit?}: a sold key's tax invoice (or with
 //                            `credit`, its latest credit note), as a PDF, or emailed to its buyer
@@ -563,10 +568,9 @@ export default {
         return json(200, { challenge: await newChallenge(set, 'get', now), rpId, ids: passkeys.map((p) => p.id) });
       }
 
-      if (path === '/give/key') {
-        if (!(await signedIn())) return json(403, { error: 'passkey' });
-        return json(200, { key: (await ledger.give()).key });
-      }
+      // Keys are given from the dashboard, with the billing details of the person each is given
+      // to, and a bill (2026-12-17): the key page gives none.
+      if (path === '/give/key') return json(410, { error: 'dashboard' });
 
       // Another device (2.5.5; the owner, 2026-11-26: "A backup device for the key page"): only
       // after a sign-in with a device set up, which gives the challenge the new passkey answers.
@@ -649,13 +653,31 @@ export default {
         return json(200, { ...(await passFor(who.by, who.at)), keys, razorpay: rz, live: live(env), complaints: await register() });
       }
 
+      // A key given, with its bill (the owner's accountant, 2026-12-17): every billing detail a
+      // purchase asks for, checked before the sign-in is spent, then a bill in its own series,
+      // priced ₹0, emailed to the person it is given to.
       if (path === '/dashboard/give') {
+        const seller = sellerTax(env);
+        if (!seller) return json(503, { error: 'no-gstin' });
+        const bill = billFrom(b, 'INR');
+        if ('error' in bill) return json(400, { error: `bill-${bill.error}` });
+        // The page asks first, before the passkey's prompt: the details are good.
+        if (b.check === true) return json(200, { ok: true });
         const pk = await signedIn();
         if (!pk) return json(403, { error: 'passkey' });
-        const label = cleanName(b.label);
-        const l = await ledger.give(label);
+        const l = await ledger.give(bill.business ?? bill.name, bill, seller);
         const row = (await ledger.all()).find((x) => x.lic === l.lic);
         return json(200, { ...(await passFor(pk.id, now)), key: l.key, row: row ? shown(row, null) : null });
+      }
+
+      // A given key the owner cancelled, taken off the list; its bill, if it has one, kept.
+      if (path === '/dashboard/remove') {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const lic = typeof b.lic === 'string' && /^[0-9a-f]{16}$/.test(b.lic) ? b.lic : null;
+        if (!lic) return json(400, { error: 'body' });
+        const removed = await ledger.removeGiven(lic);
+        return json(removed ? 200 : 409, { ...(await passFor(who.by, who.at)), ...(removed ? { removed: lic } : { error: 'state' }) });
       }
 
       // An invoice for a key sold before invoices were: the owner gives who it is for.

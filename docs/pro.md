@@ -86,8 +86,11 @@ infotech"):
    GitHub secret `KEY_PAGE_PASSPHRASE`, at least 20 characters) and choose **Set up this device**.
    Windows asks for your fingerprint, face or PIN (Windows Hello) and keeps a passkey for the
    page on this PC. From then on the passphrase gives nothing.
-2. **Each key:** open `/give` on that PC and choose **Sign in**. Windows checks you again, and
-   the page shows a new key, once.
+2. **Each key** (from 2026-12-17): on the dashboard (`/dashboard`, The owner's dashboard), choose
+   **Give a key**, fill in the billing details of the person it is for, and choose **Give a key
+   and email its bill**. Windows checks you again; the key shows once, and its bill goes to
+   them (Each key given, its bill, below). `/give` no longer gives keys: it sets up and removes
+   the devices that sign in.
 3. **A backup device** (the owner: "A backup device for the key page"): on a device set up,
    choose **Add another device**. That device checks you first, then shows a code. Within 5
    minutes, either:
@@ -111,8 +114,8 @@ infotech"):
    device can remove another, or itself, but not the last one that signs in here. A device set
    up before names were kept is named at its next sign-in on itself.
 
-Anyone else who opens the page sees only Sign in, which gives them nothing: their device has no
-passkey for it. The passphrase in GitHub sets up a device only while none is set up; more are
+Anyone else who opens the page sees only its devices, which they cannot change: their device has
+no passkey for it. The passphrase in GitHub sets up a device only while none is set up; more are
 added only from one set up. A device lost or in the wrong hands: remove it from another (step
 4). To start again (every device lost, one in the wrong hands that removed the others first, or
 a passphrase someone may have seen), change `KEY_PAGE_PASSPHRASE` and deploy: the page then
@@ -124,6 +127,29 @@ device's name in the fixed words above (nothing else of the browser's User-Agent
 works as a bought one: one PC at a time, Move Pro here, and on Live keys too. It has no order,
 payment or receipt: the checkout records it as given. After 20 wrong setup passphrases in an
 hour, setup takes none, the right one too, until the oldest is an hour old.
+
+**Each key given, its bill** (the owner's accountant, 2026-12-17: a different series is fine,
+but there must be a bill, priced ₹0, saying the key was given free):
+
+- **Who it is for:** every billing detail a purchase asks for: name, email, country, the state
+  in India, the address abroad or with a GSTIN, and a business's name and GSTIN if it has one.
+  The dashboard sends none until they are filled in, and checks them before Windows asks for you,
+  so a mistake costs no sign-in. No key is given without the seller's GSTIN.
+- **The bill:** in its own series, `GIV/26-27/00001`, each financial year from 1: SAC 998313,
+  priced ₹0, its tax at ₹0 (CGST and SGST in Madhya Pradesh, IGST elsewhere, as an invoice's),
+  titled "Bill: free of charge" and saying, under the title and at its foot, that the key was
+  given free of charge and nothing is due. No Razorpay lines.
+- **Emailed** to them with the key, a copy to the seller, as an invoice is (retried the same
+  way); the dashboard's row shows it, with **Bill** and **Email bill**.
+- **GST for a month:** in table 13 alone, as their own series under Invoices for outward supply,
+  and in no figure; the CSV and the card say how many.
+- **Removing one:** a given key the owner cancelled has **Remove**, which deletes it from the
+  list (and its PC's details); its bill, if it has one, stays with the accounts. Sold keys are
+  never removed.
+
+Keys given before 2026-12-17 have no bill. The owner's four were discarded: three cancelled,
+and the one on their own PC to be cancelled once its new key is in (Pro does not switch off
+between).
 
 What the page cannot stop: someone who controls the company's GitHub or Cloudflare account can
 change what is deployed. Keep both to yourself, with two-factor sign-in.
@@ -267,7 +293,8 @@ the sign-in it shows only Sign in. After it:
   turns the key off by itself, for good, and drops its PC's details. **Restore** turns on again a key the owner cancelled,
   never one refunded. **Free from its PC** takes a key off its PC, so it can be entered on any
   other without waiting for a move. **Name** sets who a key was given to.
-- **Give a key**, with who it is for; **Export CSV** of the keys shown; **GST for a month**
+- **Give a key**, with its bill (Keys given, above); **Remove** for a given key cancelled;
+  **Export CSV** of the keys shown; **GST for a month**
   (Tax invoices, above).
 - **Complaints** (2026-12-16): the register the website's terms promise. Each complaint recorded
   (who, their email, what it is about, when it came in, the complaint as received) gets a ticket,

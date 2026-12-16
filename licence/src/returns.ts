@@ -4,13 +4,14 @@
 //
 // The month is India's (IST), as the documents are dated. A credit note counts in the month it is
 // issued, against the same table as its invoice: a B2C (Others) one nets into that table, others
-// are listed. Test keys' documents are not tax invoices and are left out.
+// are listed. Test keys' documents are not tax invoices and are left out. A key given's bill
+// (GIVEN_SERIES, priced ₹0) is in 13 alone, as its own series.
 //
 // Every figure stays in its document's currency. GST is paid in rupees, and Razorpay gives no rupee
 // figure for a dollar payment, so the accountant converts dollar rows at the rate they use for each
 // document's date. Not a file the GST portal takes, nor legal advice: the accountant checks it.
 
-import { type Bill, type CreditNote, GST_RATE, type Invoice, SAC, STATES, type Tax, countryName } from './gst';
+import { type Bill, type CreditNote, GIVEN_SERIES, GST_RATE, type Invoice, SAC, STATES, type Tax, countryName } from './gst';
 
 const IST_SECONDS = 5.5 * 3600;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -113,6 +114,9 @@ export interface Returns {
   totals: Array<{ currency: string; invoices: number; value: number; credits: number; credited: number }>;
   /** Test keys' documents, left out. */
   test: { invoices: number; credits: number };
+  /** Bills for keys given free of charge (GIVEN_SERIES, priced ₹0): in 13 only, as their own
+   * series, and in no figure (the owner's accountant, 2026-12-17). */
+  free: number;
 }
 
 /** Rows kept by a key, in the order first seen. */
@@ -157,6 +161,7 @@ export function returnsOf(month: string, invoices: Invoice[], credits: CreditNot
     unregistered: [],
     totals: [],
     test: { invoices: inMonth.filter((d) => d.test).length, credits: cnMonth.filter((d) => d.test).length },
+    free: 0,
   };
   const b2cs = keyed<Returns['b2cs'][number]>();
   const hsn = keyed<Returns['hsn'][number]>();
@@ -194,6 +199,11 @@ export function returnsOf(month: string, invoices: Invoice[], credits: CreditNot
 
   for (const iv of inMonth) {
     if (iv.test) continue;
+    if (iv.free) {
+      series('Invoices for outward supply', iv.number);
+      r.free += 1;
+      continue;
+    }
     const table = tableOf(iv.bill, iv.tax, iv.currency, iv.total);
     const base = { number: iv.number, date: gstDate(iv.issued), value: iv.total, currency: iv.currency, ...taxes(iv.tax) };
     if (table === 'b2b') r.b2b.push({ gstin: iv.bill.gstin!, name: iv.bill.business ?? iv.bill.name, pos: placeName(iv.tax.placeOfSupply), ...base });
@@ -274,6 +284,9 @@ export function returnsCsv(r: Returns, seller: { name: string; gstin: string }):
   if (r.test.invoices || r.test.credits) {
     line([text(`Left out: ${r.test.invoices} invoice(s) and ${r.test.credits} credit note(s) under Razorpay's Test keys, which are not tax documents.`)]);
   }
+  if (r.free) {
+    line([text(`${r.free} bill(s) for keys given free of charge (series ${GIVEN_SERIES}, priced INR 0, no tax): in table 13 only, as their own series, and in no figure.`)]);
+  }
   table(
     'Totals this month',
     ['Currency', 'Invoices', 'Invoiced (with GST)', 'Credit notes', 'Credited (with GST)'],
@@ -349,6 +362,7 @@ export function returnsCsv(r: Returns, seller: { name: string; gstin: string }):
     ['Nature of document', 'From', 'To', 'Total number', 'Cancelled', 'Net issued'],
     r.docs.map((x) => [text(x.kind), text(x.from), text(x.to), String(x.count), '0', String(x.count)]),
   );
+  if (r.free) line([text(`${GIVEN_SERIES}: bills for keys given free of charge, each priced INR 0 with no tax.`)]);
   table(
     'GSTR-3B, 3.1(a): Outward taxable supplies (other than zero rated), net of credit notes',
     [...TX, 'Cess', 'Currency'],

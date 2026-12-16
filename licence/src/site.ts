@@ -197,6 +197,8 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
   <li>For each purchase: Razorpay's order and payment ids, the key, what was paid and when.</li>
   <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
   (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
+  <li>For each key we give free of charge, its bill: the same details of the person it is given to, as we take them
+  down.</li>
   <li>For each key: the PC it is on, as a one-way hash of Windows' installation id (never the id itself), when it
   was turned on or moved and when it last checked in, and what the app says of that PC (below).</li>
   <li>For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket
@@ -206,12 +208,13 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
 Razorpay with your order.</p>
 <h2>How long we keep it</h2>
 <ul>
-  <li>Invoices, credit notes, and each purchase's Razorpay ids, key, and what was paid and when: with our accounts,
+  <li>Invoices, credit notes, bills for keys given free, and each purchase's Razorpay ids, key, and what was paid and
+  when: with our accounts,
   as long as tax and company law require, which is at least eight financial years from the end of the financial
   year they relate to.</li>
   <li>A key's PC details: while the key is on that PC, with no end date while it works, since Pro needs them there.
   Freeing the key from the PC deletes them, and so does a refund; moving it replaces them with the new PC's. A key we
-  turn off ourselves keeps them, so that it can be turned back on there.</li>
+  turn off ourselves keeps them, so that it can be turned back on there, until we remove it.</li>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
   <li>Complaints: until three years after they are resolved, then deleted.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
@@ -227,7 +230,7 @@ Razorpay with your order.</p>
   <li><strong>Razorpay</strong> takes the payment. Your name, and what you type into Razorpay's payment window (such
   as your email, phone and payment details), go to Razorpay, under its own privacy policy. We see your payment in
   our Razorpay account, to send receipts, answer questions, make refunds and know whose key is whose.</li>
-  <li><strong>Resend</strong> sends our emails: your invoice and key, and the acknowledgement of a complaint. It sees
+  <li><strong>Resend</strong> sends our emails: your invoice or bill and key, and the acknowledgement of a complaint. It sees
   the emails it sends, under its own privacy policy.</li>
 </ul>
 <p>We use no error reporting, analytics or advertising service.</p>

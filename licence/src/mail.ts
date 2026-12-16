@@ -46,13 +46,19 @@ export function base64(bytes: Uint8Array): string {
 /** The email's words, as text and as HTML: thanks, the invoice attached, and the key. */
 export function invoiceMail(inv: Invoice, key: string | null): { subject: string; text: string; html: string } {
   const paid = `${inv.currency} ${figure(inv.total, inv.currency)}`;
-  const subject = inv.test ? `Clokrix Pro test payment ${inv.number}` : `Your Clokrix Pro invoice ${inv.number}`;
+  const subject = inv.free
+    ? `Your Clokrix Pro key, given free of charge: bill ${inv.number}`
+    : inv.test
+      ? `Clokrix Pro test payment ${inv.number}`
+      : `Your Clokrix Pro invoice ${inv.number}`;
   const lines = [
     `Hello ${inv.bill.name},`,
     '',
-    inv.test
-      ? `This is a test payment, made under Razorpay's Test keys: nothing was charged. Its invoice, ${inv.number}, is attached.`
-      : `Thank you for buying Clokrix Pro. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
+    inv.free
+      ? `You have been given Clokrix Pro, free of charge: nothing was charged, and nothing is due. Its bill, ${inv.number}, for ${paid}, is attached.`
+      : inv.test
+        ? `This is a test payment, made under Razorpay's Test keys: nothing was charged. Its invoice, ${inv.number}, is attached.`
+        : `Thank you for buying Clokrix Pro. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
   ];
   if (key) {
     lines.push(
@@ -62,7 +68,9 @@ export function invoiceMail(inv: Invoice, key: string | null): { subject: string
       'Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.',
     );
   }
-  lines.push('', `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
+  // A key given was not paid for, so there is nothing to refund.
+  const ask = inv.free ? 'Questions: reply to this email.' : `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`;
+  lines.push('', ask, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
   const text = lines.join('\n');
   const html = `<!doctype html><html lang="en"><body style="font: 15px/1.5 'Segoe UI', system-ui, sans-serif; color: #141821;">
 <p>Hello ${esc(inv.bill.name)},</p>
@@ -74,7 +82,7 @@ ${
 <p>Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.</p>`
     : ''
 }
-<p>Questions, or a refund within ${REFUND_DAYS} days: reply to this email.</p>
+<p>${esc(ask)}</p>
 <p style="color: #5b6475;">${esc(inv.seller.name)}<br>GSTIN ${esc(inv.seller.gstin)}</p>
 </body></html>`;
   return { subject, text, html };

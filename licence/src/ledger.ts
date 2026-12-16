@@ -6,10 +6,12 @@
 // pay there with Razorpay's public test cards. Once the checkout runs on Live keys, such a key no
 // longer turns Pro on (the owner, 2026-11-16: "Cancel test keys at go-live").
 //
-// A key given on the key page (2.5.5), not sold, has no order: its payment is `given:` and a
-// random id, and it is never test, so it turns Pro on whichever keys the checkout runs on. The
-// page gives one only to the owner's passkey (webauthn.ts), kept here with the setup it was let
-// in under: a hash of the setup passphrase, so a new passphrase starts the setup again.
+// A key given (2.5.5), not sold, has no order: its payment is `given:` and a random id, and it is
+// never test, so it turns Pro on whichever keys the checkout runs on. It is given only to the
+// owner's passkey (webauthn.ts), kept here with the setup it was let in under: a hash of the
+// setup passphrase, so a new passphrase starts the setup again. From 2026-12-17 each comes with a
+// bill in its own series, priced ₹0, to the person it is given to (the owner's accountant), kept
+// and emailed as an invoice is; one the owner cancelled can be taken off the list, its bill kept.
 //
 // For the owner's dashboard (2.6), each key also keeps when its PC last checked in, what the app
 // (2.6 and later) says of that PC (its name, processor, graphics, Windows and Clokrix versions),
@@ -30,6 +32,7 @@ import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, RATE_PER_MIN, WRONG_
 import {
   CREDIT_SERIES,
   financialYear,
+  GIVEN_SERIES,
   makeCredit,
   makeInvoice,
   SERIES,
@@ -143,6 +146,8 @@ export interface InvoiceRow {
   igst: number;
   placeOfSupply: string;
   treatment: string;
+  /** A given key's bill, priced ₹0 (GIVEN_SERIES). */
+  free: boolean;
 }
 
 /** The owner's passkey: its credential id, the website it is for, its public key (SPKI, base64url)
@@ -406,7 +411,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return true;
   }
 
-  /** The next invoice in its series, kept: for licence `lic`, paid `paid` if before now. */
+  /** The next invoice in its series, kept: for licence `lic`, paid `paid` if before now; or, for
+   * a key given `free`, its bill, priced ₹0. */
   private addInvoice(
     lic: string,
     orderId: string | null,
@@ -417,12 +423,13 @@ export class Ledger extends DurableObject<LedgerEnv> {
     seller: SellerTax,
     bill: Bill,
     paid?: number,
+    free = false,
   ): Invoice {
     const now = this.now();
     const fy = financialYear(now);
-    const series = test ? TEST_SERIES : SERIES;
+    const series = free ? GIVEN_SERIES : test ? TEST_SERIES : SERIES;
     const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
-    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid });
+    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid, free });
     this.sql.exec(
       'INSERT INTO invoices (number, series, fy, seq, lic, issued, doc) VALUES (?, ?, ?, ?, ?, ?, ?)',
       inv.number,
@@ -583,11 +590,23 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** A key given, not sold (the key page), to `label` if the owner named who (the dashboard). */
-  give(label: string | null = null): Licence {
+  give(label: string | null = null, bill: Bill | null = null, seller: SellerTax | null = null): Licence {
     const lic = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     const payment = `given:${crypto.randomUUID()}`;
-    this.sql.exec('INSERT INTO licences (lic, key, payment, issued, test, label) VALUES (?, ?, ?, ?, 0, ?)', lic, newKey(), payment, this.now(), label);
+    // The key and its bill together, or neither (the owner's accountant, 2026-12-17: a bill for
+    // each key given, priced ₹0); emailed straight after, as an invoice is.
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO licences (lic, key, payment, issued, test, label) VALUES (?, ?, ?, ?, 0, ?)', lic, newKey(), payment, this.now(), label);
+      if (bill && seller) this.addInvoice(lic, null, payment, false, 0, 'INR', seller, bill, undefined, true);
+    });
+    if (bill && seller) void this.ctx.storage.setAlarm(Date.now());
     return this.licence(lic)!;
+  }
+
+  /** A given key the owner cancelled, taken off the list: its record deleted, its PC's details
+   * with it. Its bill, if it has one, stays with the accounts. False for any other key. */
+  removeGiven(lic: string): boolean {
+    return this.sql.exec("DELETE FROM licences WHERE lic = ? AND payment LIKE 'given:%' AND revoked_by = 'owner'", lic).rowsWritten > 0;
   }
 
   /** The passkeys let in under `setup`. */
@@ -917,6 +936,7 @@ function invoiceRow(doc: string | null, mailed: number | null, tries: number): I
     igst: tax('IGST'),
     placeOfSupply: inv.tax.placeOfSupply,
     treatment: inv.tax.treatment,
+    free: !!inv.free,
   };
 }
 

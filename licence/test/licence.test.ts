@@ -17,6 +17,8 @@ const LIVE_KEY_ID = 'rzp_live_clokrix';
 const KEY_SECRET = 'test-key-secret';
 const HOOK_SECRET = 'test-webhook-secret';
 /** How the website says to reach the seller (constructed). */
+/** Whom a key is given to, as Give a key sends it (constructed). */
+const GIFT = { name: 'Kavya Rao', email: 'kavya@example.test', country: 'IN', state: '29' };
 const CONTACT = {
   CONTACT_EMAIL: 'help@example.test',
   CONTACT_PHONE: '+91 00000 00000',
@@ -642,13 +644,14 @@ describe('the website', () => {
       'We use no error reporting, analytics or advertising service.',
       'For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket',
       'Complaints: until three years after they are resolved, then deleted.',
+      'For each key we give free of charge, its bill: the same details of the person it is given to',
     ]) {
       expect(privacy).toContain(text);
     }
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 3, '/privacy': 4, '/refunds': 3, '/delivery': 1 };
+    const counts: Record<string, number> = { '/terms': 3, '/privacy': 5, '/refunds': 3, '/delivery': 1 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
       expect(page, path).toMatch(/Last updated 1[5-7] December 2026\. Earlier versions: /);
@@ -678,7 +681,7 @@ describe('the website', () => {
     expect((await fetch(`${base}/terms/v1`, { method: 'POST', headers: from() })).status).toBe(405);
     // The privacy page of 16 December, with the company's details filled in as they are set.
     const v4 = await (await fetch(`${base}/privacy/v4`, { headers: from() })).text();
-    expect(v4).toContain('In force from 16 December 2026, 7:45 pm IST, until the version of 17 December 2026.');
+    expect(v4).toContain('In force from 16 December 2026, 7:45 pm IST, until 17 December 2026, 12:34 am IST.');
     for (const text of [
       'Test Seller, CIN U00000MH2000PTC000000',
       'Registered office: 1 &lt;Test&gt; Road, Pune, India',
@@ -689,6 +692,10 @@ describe('the website', () => {
       expect(v4).toContain(text);
     }
     expect(v4).not.toContain('For each complaint');
+    // And that of 17 December, before keys given came with bills.
+    const v5 = await (await fetch(`${base}/privacy/v5`, { headers: from() })).text();
+    expect(v5).toContain('For each complaint');
+    expect(v5).not.toContain('For each key we give free of charge');
     const v3 = await (await fetch(`${base}/privacy/v3`, { headers: from() })).text();
     expect(v3).toContain('until 16 December 2026, 7:45 pm IST.');
   });
@@ -900,7 +907,7 @@ describe('the key page (2.5.5)', () => {
   }
 
   async function signIn(d: Device, o: Parameters<typeof signInBody>[1] = {}) {
-    return post('/give/key', await signInBody(d, o));
+    return post('/give/devices', await signInBody(d, o));
   }
 
   /** A challenge made here as the checkout makes one (the time, random bytes, a MAC with the
@@ -951,7 +958,7 @@ describe('the key page (2.5.5)', () => {
     }
   });
 
-  it('sets up one device, with the passphrase only, then offers only to sign in', async () => {
+  it('sets up one device, with the passphrase only, then offers only its devices', async () => {
     await restart(KEY_ID, {}, open);
     try {
       const first = await page();
@@ -959,7 +966,7 @@ describe('the key page (2.5.5)', () => {
       expect(first.page).toContain('<meta name="robots" content="noindex">');
       expect(first.page).toContain('<input id="passphrase"');
       // Nothing on the page says what it gives.
-      expect(first.page.slice(first.page.indexOf('<main'), first.page.indexOf('<div id="got"'))).not.toMatch(/\bkeys?\b/i);
+      expect(first.page.slice(first.page.indexOf('<main'), first.page.indexOf('<script'))).not.toMatch(/\bkeys?\b/i);
       expect(await post('/give/start', {})).toEqual({ status: 409, body: { error: 'not-set-up' } });
 
       device = await Device.make();
@@ -981,44 +988,45 @@ describe('the key page (2.5.5)', () => {
       expect((await setUp(device)).body).toEqual({ ok: true });
 
       const after = await page();
-      expect(after.page).toContain('>Sign in</button>');
+      // Devices, and the way to the dashboard, where keys are given (2026-12-17).
+      expect(after.page).toContain('<h1>Devices</h1>');
+      expect(after.page).toContain('<a href="/dashboard">the dashboard</a>');
       expect(after.page).not.toContain('<input id="passphrase"');
       // Adding a device is two clicks: the second, for the other device, waits hidden.
       expect(after.page).toContain('<div id="next" class="after" hidden>');
       expect(after.page).toContain('>Set up the other device</button>');
       // Still nothing on the page says what it gives (a security key is a device to sign in with).
-      const asks = after.page.slice(after.page.indexOf('<main'), after.page.indexOf('<div id="got"'));
+      const asks = after.page.slice(after.page.indexOf('<main'), after.page.indexOf('<script'));
       expect(asks.replace(/security\s+key/g, '')).not.toMatch(/\bkeys?\b/i);
       expect((await setUp(await Device.make())).body).toEqual({ error: 'set-up' });
       // The old way, the passphrase alone, gives nothing.
       expect((await fetch(`${base}/give`, { method: 'POST', headers: from(), body: new URLSearchParams({ passphrase: PASSPHRASE }) })).status).toBe(405);
-      expect((await post('/give/key', { passphrase: PASSPHRASE })).status).toBe(403);
+      expect((await post('/give/devices', { passphrase: PASSPHRASE })).status).toBe(403);
     } finally {
       await restart();
     }
   });
 
-  it('gives a key to the device set up, once it has checked the owner, once per sign-in', async () => {
+  it('signs in the device set up, once it has checked the owner, once per sign-in; gives keys no more', async () => {
     await restart(KEY_ID, {}, open);
     try {
       const ok = await signIn(device);
       expect(ok.status).toBe(200);
-      const key = ok.body.key as string;
-      expect(keyIn(key)).toBe(key);
-      const again = await signIn(device);
-      expect(again.body.key).not.toBe(key);
+      expect(ok.body.key).toBeUndefined();
+      // Keys are given from the dashboard, each with its bill (2026-12-17).
+      expect(await post('/give/key', await signInBody(device))).toEqual({ status: 410, body: { error: 'dashboard' } });
 
       // A sign-in sent again, by someone who saw it, gives nothing.
       const seen = await signInBody(device);
-      expect((await post('/give/key', seen)).status).toBe(200);
-      expect((await post('/give/key', seen)).status).toBe(403);
+      expect((await post('/give/devices', seen)).status).toBe(200);
+      expect((await post('/give/devices', seen)).status).toBe(403);
       // Signed by another device, under this one's name.
       const other = await Device.make();
       const forged = await signInBody(device);
       const cd = Buffer.from(forged.clientDataJSON, 'base64url');
       const ad = Buffer.from(forged.authenticatorData, 'base64url');
       forged.signature = b64u(await other.sign(Buffer.concat([ad, sha(cd)])));
-      expect((await post('/give/key', forged)).status).toBe(403);
+      expect((await post('/give/devices', forged)).status).toBe(403);
       // Not checked (present only), from another page, another website, another ceremony, or an
       // unknown challenge; and a counter that did not go up (a copy of the passkey).
       expect((await signIn(device, { flags: 0x01 })).status).toBe(403);
@@ -1040,9 +1048,12 @@ describe('the key page (2.5.5)', () => {
   });
 
   it('gives a key that turns Pro on as a bought one, on Live keys too, recorded as given', async () => {
-    await restart(LIVE_KEY_ID, {}, open);
+    await restart(LIVE_KEY_ID, mailVars(), { ...open, ...MAIL_KEY });
     try {
-      const key = (await signIn(device)).body.key as string;
+      const sent = mails.length;
+      const key = (await post('/dashboard/give', { ...(await signInBody(device)), ...GIFT })).body.key as string;
+      // Its bill emailed, so none is left waiting for the tests after.
+      await until(() => mails.slice(sent).some((m) => m.body.to[0] === GIFT.email));
       const a = pcId();
       expect((await post('/activate', { key, pc: a })).status).toBe(200);
       expect((await post('/check', { key, pc: a })).body).toEqual({ ok: true });
@@ -1181,7 +1192,7 @@ describe('the key page (2.5.5)', () => {
       const cd = client('webauthn.get', start.body.challenge as string);
       const ad = authenticator(0x05, d.counts ? ++d.count : 0);
       const sig = await d.sign(Buffer.concat([ad, sha(cd)]));
-      expect((await post('/give/key', { id: d.id, authenticatorData: b64u(ad), clientDataJSON: b64u(cd), signature: b64u(sig) })).status).toBe(403);
+      expect((await post('/give/devices', { id: d.id, authenticatorData: b64u(ad), clientDataJSON: b64u(cd), signature: b64u(sig) })).status).toBe(403);
     };
     try {
       // The PC with the passphrase, the phone with a code, and a security key from the PC.
@@ -1216,12 +1227,12 @@ describe('the key page (2.5.5)', () => {
       const ledger = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
       await ledger.exec('UPDATE passkeys SET name = NULL WHERE id = ?', pc.id);
       const names = async () => ((await post('/give/devices', await signInBody(pc))).body.devices as Array<{ name: string | null }>).map((d) => d.name);
-      expect((await post('/give/key', { ...(await signInBody(pc)), attachment: 'cross-platform' }, as(PHONE))).status).toBe(200);
+      expect((await post('/give/devices', { ...(await signInBody(pc)), attachment: 'cross-platform' }, as(PHONE))).status).toBe(200);
       expect(await names()).toEqual([null, 'Android, Chrome', 'A security key']);
-      expect((await post('/give/key', { ...(await signInBody(pc)), attachment: 'platform' }, as(EDGE))).status).toBe(200);
+      expect((await post('/give/devices', { ...(await signInBody(pc)), attachment: 'platform' }, as(EDGE))).status).toBe(200);
       expect(await names()).toEqual(['Windows, Edge', 'Android, Chrome', 'A security key']);
       // Kept once given: a sign-in from elsewhere does not rename it.
-      expect((await post('/give/key', await signInBody(pc), as(PHONE))).status).toBe(200);
+      expect((await post('/give/devices', await signInBody(pc), as(PHONE))).status).toBe(200);
       expect((await names())[0]).toBe('Windows, Edge');
 
       // Not without its pass: none, another device's name on it, a sign-in's challenge, one too
@@ -1334,12 +1345,8 @@ describe('the key page (2.5.5)', () => {
       expect((await post('/activate', { key: k1, pc: next, about: { name: 'LAPTOP' } })).status).toBe(200);
       expect(rowOf((await post('/dashboard/data', passOf(again.body))).body, k1).about).toEqual({ name: 'LAPTOP' });
 
-      // A key given from the dashboard: after a sign-in, not with a pass alone.
-      expect((await post('/dashboard/give', { ...passOf(seen.body), label: 'A tester' })).status).toBe(403);
-      const given = await post('/dashboard/give', { ...(await signInBody(owner)), label: ' A\ttester ' });
-      expect(given.status).toBe(200);
-      expect(given.body.row).toMatchObject({ key: given.body.key, source: 'given', label: 'A tester', payment: null, buyer: null });
-      expect(rowOf((await signedInData(owner)).body, given.body.key as string).label).toBe('A tester');
+      // No key given without a GSTIN: each comes with a bill (below).
+      expect(await post('/dashboard/give', { ...(await signInBody(owner)), ...GIFT })).toEqual({ status: 503, body: { error: 'no-gstin' } });
     } finally {
       await restart();
     }
@@ -1577,7 +1584,8 @@ describe('the key page (2.5.5)', () => {
       const ret = gst.body.returns as { totals: Array<{ invoices: number; credits: number }>; docs: Array<{ kind: string; from: string }> };
       expect(ret.totals.reduce((a, t) => a + t.invoices, 0)).toBeGreaterThan(1);
       expect(ret.totals.reduce((a, t) => a + t.credits, 0)).toBeGreaterThan(0);
-      expect(ret.docs.find((x) => x.kind === 'Invoices for outward supply')!.from).toMatch(/^CLX\//);
+      // Sales' series among 13's (a key given's GIV bills are their own).
+      expect(ret.docs.some((x) => x.kind === 'Invoices for outward supply' && x.from.startsWith('CLX/'))).toBe(true);
       expect(gst.body.csv as string).toContain('GSTIN 23AAHCJ6800H1ZS"');
       expect(gst.body.csv as string).toContain('"GSTR-3B, 3.1(a)');
       const lastMonth = await post('/dashboard/gst', { ...passOf(gst.body), month: '2020-01' });
@@ -1590,6 +1598,99 @@ describe('the key page (2.5.5)', () => {
       expect(off.body.error).toBe('no-mail');
     } finally {
       mailDown = false;
+      await restart();
+    }
+  });
+
+  it('gives a key only with every billing detail, with a bill for ₹0 in its own series, emailed; removes it once cancelled', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    const textOf = (m: Mail) =>
+      [...Buffer.from(m.body.attachments[0]!.content, 'base64').toString('latin1').matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((x) => x[1]!.replace(/\\(.)/g, '$1'));
+    type Returns = { free: number; docs: Array<{ kind: string; from: string; to: string; count: number }> } & Record<string, unknown>;
+    const figures = (r: Returns) => {
+      const { docs: _docs, free: _free, ...rest } = r;
+      return rest;
+    };
+    try {
+      // Every detail a purchase asks for, checked before the sign-in is spent.
+      for (const [miss, error] of [
+        ['name', 'bill-name'],
+        ['email', 'bill-email'],
+        ['country', 'bill-country'],
+        ['state', 'bill-state'],
+      ] as const) {
+        const rest: Record<string, string> = { ...GIFT };
+        delete rest[miss];
+        expect(await post('/dashboard/give', { check: true, ...rest }), miss).toEqual({ status: 400, body: { error } });
+      }
+      // Abroad, the address; with a GSTIN, the business's name and address.
+      expect((await post('/dashboard/give', { check: true, name: 'Lee Tan', email: 'lee@example.test', country: 'SG' })).body).toEqual({ error: 'bill-address' });
+      expect((await post('/dashboard/give', { check: true, ...GIFT, gstin: '29AAHCJ6800H1ZG' })).body).toEqual({ error: 'bill-business' });
+      expect(await post('/dashboard/give', { check: true, ...GIFT })).toEqual({ status: 200, body: { ok: true } });
+      // Details alone give nothing: a sign-in too.
+      expect((await post('/dashboard/give', GIFT)).status).toBe(403);
+
+      let seen = await signedInData(owner);
+      const month = (await post('/dashboard/gst', passOf(seen.body))).body;
+      const before = mails.length;
+      const given = await post('/dashboard/give', { ...(await signInBody(owner)), ...GIFT });
+      expect(given.status).toBe(200);
+      const key = given.body.key as string;
+      const row = given.body.row as Row;
+      expect(row).toMatchObject({ key, source: 'given', label: 'Kavya Rao', payment: null });
+      const iv = row.invoice as { number: string };
+      expect(iv.number).toMatch(new RegExp(`^GIV/${financialYear(Math.floor(Date.now() / 1000)).slice(2)}/\\d{5}$`));
+      expect(row.invoice).toMatchObject({ free: true, total: 0, currency: 'INR', taxable: 0, cgst: 0, sgst: 0, igst: 0, bill: GIFT, placeOfSupply: '29' });
+
+      // Emailed to them with the key, a copy to the seller, as an invoice is.
+      await until(() => mails.slice(before).some((m) => m.body.to[0] === GIFT.email));
+      const mail = mails.slice(before).find((m) => m.body.to[0] === GIFT.email)!;
+      expect(mail.idem).toBe(`invoice/${iv.number}`);
+      expect(mail.body).toMatchObject({ bcc: ['help@example.test'], subject: `Your Clokrix Pro key, given free of charge: bill ${iv.number}` });
+      expect(mail.body.text).toContain(`Your key: ${key}`);
+      expect(mail.body.text).toContain('You have been given Clokrix Pro, free of charge: nothing was charged, and nothing is due.');
+      expect(mail.body.text).not.toContain('refund');
+      expect(mail.body.attachments[0]!.filename).toBe(`${iv.number.replace(/\//g, '-')}.pdf`);
+      const text = textOf(mail);
+      expect(text).toEqual(
+        expect.arrayContaining(['BILL: FREE OF CHARGE', 'GIVEN TO', 'Kavya Rao', 'Bill no.', iv.number, '998313', 'Total (INR)', 'Amount in words: Indian Rupees Zero Only']),
+      );
+      const all = text.join(' ');
+      expect(all).toContain('CLOKRIX PRO GIVEN FREE OF CHARGE');
+      expect(all).toContain('Given free of charge on');
+      expect(all).toContain('IGST @ 18% 0.00');
+      expect(all).not.toContain('Razorpay');
+      expect(all).not.toContain('TAX INVOICE');
+
+      // GST for a month: in 13, as its own series, and in no figure.
+      const after = (await post('/dashboard/gst', { ...passOf(given.body), month: month.month })).body;
+      const r = after.returns as Returns;
+      expect(r.free).toBe((month.returns as Returns).free + 1);
+      expect(r.docs).toContainEqual(expect.objectContaining({ kind: 'Invoices for outward supply', to: iv.number }));
+      expect(figures(r)).toEqual(figures(month.returns as Returns));
+      expect(after.csv as string).toContain('GIV: bills for keys given free of charge, each priced INR 0 with no tax.');
+
+      // Removed only once cancelled, and only a given key; its bill kept.
+      let d = await post('/dashboard/remove', { ...passOf(after), lic: row.lic });
+      expect([d.status, d.body.error]).toEqual([409, 'state']);
+      d = await post('/dashboard/cancel', { ...passOf(d.body), lic: row.lic });
+      expect(d.status).toBe(200);
+      d = await post('/dashboard/remove', { ...passOf(d.body), lic: row.lic });
+      expect([d.status, d.body.removed]).toEqual([200, row.lic]);
+      seen = await post('/dashboard/data', passOf(d.body));
+      expect((seen.body.keys as Row[]).some((k) => k.key === key)).toBe(false);
+      expect((await post('/check', { key, pc: pcId() })).body).toEqual({ ok: false, reason: 'no-key' });
+      const still = await post('/dashboard/gst', { ...passOf(seen.body), month: month.month });
+      expect((still.body.returns as Returns).docs).toContainEqual(expect.objectContaining({ to: iv.number }));
+      // A bought key, cancelled, stays.
+      const p = payment(await order(null, from(), 'Ravi Rao', { cur: 'INR', email: 'ravi.b@example.test', country: 'IN', state: '27' }), { amount: 1000000, currency: 'INR' });
+      const bought = keyIn(await (await paid(p)).text())!;
+      seen = await post('/dashboard/data', passOf(still.body));
+      const lic = rowOf(seen.body, bought).lic;
+      d = await post('/dashboard/cancel', { ...passOf(seen.body), lic });
+      d = await post('/dashboard/remove', { ...passOf(d.body), lic });
+      expect([d.status, d.body.error]).toEqual([409, 'state']);
+    } finally {
       await restart();
     }
   });
@@ -1699,7 +1800,7 @@ describe('the key page (2.5.5)', () => {
     try {
       expect((await page()).page).toContain('<input id="passphrase"');
       expect(await post('/give/start', {})).toEqual({ status: 409, body: { error: 'not-set-up' } });
-      const stale = await post('/give/key', { id: device.id, authenticatorData: 'AA', clientDataJSON: 'AA', signature: 'AA' });
+      const stale = await post('/give/devices', { id: device.id, authenticatorData: 'AA', clientDataJSON: 'AA', signature: 'AA' });
       expect(stale.status).toBe(403);
       // An EdDSA passkey without a counter, as some authenticators make: a sign-in sent again is
       // refused by its challenge, used once, alone.
@@ -1707,8 +1808,8 @@ describe('the key page (2.5.5)', () => {
       expect((await setUp(ed, next.KEY_PAGE_PASSPHRASE)).body).toEqual({ ok: true });
       expect((await signIn(ed)).status).toBe(200);
       const seen = await signInBody(ed);
-      expect((await post('/give/key', seen)).status).toBe(200);
-      expect((await post('/give/key', seen)).status).toBe(403);
+      expect((await post('/give/devices', seen)).status).toBe(200);
+      expect((await post('/give/devices', seen)).status).toBe(403);
       expect((await signIn(ed)).status).toBe(200);
     } finally {
       await restart();

@@ -131,6 +131,25 @@ describe("a month's GST figures", () => {
     expect(inr.taxable + inr.igst + inr.cgst + inr.sgst).toBe(19_000_000 - 1_700_000);
   });
 
+  it('list keys given free in 13 alone, as their own series, adding to no figure', () => {
+    // Two keys given this month, each with its bill (the owner's accountant, 2026-12-17).
+    const give = (n: number, bill: Bill, issued: number) =>
+      makeInvoice({ seq: n, issued, test: false, seller, bill, total: 0, currency: 'INR', payment: `given:${n}`, order: null, free: true });
+    const gifts = [give(1, india('23'), at(2026, 12, 3)), give(2, business, at(2026, 12, 20))];
+    expect(gifts.map((g) => g.number)).toEqual(['GIV/26-27/00001', 'GIV/26-27/00002']);
+    const withGifts = returnsOf('2026-12', [...invoices, ...gifts], credits);
+    expect(withGifts.free).toBe(2);
+    expect(r.free).toBe(0);
+    expect(withGifts.docs).toEqual([...r.docs.slice(0, 1), { kind: 'Invoices for outward supply', from: 'GIV/26-27/00001', to: 'GIV/26-27/00002', count: 2 }, ...r.docs.slice(1)]);
+    const { docs: _a, free: _b, ...figures } = withGifts;
+    const { docs: _c, free: _d, ...before } = r;
+    expect(figures).toEqual(before);
+    const csv = returnsCsv(withGifts, seller);
+    expect(csv).toContain('"Invoices for outward supply","GIV/26-27/00001","GIV/26-27/00002",2,0,2');
+    expect(csv).toContain('"2 bill(s) for keys given free of charge (series GIV, priced INR 0, no tax): in table 13 only, as their own series, and in no figure."');
+    expect(returnsCsv(r, seller)).not.toContain('GIV');
+  });
+
   it('make one CSV, each table under its heading, figures as plain numbers', () => {
     const csv = returnsCsv(r, seller);
     const lines = csv.split('\r\n');

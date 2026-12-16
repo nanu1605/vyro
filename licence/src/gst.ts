@@ -24,6 +24,9 @@ export const GST_RATE = 18;
 export const TEST_SERIES = 'TEST';
 /** Invoices for sales. Each financial year starts again at 1. */
 export const SERIES = 'CLX';
+/** Bills for keys given free of charge (the owner's accountant, 2026-12-17: a bill for each, priced
+ * ₹0, saying so, in a series of its own). */
+export const GIVEN_SERIES = 'GIV';
 /** Credit notes for refunds, in their own series; TCRN for Test keys' refunds. */
 export const CREDIT_SERIES = 'CRN';
 export const TEST_CREDIT_SERIES = 'TCRN';
@@ -381,6 +384,9 @@ export interface Invoice {
   /** When it was paid, for an invoice made later than that: one for a sale from before invoices
    * were (Unix seconds). Otherwise it was paid the moment it was issued. */
   paid?: number;
+  /** A key given free of charge: its bill, in GIVEN_SERIES, priced ₹0 with no tax, and no
+   * payment. */
+  free?: true;
 }
 
 /** The invoice for one sale: `seq` its number in the series of `issued`'s financial year. */
@@ -395,9 +401,13 @@ export function makeInvoice(o: {
   payment: string;
   order: string | null;
   paid?: number;
+  /** Given free of charge: priced ₹0, whatever `total` and `currency` say. */
+  free?: boolean;
 }): Invoice {
   const fy = financialYear(o.issued);
-  const tax = taxOf(o.bill, o.total, o.currency, o.seller, fy);
+  const total = o.free ? 0 : o.total;
+  const currency = o.free ? 'INR' : o.currency;
+  const tax = taxOf(o.bill, total, currency, o.seller, fy);
   const exp =
     tax.treatment === 'export-lut'
       ? 'Supply meant for export under bond or letter of undertaking without payment of integrated tax'
@@ -405,7 +415,7 @@ export function makeInvoice(o: {
         ? 'Supply meant for export on payment of integrated tax'
         : null;
   return {
-    number: invoiceNumber(o.test ? TEST_SERIES : SERIES, fy, o.seq),
+    number: invoiceNumber(o.free ? GIVEN_SERIES : o.test ? TEST_SERIES : SERIES, fy, o.seq),
     issued: o.issued,
     test: o.test,
     seller: {
@@ -419,14 +429,15 @@ export function makeInvoice(o: {
       website: o.seller.website ?? null,
     },
     bill: o.bill,
-    currency: o.currency,
-    total: o.total,
+    currency,
+    total,
     tax,
     payment: o.payment,
     order: o.order,
     export: exp,
     lut: tax.treatment === 'export-lut' ? (o.seller.lut?.arn ?? null) : null,
     ...(o.paid !== undefined && o.paid < o.issued ? { paid: o.paid } : {}),
+    ...(o.free ? { free: true as const } : {}),
   };
 }
 

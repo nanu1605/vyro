@@ -63,6 +63,8 @@ const STYLE = `
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   .row-tools button { padding: 6px 10px; font-size: 0.84rem; white-space: nowrap; }
   #give { margin-top: 16px; }
+  #give .tools { margin-bottom: 6px; }
+  #given:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 8px; }
   #give .key { text-align: left; }
   .give-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
   .give-row > div { flex: 1 1 16rem; }
@@ -141,12 +143,22 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
   <p id="notice" class="notice muted" hidden></p>
   <form id="give" class="card" hidden>
     <h2>Give a key</h2>
-    <p class="muted">A key given, not sold: no payment or receipt goes with it. Signing in again on
-    this device gives it.</p>
-    <div class="give-row">
-      <div><label for="label">Given to</label><input id="label" maxlength="80" autocomplete="off" placeholder="Their name (optional)"></div>
-      <button type="submit">Give a key</button>
+    <p class="muted">A key given free of charge. It comes with a bill in its own series (GIV), priced ₹0 with no tax and
+    saying it was given free, emailed to them with the key and copied to you. Every detail a purchase asks for is
+    needed. Signing in again on this device gives it.</p>
+    <div class="bill-grid">
+      <div><label for="g-name">Name</label><input id="g-name" maxlength="80" autocomplete="off" required></div>
+      <div><label for="g-email">Email</label><input id="g-email" type="email" maxlength="254" autocomplete="off" required></div>
+      <div><label for="g-country">Country</label><select id="g-country" required>${countryOptions}</select></div>
+      <div id="g-india"><label for="g-state">State</label><select id="g-state">${stateOptions}</select></div>
+      <div class="in-india"><label for="g-gstin">GSTIN <span class="muted">(a business, optional)</span></label>
+        <input id="g-gstin" maxlength="15" autocomplete="off" spellcheck="false"></div>
+      <div class="in-india"><label for="g-business">Business name <span class="muted">(with a GSTIN)</span></label>
+        <input id="g-business" maxlength="120" autocomplete="off"></div>
+      <div class="wide"><label for="g-address">Address <span class="muted">(needed abroad, and for a business)</span></label>
+        <textarea id="g-address" rows="3" maxlength="300"></textarea></div>
     </div>
+    <div class="tools"><button type="submit">Give a key and email its bill</button></div>
     <div id="given" hidden><code id="given-key" class="key"></code><button id="given-copy" class="quiet" type="button">Copy</button></div>
   </form>
   <form id="bill" class="card" hidden>
@@ -234,20 +246,20 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'too-many': 'That was a lot at once: wait a moment, then try again.',
     state: 'That key had changed meanwhile: it shows as it is now.',
     'no-key': 'That key is not here any more.',
-    'no-invoice': 'That key has no invoice: it was given, or sold before invoices were made.',
+    'no-invoice': 'That key has no invoice or bill: it was given or sold before they were made.',
     'no-credit': 'That key has no credit note: only a refund of a sale with an invoice makes one.',
-    'bill-name': 'Type the name of the buyer.',
-    'bill-email': 'Type the email of the buyer: the invoice goes there.',
-    'bill-country': 'Choose the country of the buyer.',
-    'bill-state': 'Choose the state of the buyer.',
+    'bill-name': 'Type their name.',
+    'bill-email': 'Type their email: the invoice or bill goes there.',
+    'bill-country': 'Choose their country.',
+    'bill-state': 'Choose their state in India.',
     'bill-gstin': 'That GSTIN is not right: check it, or leave it empty.',
     'bill-business': 'Type the legal name of the business, as its GSTIN has it.',
-    'bill-address': 'Type the billing address: an invoice abroad, or for a business, shows it.',
+    'bill-address': 'Type the address: an invoice or bill abroad, or for a business, shows it.',
     invoiced: 'That key has an invoice already.',
     refunded: 'That key was refunded: its sale was undone, so it needs no invoice.',
     given: 'That key was given, not sold: it needs no invoice.',
     'no-price': 'What was paid for that key is not known yet: Refresh, then try again.',
-    'no-gstin': 'The checkout has no GSTIN set, so it makes no invoices.',
+    'no-gstin': 'The checkout has no GSTIN set, so it makes no invoices or bills, and gives no keys.',
     'no-mail': 'Nothing can be emailed: the checkout has no mail key set (docs/pro.md).',
     'complaint-name': 'Type the name of the person complaining.',
     'complaint-email': 'Type their email: the acknowledgement goes there.',
@@ -303,7 +315,11 @@ ${PASSKEY_SCRIPT}
     return k.activated ? { code: 'none', label: 'On no PC', tone: 'idle' } : { code: 'new', label: 'Not turned on yet', tone: 'idle' };
   }
   const owner = (k) => {
-    if (k.source === 'given') return { name: k.label ? 'Given to ' + k.label : 'Given (no name)', email: null, phone: null };
+    if (k.source === 'given') {
+      const gb = (k.invoice && k.invoice.bill) || {};
+      const to = k.label || gb.name;
+      return { name: to ? 'Given to ' + to : 'Given (no name)', email: gb.email || null, phone: null };
+    }
     const b = k.buyer || {};
     const bill = (k.invoice && k.invoice.bill) || {};
     return { name: b.name || bill.name || k.label || null, email: b.email || bill.email || null, phone: b.phone || null };
@@ -327,6 +343,7 @@ ${PASSKEY_SCRIPT}
     shownKeys.clear();
     $('given-key').textContent = '';
     $('given').hidden = true;
+    $('give').reset();
     $('give').hidden = true;
     $('bill').hidden = true;
     $('gst').hidden = true;
@@ -532,7 +549,8 @@ ${PASSKEY_SCRIPT}
         src.append(el('span', 'muted', day(k.issued)));
         if (k.invoice) {
           const iv = k.invoice;
-          src.append(el('span', 'muted', iv.number), el('span', 'muted', iv.mailed ? 'Emailed ' + day(iv.mailed) : iv.tries ? 'Email failed' : 'Not emailed yet'));
+          src.append(el('span', 'muted', iv.free ? 'Bill ' + iv.number + ' (' + money(0, 'INR') + ')' : iv.number),
+            el('span', 'muted', iv.mailed ? 'Emailed ' + day(iv.mailed) : iv.tries ? 'Email failed' : 'Not emailed yet'));
         }
         for (const c of k.credits || []) {
           src.append(el('span', 'muted', 'Credit note ' + c.number + ': ' + money(c.total, k.invoice.currency) + ', ' +
@@ -563,7 +581,12 @@ ${PASSKEY_SCRIPT}
         if (k.revokedBy === 'owner') tools.append(button('Restore', () => act('restore', k, {}, 'Restored: its PC is Pro again at its next check-in, or when the key is entered again.'), ''));
         if (k.pc) tools.append(button('Free from its PC', () => freeKey(k), ''));
         tools.append(button(k.label ? 'Rename' : 'Name', () => nameKey(k), ''));
-        if (k.invoice) tools.append(button('Invoice', () => invoiceOf(k, false), ''), button('Email invoice', () => mailInvoice(k, false), ''));
+        if (k.invoice) {
+          const doc = k.invoice.free ? 'bill' : 'invoice';
+          tools.append(button(doc === 'bill' ? 'Bill' : 'Invoice', () => invoiceOf(k, false), ''), button('Email ' + doc, () => mailInvoice(k, false), ''));
+        }
+        // A given key cancelled: off the list (its bill, if any, kept with the accounts).
+        if (k.source === 'given' && k.revokedBy === 'owner') tools.append(button('Remove', () => removeKey(k), ''));
         if (k.credits && k.credits.length) tools.append(button('Credit note', () => invoiceOf(k, true), ''), button('Email credit note', () => mailInvoice(k, true), ''));
         if (k.source !== 'given' && !k.invoice && k.revokedBy !== 'refund' && k.amount) tools.append(button('Make invoice', async () => billFor(k), ''));
         tr.append(
@@ -711,7 +734,7 @@ ${PASSKEY_SCRIPT}
   }
   async function mailInvoice(k, credit) {
     const iv = k.invoice;
-    const what = credit ? 'credit note ' + k.credits[k.credits.length - 1].number : 'invoice ' + iv.number + ' (with its key)';
+    const what = credit ? 'credit note ' + k.credits[k.credits.length - 1].number : (iv.free ? 'bill ' : 'invoice ') + iv.number + ' (with its key)';
     if (!confirm('Email ' + what + ' to ' + iv.bill.email + ' again?')) return;
     await act('mail', k, { credit }, 'Emailed to ' + iv.bill.email + '.');
   }
@@ -738,16 +761,64 @@ ${PASSKEY_SCRIPT}
       else if (!quiet) throw x;
     }
   }
+  // Who a key is given to: the fields a purchase asks for, India's or elsewhere's, each required
+  // while it applies, so the form is not sent until they are filled in.
+  function syncGive() {
+    const country = $('g-country').value;
+    const india = country === 'IN';
+    const gstin = india && $('g-gstin').value.trim() !== '';
+    $('g-india').hidden = !india;
+    for (const d of document.querySelectorAll('#give .in-india')) d.hidden = !india;
+    $('g-state').required = india && !gstin;
+    $('g-business').required = gstin;
+    $('g-address').required = (country !== '' && !india) || gstin;
+  }
+  function giveBody() {
+    const india = $('g-country').value === 'IN';
+    const v = (id) => $(id).value.trim();
+    return {
+      name: v('g-name'),
+      email: v('g-email'),
+      country: $('g-country').value,
+      state: india ? $('g-state').value : '',
+      gstin: india ? v('g-gstin') : '',
+      business: india ? v('g-business') : '',
+      address: $('g-address').value,
+    };
+  }
   async function give() {
-    const label = $('label').value;
-    const j = await api('/dashboard/give', Object.assign(await signature(), { label }));
+    const body = giveBody();
+    // The details checked first, so a mistake costs no sign-in.
+    await api('/dashboard/give', Object.assign({ check: true }, body));
+    const j = await api('/dashboard/give', Object.assign(await signature(), body));
     took(j);
     update(j.row);
     render();
     $('given-key').textContent = j.key;
     $('given').hidden = false;
-    $('label').value = '';
-    done.textContent = 'A new key, given' + (label.trim() ? ' to ' + label.trim() : '') + ': copy it now.';
+    for (const id of ['g-name', 'g-email', 'g-gstin', 'g-business', 'g-address']) $(id).value = '';
+    syncGive();
+    const iv = j.row && j.row.invoice;
+    done.textContent = 'A new key, given to ' + body.name + ': copy it now.' +
+      (iv ? ' Its bill, ' + iv.number + ', goes to ' + body.email + ' with the key, and a copy to you.' : '');
+  }
+  async function removeKey(k) {
+    const o = owner(k);
+    if (!confirm('Remove the cancelled key of ' + (o.name || 'no name') + ' (' + masked(k.key) + ') from the list? It is deleted, and cannot be restored.' +
+      (k.invoice ? ' Its bill, ' + k.invoice.number + ', is kept with the accounts.' : ''))) return;
+    let j;
+    try {
+      j = await api('/dashboard/remove', Object.assign({}, pass, { lic: k.lic }));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    keys = keys.filter((x) => x.lic !== k.lic);
+    shownKeys.delete(k.lic);
+    render();
+    done.textContent = 'Removed the key of ' + (o.name || 'no name') + '.';
   }
   function csv() {
     const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
@@ -826,6 +897,7 @@ ${PASSKEY_SCRIPT}
     line('3B, 3.1(a): in India and abroad in rupees', r.outward, tax);
     line('3B, 3.1(b): exports', r.zeroRated, tax);
     if (r.test.invoices || r.test.credits) line('Left out', [r.test], (t) => t.invoices + ' Test-key invoices, ' + t.credits + ' Test-key credit notes');
+    if (r.free) line('Given free', [r.free], (n) => n + (n === 1 ? ' bill' : ' bills') + ' for ' + money2(0, 'INR') + ': in 13 only, as their own series (GIV), in no figure');
     if (r.totals.some((t) => t.currency !== 'INR')) {
       sum.append(el('dt', null, 'Dollars'), el('dd', null, 'Dollar figures stay in dollars: GST is paid in rupees, so your accountant converts them at the rate they use.'));
     }
@@ -1002,8 +1074,12 @@ ${PASSKEY_SCRIPT}
   $('refresh').addEventListener('click', (e) => run(e.target, () => refresh(false), ''));
   $('give-open').addEventListener('click', () => {
     $('give').hidden = !$('give').hidden;
-    if (!$('give').hidden) $('label').focus();
+    if ($('give').hidden) return;
+    syncGive();
+    $('g-name').focus();
   });
+  $('g-country').addEventListener('change', syncGive);
+  $('g-gstin').addEventListener('input', syncGive);
   $('give').addEventListener('submit', (e) => {
     e.preventDefault();
     run(e.target.querySelector('button[type=submit]'), give, 'No key was given: signing in did not finish.');

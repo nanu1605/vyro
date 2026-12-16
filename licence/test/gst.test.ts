@@ -347,6 +347,53 @@ describe('a credit note, for a refund', () => {
   });
 });
 
+describe('the bill of a key given free of charge (the owner\'s accountant, 2026-12-17)', () => {
+  const give = (bill: Bill, seq = 1) =>
+    makeInvoice({ seq, issued: Date.UTC(2026, 11, 17, 6) / 1000, test: false, seller, bill, total: 1_000_000, currency: 'USD', payment: 'given:x', order: null, free: true });
+
+  it('is in its own series, priced ₹0 with no tax, whatever it is given for', () => {
+    const inv = give(india('27'), 3);
+    expect(inv).toMatchObject({ number: 'GIV/26-27/00003', free: true, total: 0, currency: 'INR', export: null, lut: null });
+    expect(inv.tax).toEqual({ treatment: 'inter', taxable: 0, lines: [{ name: 'IGST', rate: 18, amount: 0 }], placeOfSupply: '27' });
+    expect(give(india('23')).tax.lines).toEqual([
+      { name: 'CGST', rate: 9, amount: 0 },
+      { name: 'SGST', rate: 9, amount: 0 },
+    ]);
+    // Abroad too, in rupees: no export, nothing charged.
+    expect(give(abroad)).toMatchObject({ total: 0, currency: 'INR', export: null });
+  });
+
+  it('says it was given free, in the PDF and the email, and names no payment', () => {
+    const inv = give(india('27'));
+    const pdf = Buffer.from(invoicePdf(inv)).toString('latin1');
+    for (const s of [
+      '(BILL: FREE OF CHARGE)',
+      '(Bill no.)',
+      '(GIV/26-27/00001)',
+      '(GIVEN TO)',
+      '(998313)',
+      '(IGST @ 18%)',
+      '(0.00)',
+      '(Total \\(INR\\))',
+      '(Amount in words: Indian Rupees Zero Only)',
+      '(Software licence, given free of charge, delivered online as a key)',
+      '(Given free of charge on 17 Dec 2026. Nothing was charged, and nothing is due.)',
+      '(This is a computer-generated bill.)',
+    ])
+      expect(pdf).toContain(s);
+    expect(pdf).toContain('CLOKRIX PRO GIVEN FREE OF CHARGE');
+    for (const s of ['Razorpay', 'TAX INVOICE', 'Tax in words', 'Paid in full']) expect(pdf).not.toContain(s);
+    expect(invoiceFile(inv)).toBe('GIV-26-27-00001.pdf');
+    const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(m.subject).toBe('Your Clokrix Pro key, given free of charge: bill GIV/26-27/00001');
+    expect(m.text).toContain('You have been given Clokrix Pro, free of charge: nothing was charged, and nothing is due. Its bill, GIV/26-27/00001, for INR 0.00, is attached.');
+    expect(m.text).toContain('Your key: CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(m.text).toContain('Questions: reply to this email.');
+    expect(m.text).not.toContain('refund');
+    expect(m.html).not.toContain('refund');
+  });
+});
+
 describe('an invoice made later, for a sale from before invoices', () => {
   it('is dated when it is made, and says when it was paid', () => {
     const inv = makeInvoice({

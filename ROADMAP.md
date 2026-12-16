@@ -6887,6 +6887,43 @@ complaint as recorded; until now both were by hand.
       fast-forwarded to 8dd8ef9, then Licence run 49888228500 from `main` passed every check and
       96 tests, and deployed (version d8925dbe); no key in the log.
 
+### Keys given, each with a bill
+
+The owner, 2026-12-17:
+
+> Given keys get a bill too. My CA's answer: they can use a different series, but there must be
+> a bill, priced ₹0, saying the key was given free.
+
+and: "A way to remove cancelled given keys from the list would help too." Their four given keys
+are discarded (three cancelled; the one on their own PC cancelled once its new key is in, so Pro
+never switches off). The checkout (`licence/`) changes; the app does not.
+
+- [x] **Give a key asks for everything a purchase does** (`/dashboard/give`, `billFrom`): name,
+      email, country, the state in India, the address abroad or with a GSTIN, a business's name
+      with its GSTIN. The form sends nothing until those that apply are filled in; the details
+      are checked (`check: true`) before the passkey's prompt, so a mistake costs no sign-in. No
+      key without the seller's GSTIN. `/give` gives keys no more (410): it keeps its devices.
+- [x] **The bill** (`gst.ts`, `pdf.ts`, `mail.ts`): `GIV/26-27/00001`, by financial year, kept
+      with the invoices (`free`): SAC 998313, ₹0, its tax lines at ₹0, titled "Bill: free of
+      charge", with "Clokrix Pro given free of charge: nothing was charged, and nothing is due"
+      under the title and at the foot; no Razorpay lines. Made with the key, in one transaction,
+      and emailed with it to them, a copy to the seller, retried as an invoice is.
+- [x] **GST for a month** (`returns.ts`): GIV bills in 13 alone, as their own series, in no
+      figure; the CSV and the card count them.
+- [x] **Remove** (`/dashboard/remove`, `Ledger.removeGiven`): a given key the owner cancelled,
+      deleted from the list; its bill kept. Sold keys never.
+- [x] **The privacy page**: a given key's bill among what is kept, with the accounts; Resend
+      sends bills too; a key turned off by the seller keeps its PC's details until removed. Its
+      version of 17 December, 12:34 am is kept as `/privacy/v5`.
+- [x] **Locally**: the checkout's types and tests (100: the bill's number, ₹0, PDF and email; 13
+      alone; giving end to end with every refusal, the email and its PDF, GST unchanged but 13,
+      Remove only once cancelled and never a sold key, its bill kept; the key page's sign-in
+      checks through `/give/devices`). In Chromium, the form, stubbed: refused until filled (in
+      India, with a GSTIN, abroad), the check before the sign-in, the bill on the row, Remove;
+      axe found nothing at 1280 and 390 px in both themes. A constructed bill, rendered.
+- [ ] **The owner**: OK the privacy page's lines; CI; the checkout deployed on their go; then new
+      keys given, and the old one on their PC cancelled and removed after its new key is in.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
