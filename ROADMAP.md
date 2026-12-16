@@ -6883,7 +6883,9 @@ complaint as recorded; until now both were by hand.
       show, and how to change one: its date the day it is deployed, the version it replaces
       added to `earlier.ts`.
 - [x] **CI**: run 49880916410 on 8dd8ef9, every job green, among them the checkout's (96 tests).
-- [ ] **The checkout deployed** on the owner's go.
+- [x] **The checkout deployed** (2026-12-17, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to 8dd8ef9, then Licence run 49888228500 from `main` passed every check and
+      96 tests, and deployed (version d8925dbe); no key in the log.
 
 ## Risks
 
