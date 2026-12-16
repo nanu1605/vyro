@@ -208,8 +208,8 @@ Razorpay with your order.</p>
   as long as tax and company law require, which is at least eight financial years from the end of the financial
   year they relate to.</li>
   <li>A key's PC details: while the key is on that PC, with no end date while it works, since Pro needs them there.
-  Freeing the key from the PC deletes them; moving it replaces them with the new PC's. A key that is refunded or
-  cancelled keeps them with its record, as long as the accounts.</li>
+  Freeing the key from the PC deletes them, and so does a refund; moving it replaces them with the new PC's. A key we
+  turn off ourselves keeps them, so that it can be turned back on there.</li>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
   minute, then forgotten.</li>

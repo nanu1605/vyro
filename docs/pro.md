@@ -262,7 +262,7 @@ the sign-in it shows only Sign in. After it:
   moved, and when its PC last checked in.
 - **Cancel** turns a key off: its PC turns Free at its next weekly check-in, and the app says
   the key was cancelled. Cancelling refunds nothing; refunds are made in Razorpay, which then
-  turns the key off by itself, for good. **Restore** turns on again a key the owner cancelled,
+  turns the key off by itself, for good, and drops its PC's details. **Restore** turns on again a key the owner cancelled,
   never one refunded. **Free from its PC** takes a key off its PC, so it can be entered on any
   other without waiting for a move. **Name** sets who a key was given to.
 - **Give a key**, with who it is for; **Export CSV** of the keys shown; **GST for a month**

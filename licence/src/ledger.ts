@@ -223,6 +223,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
     ]) {
       if (!cols.some((c) => c.name === name)) this.sql.exec(`ALTER TABLE licences ADD COLUMN ${name} ${type}`);
     }
+    // Keys refunded before a refund dropped their PC's details (2026-12): dropped now.
+    this.sql.exec("UPDATE licences SET pc = NULL, about = NULL WHERE revoked IS NOT NULL AND COALESCE(revoked_by, 'refund') = 'refund' AND pc IS NOT NULL");
     this.mailWaiting();
   }
 
@@ -707,10 +709,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** A refunded payment's key stops working. Turned off by the owner before, it now stays off:
-   * only a key the owner turned off can be turned on again. */
+   * only a key the owner turned off can be turned on again. The PC's details go: a refunded key
+   * is never on a PC again (the website's privacy page says so). */
   revoke(paymentId: string): boolean {
     const r = this.sql.exec(
-      "UPDATE licences SET revoked = COALESCE(revoked, ?), revoked_by = 'refund' WHERE payment = ? AND (revoked IS NULL OR revoked_by = 'owner')",
+      "UPDATE licences SET revoked = COALESCE(revoked, ?), revoked_by = 'refund', pc = NULL, about = NULL WHERE payment = ? AND (revoked IS NULL OR revoked_by = 'owner')",
       this.now(),
       paymentId,
     );

@@ -437,6 +437,15 @@ describe('a key on one PC', () => {
     expect((await webhook(refund)).status).toBe(200);
     expect((await post('/check', { key, pc: a })).body).toEqual({ ok: false, reason: 'revoked' });
     expect((await post('/activate', { key, pc: a })).status).toBe(403);
+    // The refund dropped the PC's details.
+    let storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    expect(await storage.exec('SELECT pc, about FROM licences WHERE key = ?', key)).toEqual([{ pc: null, about: null }]);
+    // As a key refunded before that would have them, until the ledger next starts.
+    await storage.exec("UPDATE licences SET pc = ?, about = '{}', revoked_by = NULL WHERE key = ?", a, key);
+    await restart();
+    storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    expect((await post('/check', { key, pc: a })).body).toEqual({ ok: false, reason: 'revoked' });
+    expect(await storage.exec('SELECT pc, about FROM licences WHERE key = ?', key)).toEqual([{ pc: null, about: null }]);
   });
 
   it('refuses what is not a key or a PC', async () => {
