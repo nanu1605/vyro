@@ -6868,8 +6868,8 @@ complaint as recorded; until now both were by hand.
       Resend's key, deleted after three years); the card in Chromium with constructed complaints
       and the server stubbed, recording one through the form: axe found nothing at 1280 and 390
       px in both themes, and nothing scrolls sideways; the same for the privacy page and its v4.
-- [ ] **The owner**: OK the privacy page's new lines, then CI and the checkout deployed on their
-      go.
+- [x] **CI**: run 49875425190 on a6653a4, every job green, among them the checkout's (96 tests).
+- [ ] **The owner**: OK the privacy page's new lines, then the checkout deployed on their go.
 
 ## Risks
 
