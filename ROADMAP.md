@@ -6839,7 +6839,8 @@ website to invoices").
       against it takes the seller's now, and a newer invoice's stay on its credit notes; the
       emailed invoice carries the CIN and phone (89 in all). A constructed invoice, rendered:
       the seller block grows by three lines, the rest of the page unchanged.
-- [ ] **CI**, then **the checkout deployed** on the owner's go.
+- [x] **CI**: run 49867001520 on e4b51a6, every job green, among them the checkout's (89 tests).
+- [ ] **The checkout deployed** on the owner's go.
 
 ## Risks
 
