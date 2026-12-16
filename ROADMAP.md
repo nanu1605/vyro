@@ -6869,7 +6869,10 @@ complaint as recorded; until now both were by hand.
       and the server stubbed, recording one through the form: axe found nothing at 1280 and 390
       px in both themes, and nothing scrolls sideways; the same for the privacy page and its v4.
 - [x] **CI**: run 49875425190 on a6653a4, every job green, among them the checkout's (96 tests).
-- [ ] **The owner**: OK the privacy page's new lines, then the checkout deployed on their go.
+- [x] **The owner** approved the privacy page's new lines, and **the checkout deployed**
+      (2026-12-17, on the owner's go: "Approve and deploy"): `main` fast-forwarded to a6653a4,
+      then Licence run 49879464074 from `main` passed every check and 96 tests, and deployed
+      (version d41e87d6) at 12:34 am IST, the day the privacy page is dated; no key in the log.
 
 ## Risks
 
