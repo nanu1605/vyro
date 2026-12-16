@@ -6882,7 +6882,8 @@ complaint as recorded; until now both were by hand.
       host), and the CIN and hours in `wrangler.jsonc`; The website says what the policy pages
       show, and how to change one: its date the day it is deployed, the version it replaces
       added to `earlier.ts`.
-- [ ] **CI**, then the checkout deployed on the owner's go.
+- [x] **CI**: run 49880916410 on 8dd8ef9, every job green, among them the checkout's (96 tests).
+- [ ] **The checkout deployed** on the owner's go.
 
 ## Risks
 
