@@ -1698,6 +1698,8 @@ describe('tax invoices (the owner, 2026-12-11)', () => {
       'TAX INVOICE',
       'Test Seller',
       `GSTIN: ${GSTIN}`,
+      'CIN: U00000MH2000PTC000000',
+      'Phone: +91 00000 00000',
       '23 - Madhya Pradesh',
       number,
       p.id,

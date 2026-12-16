@@ -22,7 +22,16 @@ import { invoiceFile, invoicePdf, winAnsi } from '../src/pdf';
 import { creditMail, invoiceMail, mailer } from '../src/mail';
 
 const GSTIN = '23AAHCJ6800H1ZS';
-const seller: SellerTax = { name: 'Test Seller', gstin: GSTIN, address: '1 Test Road\nIndore', email: 'help@example.test', lut: null };
+const seller: SellerTax = {
+  name: 'Test Seller',
+  gstin: GSTIN,
+  address: '1 Test Road\nIndore',
+  email: 'help@example.test',
+  cin: 'U00000MH2000PTC000000',
+  phone: '+91 00000 00000',
+  website: 'clokrix.example.test',
+  lut: null,
+};
 const india = (state: string): Bill => ({ name: 'A Buyer', email: 'a@example.test', country: 'IN', state });
 const abroad: Bill = { name: 'A Buyer', email: 'a@example.test', country: 'US', address: '1 Test Street\nSpringfield' };
 /** A GSTIN with its check character made right, from its first 14. */
@@ -220,6 +229,9 @@ describe('the invoice as a PDF', () => {
       '(Amount in words: US Dollars One Hundred Only)',
       '(SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX)',
       '(Country of destination: United States.)',
+      '(CIN: U00000MH2000PTC000000)',
+      '(Phone: +91 00000 00000)',
+      '(Website: clokrix.example.test)',
     ])
       expect(pdf).toContain(s);
     // Helvetica's own characters only: accents kept where WinAnsi has them, the rest as "?".
@@ -313,6 +325,25 @@ describe('a credit note, for a refund', () => {
     expect(m.subject).toBe('Your Clokrix Pro refund: credit note CRN/26-27/00002');
     expect(m.text).toContain(`Your refund of INR 4,000.00, against invoice ${inv.number}, has been made through Razorpay`);
     expect(m.text).not.toContain('CLKX');
+  });
+
+  it('names the CIN, phone and website; one issued before them is shown as it was', () => {
+    // An invoice issued before the CIN, phone and website were added, as its record has it.
+    const { cin, phone, website, ...was } = sale(india('23'), 1_000_000, 'INR').seller;
+    expect([cin, phone, website]).toEqual(['U00000MH2000PTC000000', '+91 00000 00000', 'clokrix.example.test']);
+    const old = { ...sale(india('23'), 1_000_000, 'INR'), seller: was };
+    const oldPdf = Buffer.from(invoicePdf(old)).toString('latin1');
+    expect(oldPdf).toContain('(Email: help@example.test)');
+    for (const s of ['(CIN:', '(Phone:', '(Website:']) expect(oldPdf).not.toContain(s);
+    // Its credit note, made now, takes them from the seller now; without them, it goes without.
+    const now = { ...seller, cin: 'U11111MP2026PTC111111', phone: '+91 11111 11111', website: 'clokrix.example.org' };
+    const cn = makeCredit({ seq: 4, issued: Date.UTC(2026, 11, 20) / 1000, inv: old, amount: 1_000_000, refund: 'rfnd_T4', seller: now });
+    expect(cn.seller).toEqual({ ...was, cin: now.cin, phone: now.phone, website: now.website });
+    expect(Buffer.from(invoicePdf(cn)).toString('latin1')).toContain('(CIN: U11111MP2026PTC111111)');
+    expect(makeCredit({ seq: 5, issued: cn.issued, inv: old, amount: 1, refund: null }).seller).toEqual({ ...was, cin: null, phone: null, website: null });
+    // A newer invoice's own stay on its credit notes.
+    const fresh = sale(india('23'), 1_000_000, 'INR');
+    expect(makeCredit({ seq: 6, issued: cn.issued, inv: fresh, amount: 1, refund: null, seller: now }).seller).toEqual(fresh.seller);
   });
 });
 

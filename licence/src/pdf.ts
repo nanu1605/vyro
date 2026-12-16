@@ -175,7 +175,10 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   let ly = p.lines(LEFT, top, [s.name], 11.5, true, 15);
   if (s.address) ly = p.lines(LEFT, ly, wrap(s.address, 250, 9.5));
   ly = p.lines(LEFT, ly, [`GSTIN: ${s.gstin}`, `State: ${stateName(s.state)}`]);
+  if (s.cin) ly = p.lines(LEFT, ly, [`CIN: ${s.cin}`]);
   if (s.email) ly = p.lines(LEFT, ly, [`Email: ${s.email}`]);
+  if (s.phone) ly = p.lines(LEFT, ly, [`Phone: ${s.phone}`]);
+  if (s.website) ly = p.lines(LEFT, ly, [`Website: ${s.website}`]);
 
   const meta: Array<[string, string]> = credit
     ? [

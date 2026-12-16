@@ -193,6 +193,10 @@ export interface SellerTax {
   gstin: string;
   address?: string;
   email?: string;
+  /** The company's CIN, phone and website (its host), which its invoices also carry. */
+  cin?: string;
+  phone?: string;
+  website?: string;
   /** The Letter of Undertaking for exports: its financial year (2026-27) and ARN. */
   lut?: { fy: string; arn: string } | null;
 }
@@ -351,7 +355,18 @@ export interface Invoice {
   /** Unix seconds. */
   issued: number;
   test: boolean;
-  seller: { name: string; gstin: string; state: string; address: string | null; email: string | null };
+  /** The seller as it was then. `cin`, `phone` and `website` are absent from documents issued
+   * before they were added (2026-12-16), which are shown as issued. */
+  seller: {
+    name: string;
+    gstin: string;
+    state: string;
+    address: string | null;
+    email: string | null;
+    cin?: string | null;
+    phone?: string | null;
+    website?: string | null;
+  };
   bill: Bill;
   currency: string;
   /** What was paid, in the currency's smallest unit: the invoice's total. */
@@ -399,6 +414,9 @@ export function makeInvoice(o: {
       state: o.seller.gstin.slice(0, 2),
       address: o.seller.address ?? null,
       email: o.seller.email ?? null,
+      cin: o.seller.cin ?? null,
+      phone: o.seller.phone ?? null,
+      website: o.seller.website ?? null,
     },
     bill: o.bill,
     currency: o.currency,
@@ -469,14 +487,21 @@ export function creditTax(inv: Invoice, amount: number): Tax {
 }
 
 /** The credit note for a refund of `amount` against `inv`: `seq` its number in its series for
- * `issued`'s financial year. */
-export function makeCredit(o: { seq: number; issued: number; inv: Invoice; amount: number; refund: string | null }): CreditNote {
+ * `issued`'s financial year. The seller is the invoice's; the CIN, phone and website an older
+ * invoice lacks come from `seller`, the seller now. */
+export function makeCredit(o: { seq: number; issued: number; inv: Invoice; amount: number; refund: string | null; seller?: SellerTax | null }): CreditNote {
   const fy = financialYear(o.issued);
+  const was = o.inv.seller;
   return {
     number: invoiceNumber(o.inv.test ? TEST_CREDIT_SERIES : CREDIT_SERIES, fy, o.seq),
     issued: o.issued,
     test: o.inv.test,
-    seller: o.inv.seller,
+    seller: {
+      ...was,
+      cin: was.cin ?? o.seller?.cin ?? null,
+      phone: was.phone ?? o.seller?.phone ?? null,
+      website: was.website ?? o.seller?.website ?? null,
+    },
     bill: o.inv.bill,
     currency: o.inv.currency,
     total: o.amount,

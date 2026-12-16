@@ -162,7 +162,9 @@ of Undertaking ARN."), so every export pays IGST 18% out of the $100.
 
 **The invoice** is one A4 PDF:
 
-- **Who:** the seller's name, address, GSTIN and state; the buyer as given.
+- **Who:** the seller's name, address, GSTIN and state, its CIN, email, phone and website (from
+  2026-12-16; documents issued before are shown as issued, and a credit note against one takes
+  the CIN, phone and website from the seller then); the buyer as given.
 - **Its number and dates:** CLX/26-27/00001, in order through each financial year (April to
   March, in India's time), starting at 1 again each April; at most 16 characters, as GST's rules
   allow. Its date, the place of supply, reverse charge No, and Razorpay's payment and order.

@@ -6828,6 +6828,19 @@ side by side; nothing is live until they say so.
       version of 16 December 2026" ran until then.
 - [ ] **The owner**: a complaint by email gets its ticket number by hand, in the acknowledgement.
 
+**The CIN, phone and website on invoices** (the owner, 2026-12-16: "add the CIN, phone and
+website to invoices").
+
+- [x] **New invoices and credit notes** (`gst.ts`, `pdf.ts`): the seller block adds "CIN:",
+      "Phone:" and "Website:" (the CIN var, CONTACT_PHONE, and SITE's host). Each document keeps
+      the seller as it was when issued, so those issued before show as they did. A credit note
+      against one of those takes the three from the seller at the refund.
+- [x] **Tests**: the PDF names the three; an invoice without them shows none; a credit note
+      against it takes the seller's now, and a newer invoice's stay on its credit notes; the
+      emailed invoice carries the CIN and phone (89 in all). A constructed invoice, rendered:
+      the seller block grows by three lines, the rest of the page unchanged.
+- [ ] **CI**, then **the checkout deployed** on the owner's go.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

@@ -155,6 +155,9 @@ function sellerTax(env: Env): SellerTax | null {
     gstin,
     address: env.CONTACT_ADDRESS?.trim() || undefined,
     email: env.CONTACT_EMAIL?.trim() || undefined,
+    cin: env.CIN?.trim() || undefined,
+    phone: env.CONTACT_PHONE?.trim() || undefined,
+    website: siteHost(env),
     lut: parseLut(env.GST_LUT),
   };
 }
@@ -196,6 +199,12 @@ function seller(env: Env): Seller {
     hours: env.CONTACT_HOURS?.trim() || undefined,
     officer: env.GRIEVANCE_OFFICER?.trim() || undefined,
   };
+}
+
+/** SITE's host (clokrix.example.com), for invoices; undefined when unset or not an address. */
+function siteHost(env: Env): string | undefined {
+  const o = siteOrigin(env);
+  return o ? new URL(o).host : undefined;
 }
 
 /** SITE's origin, or null when unset or not an address. */
@@ -338,7 +347,7 @@ export default {
           // Its credit note: Razorpay's refund by its id and amount, when its word gives them.
           const rid = typeof refund?.id === 'string' && refund.id ? refund.id : null;
           const amount = typeof refund?.amount === 'number' && Number.isInteger(refund.amount) ? refund.amount : null;
-          await ledger.credit(id, rid, amount);
+          await ledger.credit(id, rid, amount, sellerTax(env));
         }
       }
       // Anything else signed is taken and left alone, so Razorpay does not send it again.

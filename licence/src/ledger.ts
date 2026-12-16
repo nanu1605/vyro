@@ -470,7 +470,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
    * (`refundId`; the payment's whole refund, when Razorpay's word names none). False when there
    * is nothing to credit: no invoice, that refund credited already, or nothing left of it. A
    * credit note that cannot be made never keeps the key on. */
-  credit(paymentId: string, refundId: string | null, amount: number | null): boolean {
+  credit(paymentId: string, refundId: string | null, amount: number | null, seller: SellerTax | null = null): boolean {
     let made = false;
     try {
       this.ctx.storage.transactionSync(() => {
@@ -489,7 +489,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
         const fy = financialYear(now);
         const series = inv.test ? TEST_CREDIT_SERIES : CREDIT_SERIES;
         const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM credits WHERE series = ? AND fy = ?', series, fy).one().n;
-        const cn = makeCredit({ seq, issued: now, inv, amount: amt, refund: refundId });
+        const cn = makeCredit({ seq, issued: now, inv, amount: amt, refund: refundId, seller });
         this.sql.exec(
           'INSERT INTO credits (number, series, fy, seq, refund, lic, issued, total, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           cn.number,
