@@ -57,10 +57,11 @@
 //                            {pass, by, at, lic, label?}: a key turned off or on again, taken off
 //                            its PC, or named. Each answers a new pass; a pass is good for
 //                            CHALLENGE_SECONDS, and none past DASH_SECONDS after the sign-in.
-//   POST /dashboard/give     {name, email, country, state?, gstin?, business?, address?}: a new key,
-//                            after a sign-in, given to that person, with its bill: GIV series,
-//                            priced ₹0, emailed to them (the owner's accountant, 2026-12-17). With
-//                            {check: true} instead of a sign-in, only whether the details are good.
+//   POST /dashboard/give     {name, email, country, state?, gstin?, business?, address?}: a new
+//                            key, after a sign-in, given to that person, with its bill: GIV
+//                            series, priced ₹0, emailed to them (the owner's accountant,
+//                            2026-12-17). With {check: true} instead of a sign-in, only whether
+//                            the details are good.
 //   POST /dashboard/remove   {pass, by, at, lic}: a given key the owner cancelled, deleted; its
 //                            bill kept.
 //   POST /dashboard/invoice, /dashboard/mail
