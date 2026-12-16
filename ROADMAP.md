@@ -6921,8 +6921,9 @@ never switches off). The checkout (`licence/`) changes; the app does not.
       checks through `/give/devices`). In Chromium, the form, stubbed: refused until filled (in
       India, with a GSTIN, abroad), the check before the sign-in, the bill on the row, Remove;
       axe found nothing at 1280 and 390 px in both themes. A constructed bill, rendered.
-- [ ] **The owner**: OK the privacy page's lines; CI; the checkout deployed on their go; then new
-      keys given, and the old one on their PC cancelled and removed after its new key is in.
+- [x] **CI**: run 49892624624 on 410d4d7, every job green, among them the checkout's (100 tests).
+- [ ] **The owner**: OK the privacy page's lines; the checkout deployed on their go; then new keys
+      given, and the old one on their PC cancelled and removed after its new key is in.
 
 ## Risks
 
