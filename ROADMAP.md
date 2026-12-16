@@ -6780,6 +6780,29 @@ run while checking GST for a month, found two things from 2.6.0's dashboard.
       fast-forwarded to 16edb20, then Licence run 49650810045 from `main` passed the checkout's
       checks and 84 tests, and deployed (version 3ab037fd); no key in the log.
 
+### The website's policy pages
+
+The owner sent a review of the website's terms, privacy, refunds and delivery pages
+(2026-12-16). The checkout (`licence/`) changes; the app does not. Drafted for the owner to read
+side by side; nothing is live until they say so.
+
+- [x] **The pages** (`site.ts`): company details (name, CIN, registered office, email, phone,
+      hours) and a Grievance Officer section on the terms, refunds and privacy pages, the CIN,
+      hours and officer on Contact; "Law and disputes" with the consumer routes; refunds after
+      14 days; privacy: who handles the data, where, for how long, and the buyer's rights. The
+      CIN and hours are vars in `wrangler.jsonc`; the officer is the var `GRIEVANCE_OFFICER`.
+- [x] **Dated, with earlier versions kept** (`earlier.ts`): each policy page has its own date and
+      lists its earlier versions, each served at `/terms/v1` and so on, word for word as served
+      since Pro went on sale (rebuilt from the history, with when each applied). The pages
+      changed on 2026-12-15 without a new date; their versions say what they showed.
+- [x] **Locally**: the checkout's types and tests (88, 4 new); the pages in Chromium with the
+      company's details: axe found nothing at 1280 and 390 px in both themes, and nothing
+      scrolls sideways.
+- [ ] **The owner's choices**: the activation wording, payment disputes, the open-source,
+      trial, drivers and business-key lines, and where the officer's name is set.
+- [ ] **CI**, then **the checkout deployed** on the owner's OK, with each changed page dated the
+      day it goes live.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

@@ -75,7 +75,7 @@ import { capture, createOrder, getPayment, listOrders, listPayments, note, paidF
 import { checkoutPage, errorPage, keyPage, pageHeaders, paidPage } from './page';
 import { dashboardPage } from './dashboard';
 import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, publicKey, signed, vouched } from './webauthn';
-import { isSitePage, sitePage, type Seller } from './site';
+import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from './site';
 import { download, isDownload } from './downloads';
 import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
@@ -121,6 +121,11 @@ interface Env {
   CONTACT_EMAIL?: string;
   CONTACT_PHONE?: string;
   CONTACT_ADDRESS?: string;
+  /** When the seller answers ("9:00 am to 6:00 pm IST, Monday to Saturday"), the company's CIN,
+   * and its Grievance Officer ("<name>, <title>"), for the website's pages. */
+  CONTACT_HOURS?: string;
+  CIN?: string;
+  GRIEVANCE_OFFICER?: string;
   /** Razorpay's API; the tests point it at their stand-in. */
   RAZORPAY_API?: string;
   RAZORPAY_KEY_ID?: string;
@@ -187,6 +192,9 @@ function seller(env: Env): Seller {
     phone: env.CONTACT_PHONE?.trim() || undefined,
     address: env.CONTACT_ADDRESS?.trim() || undefined,
     gstin: normalGstin(env.GSTIN) ?? undefined,
+    cin: env.CIN?.trim() || undefined,
+    hours: env.CONTACT_HOURS?.trim() || undefined,
+    officer: env.GRIEVANCE_OFFICER?.trim() || undefined,
   };
 }
 
@@ -342,7 +350,7 @@ export default {
 
     const s = seller(env);
     const at = { nonce: n, seller: s.name };
-    const isPage = path === '/buy' || path === '/give' || path === '/dashboard' || isSitePage(path);
+    const isPage = path === '/buy' || path === '/give' || path === '/dashboard' || isSitePage(path) || isEarlierPage(path);
     const origin = siteOrigin(env);
     // By host: Cloudflare, not this, sends http to https.
     if (isPage && origin && url.host !== new URL(origin).host && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -355,6 +363,11 @@ export default {
     if (isSitePage(path)) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'not-allowed' });
       return html(200, n, sitePage(path, s, n, currency(req, null)));
+    }
+    const was = isEarlierPage(path) ? earlierPage(path, s, n) : null;
+    if (was) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'not-allowed' });
+      return html(200, n, was);
     }
 
     if (path === '/buy') {

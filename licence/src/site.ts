@@ -1,10 +1,14 @@
 // Clokrix's website (2.5): what Razorpay checks before it gives Live keys. A home page with
 // Clokrix, Pro and its price, and the terms, privacy, refund, delivery and contact pages, all
 // naming the seller. They are served by the checkout itself, so the website and the payment page
-// share one address (the owner's, 2026-11-16: "Company domain on Cloudflare"). The contact details
+// share one address (the owner, 2026-11-16: "Company domain on Cloudflare"). The contact details
 // are the Worker's vars, set at deploy from the repository's variables, never written into the
 // code.
+//
+// Each policy page (terms, privacy, refunds, delivery) shows the date it last changed and leads to
+// its earlier versions (earlier.ts): the terms on the day of a purchase apply to it.
 
+import { EARLIER, type LegalPath } from './earlier';
 import { esc, page } from './page';
 import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 
@@ -16,12 +20,23 @@ export interface Seller {
   address?: string;
   /** The seller's GSTIN, which its tax invoices carry. */
   gstin?: string;
+  /** The company's corporate identity number. */
+  cin?: string;
+  /** When the seller answers, e.g. "9:00 am to 6:00 pm IST, Monday to Saturday". */
+  hours?: string;
+  /** The Grievance Officer, with their title: "<name>, <title>". */
+  officer?: string;
 }
 
 /** The newest installer, from this website (downloads.ts). */
 const DOWNLOAD = '/download';
-/** When these pages last changed in what they promise. */
-const UPDATED = '27 November 2026';
+/** When each policy page last changed. Its earlier versions are in earlier.ts. */
+export const UPDATED: Record<LegalPath, string> = {
+  '/terms': '16 December 2026',
+  '/privacy': '16 December 2026',
+  '/refunds': '16 December 2026',
+  '/delivery': '15 December 2026',
+};
 
 /** The website's paths, each with its page. */
 export const SITE_PAGES = ['/', '/terms', '/privacy', '/refunds', '/delivery', '/contact'] as const;
@@ -36,10 +51,53 @@ function writeTo(s: Seller): string {
   return s.email ? `email us at <a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : 'write to us (see <a href="/contact">Contact</a>)';
 }
 
-function policy(title: string, body: string): string {
+/** A tel: link to the seller's phone. */
+function phoneLink(phone: string): string {
+  return `<a href="tel:${esc(phone.replace(/[^+0-9]/g, ''))}">${esc(phone)}</a>`;
+}
+
+/** An address as typed, on one line: its lines joined with commas. */
+function oneLine(address: string): string {
+  return address
+    .split(/\r?\n/)
+    .map((l) => l.trim().replace(/,$/, ''))
+    .filter(Boolean)
+    .join(', ');
+}
+
+function policy(path: LegalPath, title: string, body: string): string {
+  const earlier = [...EARLIER[path]]
+    .reverse()
+    .map((e) => `<a href="${path}/v${e.v}">${esc(e.label)}</a>`)
+    .join(' · ');
   return `<h1>${esc(title)}</h1>
-<p class="muted">Last updated ${UPDATED}</p>
+<p class="muted">Last updated ${UPDATED[path]}. Earlier versions: ${earlier}.</p>
 ${body}`;
+}
+
+/** Who the seller is, and how to reach them. */
+function company(s: Seller): string {
+  const lines = [
+    `<li>${esc(s.name)}${s.cin ? `, CIN ${esc(s.cin)}` : ''}</li>`,
+    s.address ? `<li>Registered office: ${esc(oneLine(s.address))}</li>` : '',
+    s.email ? `<li>Email: <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>` : '',
+    s.phone ? `<li>Phone: ${phoneLink(s.phone)}</li>` : '',
+    s.hours ? `<li>Hours: ${esc(s.hours)}</li>` : '',
+  ];
+  return `<h2>Company details</h2>
+<ul>
+  ${lines.filter(Boolean).join('\n  ')}
+</ul>`;
+}
+
+/** The Grievance Officer, and what a complaint gets. Comes after `company`, which it refers to. */
+function grievance(s: Seller): string {
+  const who = s.officer ? `Our Grievance Officer is ${esc(s.officer)}` : 'Write to our Grievance Officer';
+  return `<h2>Complaints and our Grievance Officer</h2>
+<p>${who}, at the email, phone and address above. We acknowledge a grievance within 48 hours and
+resolve it within one month. If you complain about something you bought, our acknowledgement gives you
+a ticket number, so you can ask about its status, and our Grievance Officer's first reply includes a
+copy of your complaint as we recorded it.</p>`;
 }
 
 /** Both prices, said once: ₹10,000 in India, including all taxes, and $100 elsewhere. */
@@ -73,8 +131,10 @@ is needed.</p>
 
 function terms(s: Seller): string {
   return policy(
-    'Terms of sale',
+    '/terms',
+    HEADING['/terms'],
     `<p>These terms cover buying Clokrix Pro from ${esc(s.name)} ("we", "us"). By paying, you agree to them.</p>
+${company(s)}
 <h2>What you buy</h2>
 <p>A Clokrix Pro key. It turns on every part of Clokrix on one Windows PC at a time, for life, with every update.
 You can move it to another PC once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
@@ -95,11 +155,24 @@ charged back, or shared is turned off, and the PC it is on goes back to Clokrix 
 is. Fan and GPU changes are made at your own risk; Clokrix can return both to their defaults at any time. As far
 as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
 <h2>Refunds</h2>
-<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying.</p>
+<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying, for any reason.
+After that, we fix or refund, as you choose, anything defective or not as described.</p>
 <h2>Changes</h2>
-<p>We may update these terms. The terms on the day you bought apply to that purchase.</p>
-<h2>Law</h2>
-<p>These terms are governed by the laws of India.</p>
+<p>We may update these terms. Each version is dated, and the terms on the day you bought apply to that purchase.
+Earlier versions are listed at the top of this page.</p>
+<h2>Law and disputes</h2>
+<p>Indian law governs these terms. A dispute that may be brought in the courts at Indore, Madhya Pradesh, goes
+to those courts.</p>
+<p>This does not affect your right to:</p>
+<ul>
+  <li>go to a consumer commission where the law allows, including where you live or work</li>
+  <li>file a consumer complaint through e-Jagriti (<a href="https://e-jagriti.gov.in">https://e-jagriti.gov.in</a>)</li>
+  <li>call the National Consumer Helpline on 1915</li>
+  <li>complain to the Data Protection Board of India</li>
+</ul>
+<p>If a court or consumer commission decides that part of these terms is invalid or unfair, that part does not
+apply, and the rest still does.</p>
+${grievance(s)}
 <h2>Questions</h2>
 <p>For any question about these terms, ${writeTo(s)}.</p>`,
   );
@@ -107,43 +180,87 @@ as the law allows, our liability is limited to what you paid for Clokrix Pro.</p
 
 function privacy(s: Seller): string {
   return policy(
-    'Privacy',
-    `<p>${esc(s.name)} sells Clokrix Pro. This page says what we keep, and what others keep, when you buy and use it.</p>
+    '/privacy',
+    HEADING['/privacy'],
+    `<p>${esc(s.name)} sells Clokrix Pro. This page says what we keep, and what others keep, when you visit this
+website, buy Clokrix Pro and use it; where it is kept, and for how long; and how to see, correct or delete it.</p>
+<p><strong>We do not sell your personal data.</strong></p>
 <h2>What we keep</h2>
 <ul>
   <li>For each purchase: Razorpay's order and payment ids, the key, what was paid and when.</li>
   <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
-  (country, state in India, address, and a business's name and GSTIN). Indian law has us keep invoices with our
-  accounts, so we keep them as long as it requires. Billing details given for a purchase never paid are deleted
-  after 7 days.</li>
+  (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
   <li>For each key: the PC it is on, as a one-way hash of Windows' installation id (never the id itself), when it
   was turned on or moved and when it last checked in, and what the app says of that PC (below).</li>
 </ul>
 <p>We keep nothing else about you here: no phone or card details. The name you give when you buy also goes to
 Razorpay with your order.</p>
-<h2>Who sends our emails</h2>
-<p>Your invoice and key are emailed to you through Resend, which sends our emails under its own privacy policy: it
-sees the email it sends.</p>
-<h2>What Razorpay keeps</h2>
-<p>Your name, and what you type into Razorpay's payment window (such as your email, phone and payment details), go to
-Razorpay, which takes the payment under its own privacy policy. We see your payment in our Razorpay account, to
-send receipts, answer questions, make refunds and know whose key is whose.</p>
+<h2>How long we keep it</h2>
+<ul>
+  <li>Invoices, credit notes, and each purchase's Razorpay ids, key, and what was paid and when: with our accounts,
+  as long as tax and company law require, which is at least eight financial years from the end of the financial
+  year they relate to.</li>
+  <li>A key's PC details: while the key is on that PC, with no end date while it works, since Pro needs them there.
+  Freeing the key from the PC deletes them; moving it replaces them with the new PC's. A key that is refunded or
+  cancelled keeps them with its record, as long as the accounts.</li>
+  <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
+  <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
+  minute, then forgotten.</li>
+  <li>Emails between you and us, and our copy of each invoice and credit note we email you: as long as we need them
+  to help you, and those about a payment, invoice or refund as long as the accounts.</li>
+</ul>
+<h2>Who handles it for us</h2>
+<ul>
+  <li><strong>Cloudflare</strong> serves this website and runs its checkout, and holds the database with the keys,
+  PC records and invoices. Every visit, and every request from the app, passes through Cloudflare, so it handles
+  visitors' network addresses, browser details and everything they send, under its own privacy policy.</li>
+  <li><strong>Razorpay</strong> takes the payment. Your name, and what you type into Razorpay's payment window (such
+  as your email, phone and payment details), go to Razorpay, under its own privacy policy. We see your payment in
+  our Razorpay account, to send receipts, answer questions, make refunds and know whose key is whose.</li>
+  <li><strong>Resend</strong> sends our emails, with your invoice and key. It sees the emails it sends, under its own
+  privacy policy.</li>
+</ul>
+<p>We use no error reporting, analytics or advertising service.</p>
+<h2>Where it is kept</h2>
+<p>Cloudflare chooses which of its data centres hold the database and its backups, and does not promise a
+country: they may be outside India. Cloudflare serves this website from data centres around the world, and
+Razorpay and Resend may also handle data in other countries.</p>
 <h2>The app</h2>
-<p>Clokrix's readings stay on your PC. For Pro, the app sends this website the key and the PC's hash: to turn Pro
-on, to move it, and at most once a week to check the key is still good. Since version 2.6 it also sends the PC's
-name as Windows shows it, its processor and graphics card, and its Windows and Clokrix versions, so we can help with
-your key and see which PC it is on. Nothing else about the PC is sent.</p>
+<p>Clokrix's readings stay on your PC, unless you pair a phone (below). For Pro, the app sends this website the key
+and the PC's hash: to turn Pro on, to move it, and at most once a week to check the key is still good. Since
+version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows and
+Clokrix versions, so we can help with your key and see which PC it is on. Nothing else about the PC is sent.</p>
+<p>Once a day, unless you turn update checks off in Settings, the app asks this website whether a newer Clokrix is
+out. That question carries no key and nothing about the PC.</p>
+<h2>Your phone</h2>
+<p>On your own network, a paired phone talks to the PC directly. If you turn on Settings → Remote → From anywhere, the PC
+and its phones connect through Clokrix's relay, which also runs on Cloudflare. The relay passes what they send each other
+sealed with keys it never has, so it cannot read it; it sees their network addresses and keeps a hash of each one's
+key. For the screen, Cloudflare's or Google's STUN servers see the PC's and phone's network addresses and, where it
+is turned on, Cloudflare's TURN server passes the picture without being able to read it. Notifications reach the
+phone through its browser's push service (such as Apple's or Google's), encrypted.</p>
 <h2>This website</h2>
-<p>No cookies, no analytics and no advertising. To stop abuse, each address's requests are counted for a minute,
-then forgotten.</p>
-<h2>Questions</h2>
-<p>To see or delete what we keep about your key, ${writeTo(s)}.</p>`,
+<p>No cookies, no analytics and no advertising.</p>
+<h2>Your rights</h2>
+<p>You can ask us to:</p>
+<ul>
+  <li>tell you what we keep about you, and who we share it with</li>
+  <li>correct it, complete it or bring it up to date</li>
+  <li>delete it, except what the law has us keep, such as invoices with our accounts</li>
+  <li>let someone you name act for you if you die or cannot act yourself</li>
+</ul>
+<p>To ask, ${writeTo(s)}. We acknowledge your request within 48 hours and answer it within one month. If our
+answer does not settle it, write to our Grievance Officer (below); if that does not settle it either, you can
+complain to the Data Protection Board of India.</p>
+${company(s)}
+${grievance(s)}`,
   );
 }
 
 function refunds(s: Seller): string {
   return policy(
-    'Refunds and cancellation',
+    '/refunds',
+    HEADING['/refunds'],
     `<h2>${REFUND_DAYS} days, no questions</h2>
 <p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. You do not need to
 give a reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
@@ -151,16 +268,23 @@ give a reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt
 email you a credit note for it, against your invoice.</p>
 <p>Once refunded, the key stops turning Pro on, and the PC goes back to Clokrix Free at its next check.</p>
 <h2>After ${REFUND_DAYS} days</h2>
-<p>Purchases are final, except a payment taken twice or a payment that never gave you a key: those we refund
-whenever you tell us.</p>
+<p>After that, we fix or refund, as you choose, anything defective, deficient, not genuine, not as described or
+agreed, not delivered or delivered late.</p>
+<p>You choose whether we fix the problem or refund you. If you choose a fix and we cannot fix it within a
+reasonable time, or the fix does not work, you can still choose a refund.</p>
+<p>If the refund is for a case we always put right, we get the money to you within 30 days of your request.</p>
+<p>A payment taken twice, or one that never gave you a key, we refund whenever you tell us.</p>
 <h2>Cancellation</h2>
-<p>Clokrix Pro is one payment, not a subscription, so there is nothing to cancel and nothing renews.</p>`,
+<p>Clokrix Pro is one payment, not a subscription, so there is nothing to cancel and nothing renews.</p>
+${company(s)}
+${grievance(s)}`,
   );
 }
 
 function delivery(s: Seller): string {
   return policy(
-    'Delivery',
+    '/delivery',
+    HEADING['/delivery'],
     `<p>Clokrix Pro is digital: nothing is shipped.</p>
 <ul>
   <li>Right after you pay, the page shows your key.</li>
@@ -176,11 +300,13 @@ payment id from Razorpay's receipt, and we send the key within 2 working days.</
 
 function contact(s: Seller): string {
   const lines = [
-    `<p><strong>${esc(s.name)}</strong></p>`,
-    s.address ? `<h2>Address</h2>\n<address>${esc(s.address)}</address>` : '',
+    `<p><strong>${esc(s.name)}</strong>${s.cin ? `<br>CIN ${esc(s.cin)}` : ''}</p>`,
+    s.address ? `<h2>Registered office</h2>\n<address>${esc(s.address)}</address>` : '',
     s.email ? `<h2>Email</h2>\n<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : '',
-    s.phone ? `<h2>Phone</h2>\n<p><a href="tel:${esc(s.phone.replace(/[^+0-9]/g, ''))}">${esc(s.phone)}</a></p>` : '',
+    s.phone ? `<h2>Phone</h2>\n<p>${phoneLink(s.phone)}</p>` : '',
+    s.hours ? `<h2>Hours</h2>\n<p>${esc(s.hours)}</p>` : '',
     s.gstin ? `<h2>GSTIN</h2>\n<p>${esc(s.gstin)}</p>` : '',
+    `<h2>Grievance Officer</h2>\n<p>${s.officer ? `${esc(s.officer)}, at the email, phone and address above. ` : ''}See <a href="/terms">the terms</a> for how we handle a complaint.</p>`,
     '<p class="muted">We answer within 2 working days. For a refund or a missing key, include the payment id from Razorpay\'s receipt.</p>',
   ];
   return `<h1>Contact</h1>\n${lines.filter(Boolean).join('\n')}`;
@@ -199,4 +325,35 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
 export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency): string {
   const p = PAGES[path];
   return page({ title: p.title, body: p.body(s, c), nonce, seller: s.name, wide: true, index: true });
+}
+
+/** Each policy page's heading. */
+const HEADING: Record<LegalPath, string> = {
+  '/terms': 'Terms of sale',
+  '/privacy': 'Privacy',
+  '/refunds': 'Refunds and cancellation',
+  '/delivery': 'Delivery',
+};
+
+const EARLIER_PATH = /^(\/terms|\/privacy|\/refunds|\/delivery)\/v([1-9][0-9]?)$/;
+
+/** /terms/v1 and the like: an earlier version of a policy page, if there is one. */
+export function isEarlierPage(path: string): boolean {
+  const m = EARLIER_PATH.exec(path);
+  return !!m && EARLIER[m[1] as LegalPath].some((e) => e.v === Number(m[2]));
+}
+
+/** An earlier version of a policy page, as it was, under a note saying when it applied. */
+export function earlierPage(path: string, s: Seller, nonce: string): string | null {
+  const m = EARLIER_PATH.exec(path);
+  if (!m) return null;
+  const at = m[1] as LegalPath;
+  const e = EARLIER[at].find((x) => x.v === Number(m[2]));
+  if (!e) return null;
+  const until = e.until ?? `the version of ${UPDATED[at]}`;
+  const title = PAGES[at].title;
+  const body = `<h1>${HEADING[at]}: an earlier version</h1>
+<p class="note">In force from ${esc(e.from)}, until ${esc(until)}. ${esc(e.said)} <a href="${at}">The current version</a>.</p>
+${e.html.replace(/@@NAME@@/g, esc(s.name)).replace(/@@WRITE@@/g, writeTo(s))}`;
+  return page({ title: `${title}, an earlier version (from ${e.label})`, body, nonce, seller: s.name, wide: true });
 }

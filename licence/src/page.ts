@@ -35,6 +35,7 @@ const STYLE = `
   a { color: var(--accent); }
   a:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; border-radius: 4px; }
   .muted { color: var(--muted); font-size: 0.88rem; }
+  .note { margin: 8px 0 18px; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--card); }
   button { width: 100%; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   button.quiet { margin-top: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); }

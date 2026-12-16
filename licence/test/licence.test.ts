@@ -16,7 +16,14 @@ const LIVE_KEY_ID = 'rzp_live_clokrix';
 const KEY_SECRET = 'test-key-secret';
 const HOOK_SECRET = 'test-webhook-secret';
 /** How the website says to reach the seller (constructed). */
-const CONTACT = { CONTACT_EMAIL: 'help@example.test', CONTACT_PHONE: '+91 00000 00000', CONTACT_ADDRESS: '1 <Test> Road\nPune, India' };
+const CONTACT = {
+  CONTACT_EMAIL: 'help@example.test',
+  CONTACT_PHONE: '+91 00000 00000',
+  CONTACT_ADDRESS: '1 <Test> Road\nPune, India',
+  CONTACT_HOURS: '9:00 am to 6:00 pm IST, Monday to Saturday',
+  CIN: 'U00000MH2000PTC000000',
+  GRIEVANCE_OFFICER: 'A. Tester, Director',
+};
 
 interface Pay {
   id: string;
@@ -553,6 +560,105 @@ describe('the website', () => {
     expect(page).toContain('href="tel:+910000000000"');
     expect(page).toContain('1 &lt;Test&gt; Road');
     expect(page).not.toContain('<Test>');
+  });
+
+  it('names the company and its Grievance Officer on the terms, refunds, privacy and contact pages', async () => {
+    for (const path of ['/terms', '/refunds', '/privacy']) {
+      const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
+      for (const text of [
+        '<h2>Company details</h2>',
+        'Test Seller, CIN U00000MH2000PTC000000',
+        'Registered office: 1 &lt;Test&gt; Road, Pune, India',
+        'Email: <a href="mailto:help@example.test">',
+        'Phone: <a href="tel:+910000000000">',
+        'Hours: 9:00 am to 6:00 pm IST, Monday to Saturday',
+        'Our Grievance Officer is A. Tester, Director, at the email, phone and address above.',
+        'We acknowledge a grievance within 48 hours and\nresolve it within one month.',
+        'gives you\na ticket number',
+      ]) {
+        expect(page, `${path}: ${text}`).toContain(text);
+      }
+      // The officer's paragraph points at the details above it.
+      expect(page.indexOf('Company details'), path).toBeLessThan(page.indexOf('Grievance Officer is'));
+    }
+    const contact = await (await fetch(`${base}/contact`, { headers: from() })).text();
+    for (const text of ['CIN U00000MH2000PTC000000', '<h2>Hours</h2>', 'A. Tester, Director, at the email, phone and address above.']) {
+      expect(contact).toContain(text);
+    }
+  });
+
+  it('keeps the courts and consumer routes, and puts things right after 14 days', async () => {
+    const terms = await (await fetch(`${base}/terms`, { headers: from() })).text();
+    for (const text of [
+      'Indian law governs these terms. A dispute that may be brought in the courts at Indore, Madhya Pradesh, goes\nto those courts.',
+      'including where you live or work',
+      'href="https://e-jagriti.gov.in"',
+      'National Consumer Helpline on 1915',
+      'complain to the Data Protection Board of India',
+      'that part does not\napply, and the rest still does.',
+    ]) {
+      expect(terms).toContain(text);
+    }
+    expect(terms).not.toContain('arbitration');
+    const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
+    expect(refunds).not.toContain('Purchases are final');
+    for (const text of [
+      'we fix or refund, as you choose, anything defective, deficient, not genuine, not as described or\nagreed, not delivered or delivered late.',
+      'you can still choose a refund.',
+      'within 30 days of your request.',
+      'A payment taken twice, or one that never gave you a key, we refund whenever you tell us.',
+    ]) {
+      expect(refunds).toContain(text);
+    }
+  });
+
+  it('says who handles the data, where, for how long, and the buyer\'s rights', async () => {
+    const privacy = await (await fetch(`${base}/privacy`, { headers: from() })).text();
+    for (const text of [
+      '<strong>We do not sell your personal data.</strong>',
+      '<strong>Cloudflare</strong> serves this website',
+      'they may be outside India',
+      'at least eight financial years from the end of the financial\n  year they relate to',
+      'Billing details given for a purchase never paid: deleted after 7 days.',
+      'correct it, complete it or bring it up to date',
+      'let someone you name act for you',
+      'We acknowledge your request within 48 hours and answer it within one month.',
+      'complain to the Data Protection Board of India.',
+      'We use no error reporting, analytics or advertising service.',
+    ]) {
+      expect(privacy).toContain(text);
+    }
+  });
+
+  it('dates each policy and keeps its earlier versions, word for word', async () => {
+    const counts: Record<string, number> = { '/terms': 3, '/privacy': 3, '/refunds': 3, '/delivery': 1 };
+    for (const [path, n] of Object.entries(counts)) {
+      const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
+      expect(page, path).toMatch(/Last updated 1[56] December 2026\. Earlier versions: /);
+      for (let v = 1; v <= n; v++) {
+        expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
+        const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
+        expect(res.status, `${path}/v${v}`).toBe(200);
+        const was = await res.text();
+        expect(was, `${path}/v${v}`).toContain('<p class="note">In force from ');
+        expect(was, `${path}/v${v}`).toContain(`<a href="${path}">The current version</a>`);
+        expect(was, `${path}/v${v}`).toContain('<meta name="robots" content="noindex">');
+        expect(was, `${path}/v${v}`).not.toContain('@@');
+        expect(was, `${path}/v${v}`).toContain('href="mailto:help@example.test"');
+      }
+      expect((await fetch(`${base}${path}/v${n + 1}`, { headers: from() })).status, `${path}/v${n + 1}`).toBe(404);
+      expect((await fetch(`${base}${path}/v0`, { headers: from() })).status, `${path}/v0`).toBe(404);
+    }
+    // The first terms, as served when Clokrix Pro went on sale: in dollars only, and the seller named.
+    const first = await (await fetch(`${base}/terms/v1`, { headers: from() })).text();
+    expect(first).toContain('In force from 16 November 2026, 2:36 pm IST, when Clokrix Pro went on sale, until 16 November 2026, 6:45 pm IST.');
+    expect(first).toContain('Clokrix Pro costs $100 (US dollars), paid once.');
+    expect(first).toContain('from Test Seller ("we", "us")');
+    // The last before this one runs until it.
+    const last = await (await fetch(`${base}/refunds/v3`, { headers: from() })).text();
+    expect(last).toContain('until the version of 16 December 2026.');
+    expect(last).toContain('Purchases are final');
+    expect((await fetch(`${base}/terms/v1`, { method: 'POST', headers: from() })).status).toBe(405);
   });
 
   it('puts the policies next to the payment too', async () => {

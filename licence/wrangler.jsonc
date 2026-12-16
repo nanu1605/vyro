@@ -23,7 +23,14 @@
   // MAIL_API_KEY, Resend's key for emailing invoices (src/mail.ts), is a secret set once in the
   // Worker's settings (docs/pro.md). For exports without IGST, add the Letter of Undertaking as
   // "GST_LUT": "<financial year>:<its ARN>", e.g. "2026-27:AD2304260000000" (constructed).
-  "vars": { "SELLER": "Jainav Infotech Private Limited", "GSTIN": "23AAHCJ6800H1ZS" },
+  // The company's CIN and when it answers, which the website's terms, refunds, privacy and contact
+  // pages show (src/site.ts), with the contact details the deploy sets.
+  "vars": {
+    "SELLER": "Jainav Infotech Private Limited",
+    "GSTIN": "23AAHCJ6800H1ZS",
+    "CIN": "U62099MP2026PTC087972",
+    "CONTACT_HOURS": "9:00 am to 6:00 pm IST, Monday to Saturday"
+  },
   // No request logs: it keeps nothing it does not need.
   "observability": { "enabled": false }
 }
