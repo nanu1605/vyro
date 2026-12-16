@@ -600,6 +600,11 @@ describe('the website', () => {
       expect(terms).toContain(text);
     }
     expect(terms).not.toContain('arbitration');
+    // Activation, and a payment disputed with the bank.
+    expect(terms).toContain('If the service cannot be reached, Pro keeps working on the PC it is on.');
+    expect(terms).toContain('we will first release an update of Clokrix that keeps Pro working without it, and say so here at least\n90 days before.');
+    expect(terms).not.toContain('charged back');
+    expect(terms).toContain('we may pause the key while the dispute is open');
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
     expect(refunds).not.toContain('Purchases are final');
     for (const text of [

@@ -27,9 +27,10 @@ name: Licence
 #   variable CLOKRIX_CONTACT_EMAIL     the Contact page's email
 #   variable CLOKRIX_CONTACT_PHONE     the Contact page's phone
 #   variable CLOKRIX_CONTACT_ADDRESS   the company's registered address (lines as typed)
+#   variable CLOKRIX_GRIEVANCE_OFFICER the Grievance Officer the policy pages name: "<name>, <title>"
 # With CLOKRIX_SITE_HOST set, the deploy puts the Worker on that host too, and its pages asked for
-# on the workers.dev address go there. The contact details are needed then; without the host they
-# are optional.
+# on the workers.dev address go there. The contact details and the officer are needed then;
+# without the host they are optional. The CIN and hours are in licence/wrangler.jsonc.
 #
 # Downloads and updates (2.5.2): the website also serves Clokrix's installers and the updater's
 # manifest (/download, /updates/latest.json) from the R2 bucket clokrix-downloads, which the Release
@@ -103,10 +104,15 @@ jobs:
           CONTACT_EMAIL: ${{ vars.CLOKRIX_CONTACT_EMAIL }}
           CONTACT_PHONE: ${{ vars.CLOKRIX_CONTACT_PHONE }}
           CONTACT_ADDRESS: ${{ vars.CLOKRIX_CONTACT_ADDRESS }}
+          GRIEVANCE_OFFICER: ${{ vars.CLOKRIX_GRIEVANCE_OFFICER }}
         run: |
           SITE_HOST="${SITE_HOST,,}"
           if [ -n "$SITE_HOST" ] && { [ -z "$CONTACT_EMAIL" ] || [ -z "$CONTACT_PHONE" ] || [ -z "$CONTACT_ADDRESS" ]; }; then
             echo "::error::CLOKRIX_SITE_HOST is set: set CLOKRIX_CONTACT_EMAIL, CLOKRIX_CONTACT_PHONE and CLOKRIX_CONTACT_ADDRESS too, for the Contact page Razorpay checks"
+            exit 1
+          fi
+          if [ -n "$SITE_HOST" ] && [ -z "$GRIEVANCE_OFFICER" ]; then
+            echo "::error::CLOKRIX_SITE_HOST is set: set CLOKRIX_GRIEVANCE_OFFICER too (\"<name>, <title>\"), whom the terms, refunds, privacy and contact pages name"
             exit 1
           fi
           if [ -n "$SITE_HOST" ] && ! [[ "$SITE_HOST" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
@@ -131,6 +137,7 @@ jobs:
           CONTACT_EMAIL: ${{ vars.CLOKRIX_CONTACT_EMAIL }}
           CONTACT_PHONE: ${{ vars.CLOKRIX_CONTACT_PHONE }}
           CONTACT_ADDRESS: ${{ vars.CLOKRIX_CONTACT_ADDRESS }}
+          GRIEVANCE_OFFICER: ${{ vars.CLOKRIX_GRIEVANCE_OFFICER }}
         run: |
           set -o pipefail  # a failed deploy fails the step, through tee
           # The website's address and details, as the Worker's vars (wrangler splits each at its first
@@ -138,7 +145,7 @@ jobs:
           SITE_HOST="${SITE_HOST,,}"
           site=()
           if [ -n "$SITE_HOST" ]; then site+=(--domain "$SITE_HOST" --var "SITE:https://$SITE_HOST"); fi
-          for name in CONTACT_EMAIL CONTACT_PHONE CONTACT_ADDRESS; do
+          for name in CONTACT_EMAIL CONTACT_PHONE CONTACT_ADDRESS GRIEVANCE_OFFICER; do
             if [ -n "${!name}" ]; then site+=(--var "$name:${!name}"); fi
           done
           # The downloads' bucket (2.5.2), which the Worker is bound to.

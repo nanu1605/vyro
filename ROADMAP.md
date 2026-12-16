@@ -6790,16 +6790,29 @@ side by side; nothing is live until they say so.
       hours) and a Grievance Officer section on the terms, refunds and privacy pages, the CIN,
       hours and officer on Contact; "Law and disputes" with the consumer routes; refunds after
       14 days; privacy: who handles the data, where, for how long, and the buyer's rights. The
-      CIN and hours are vars in `wrangler.jsonc`; the officer is the var `GRIEVANCE_OFFICER`.
+      CIN and hours are vars in `wrangler.jsonc`; the officer is the var `GRIEVANCE_OFFICER`,
+      from the repository variable `CLOKRIX_GRIEVANCE_OFFICER`.
 - [x] **Dated, with earlier versions kept** (`earlier.ts`): each policy page has its own date and
       lists its earlier versions, each served at `/terms/v1` and so on, word for word as served
       since Pro went on sale (rebuilt from the history, with when each applied). The pages
       changed on 2026-12-15 without a new date; their versions say what they showed.
-- [x] **Locally**: the checkout's types and tests (88, 4 new); the pages in Chromium with the
+- [x] **Locally**: the checkout's types and tests (88, 4 new, with the choices below); the pages
+      in Chromium with the
       company's details: axe found nothing at 1280 and 390 px in both themes, and nothing
       scrolls sideways.
-- [ ] **The owner's choices**: the activation wording, payment disputes, the open-source,
-      trial, drivers and business-key lines, and where the officer's name is set.
+- [x] **The owner's choices** (2026-12-16): the officer's name "Repository variable
+      (Recommended)", the activation "Promise an offline unlock (Recommended)", payment disputes
+      "Pause, then decide (Recommended)"; the open-source, trial, drivers and business-key lines
+      skipped, so none is added. The terms now say what activation needs, that Pro keeps working
+      while the service cannot be reached, and that an update keeping Pro working without it
+      comes first, at least 90 days before any closure; a disputed payment pauses the key, and
+      only money returned turns it off for good (by hand, with the dashboard's Cancel and
+      Restore).
+- [x] **The deploy** (`licence.yml`, on the owner's choice): passes `CLOKRIX_GRIEVANCE_OFFICER` on
+      as the Worker's `GRIEVANCE_OFFICER`, and with the website's host set refuses to deploy
+      without it. Its check run locally with and without each variable.
+- [ ] **The owner sets** the repository variable `CLOKRIX_GRIEVANCE_OFFICER`, and checks the
+      contact variables read as the company's details.
 - [ ] **CI**, then **the checkout deployed** on the owner's OK, with each changed page dated the
       day it goes live.
 

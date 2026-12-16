@@ -138,6 +138,11 @@ ${company(s)}
 <h2>What you buy</h2>
 <p>A Clokrix Pro key. It turns on every part of Clokrix on one Windows PC at a time, for life, with every update.
 You can move it to another PC once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
+<h2>Activation</h2>
+<p>Pro checks your key with our activation service when you turn it on or move it, and about once a week while the
+PC is online. If the service cannot be reached, Pro keeps working on the PC it is on. If we ever close the service
+for good, we will first release an update of Clokrix that keeps Pro working without it, and say so here at least
+90 days before.</p>
 <h2>Price and payment</h2>
 <p>Clokrix Pro costs ${BOTH} (in US dollars), paid once. There is no subscription and nothing
 renews. The payment page shows the price for where you are, and lets you pay the other instead.
@@ -148,8 +153,10 @@ The price is shown before you pay.</p>
 <p>Every PC gets Pro free for 7 days from Clokrix's first start, with no card needed, so you can check that Clokrix
 works on your PC before you buy.</p>
 <h2>Using your key</h2>
-<p>The key is for you, on one PC at a time. Please do not share, publish or resell it. A key that is refunded,
-charged back, or shared is turned off, and the PC it is on goes back to Clokrix Free.</p>
+<p>The key is for you, on one PC at a time. Please do not share, publish or resell it. A key that is refunded or
+shared is turned off, and the PC it is on goes back to Clokrix Free. If you dispute the payment with your bank or
+card issuer, we may pause the key while the dispute is open: if the payment stays with us, we turn it back on; only
+if the money goes back to you do we turn it off for good.</p>
 <h2>The software</h2>
 <p>Clokrix reads your PC's sensors and, if you ask it to, changes fan speeds and GPU settings. It is provided as it
 is. Fan and GPU changes are made at your own risk; Clokrix can return both to their defaults at any time. As far
