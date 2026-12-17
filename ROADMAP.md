@@ -6927,7 +6927,54 @@ never switches off). The checkout (`licence/`) changes; the app does not.
       49986640762 from `main` passed every check and 100 tests, and deployed (version 40ff2c9b)
       at 11:19 am IST; no key in the log.
 - [ ] **The owner**: new keys given from the dashboard; the old one on their PC cancelled and
-      removed once its new key is in; the three cancelled ones removed.
+      removed once its new key is in; the three cancelled ones removed. The first given key's
+      bill (`GIV/26-27/00001`) arrived by email, as the owner's screenshot of 2026-12-17 shows.
+
+### The bill's email, centred and moving; a key given says so
+
+The owner, 2026-12-17, with screenshots of the first given key's email and of the dashboard:
+
+> The generated bill is fine, but make it center-aligned and add clokrix animation in it, I have
+> attached the screenshot of the email which I have received.
+> Also, after the key is generated, there is no pop-up that the key is generated. It just shows
+> the key and nothing else.
+
+The dashboard said it, in a line at the foot of the page, under the whole list: out of sight. The
+checkout (`licence/`) changes; the app does not.
+
+- [x] **The moving logo** (`scripts/mail-logo.mjs`, `licence/src/mail-logo.gif`): the logo for dark
+      backgrounds (`assets/brand/clokrix-logo.svg`), drawn by Chromium frame by frame and put
+      together by ffmpeg, 640 × 200, shown at 320 × 100: the logo at rest for 2.6 s (the first
+      frame, all that Outlook on Windows shows), then a glitch (the magenta and cyan strokes split,
+      the letters jolt, the pixels flicker), a spring back and a ripple from the X to the last
+      letter, 1.6 s; it loops (124 KB). The Worker serves it at `/mail/clokrix-1.gif`, on any
+      address, kept a year by whoever fetches it (a new picture takes a new name), bundled as
+      bytes (`wrangler.jsonc`, `rules`).
+- [x] **Every email centred** (`mail.ts`, `letter`): the words on a white card, 560 px at most,
+      under the logo when the website's address is set (SITE), in tables and inline styles as
+      email apps read them; the key in its box on one line on a phone; the seller's lines under a
+      rule.
+      The invoice, the bill of a key given, the credit note and the complaint's acknowledgement
+      alike, the complaint as recorded kept to the left. Their words and the PDFs are unchanged.
+      The same picture for everyone, with nothing in its address to tell who opened which email.
+- [x] **A key given says so** (`dashboard.ts`): a window of its own, "Key given", with the key and
+      **Copy the key**, the bill's number and where it went, and that the list has the key too;
+      Escape or **Close** goes back to the form. The form's own line with the key is gone.
+- [x] **Every message in sight**: what was done, or went wrong, at the foot of the window, not of
+      the page; done fades after 6 seconds or more (longer for more words), an error stays until
+      the next action.
+- [x] **The list after a key is given**, read again from the checkout. In the owner's screenshot
+      the list showed no keys, and every count 0, with the new key in the form; on the same code
+      here, the new key joins the list and the counts (in Chromium against the checkout itself,
+      after a key removed too). The owner to say what **Refresh** shows.
+- [x] **Locally**: the checkout's types and tests (102: the logo served, a GIF of 640 × 200 that
+      loops, kept a year; the emails centred, the logo with SITE and none without, the words the
+      same). In Chromium against the checkout itself, with a passkey of its own: a key given
+      opens the window, focus on Copy, the key copied, Escape back to the form's button, the list
+      and counts up by one each time; a message at the foot of the window wherever the page is
+      scrolled, fading; axe found nothing at 1280 and 390 px in both themes, nor sideways
+      scrolling. The four emails rendered at 1280 and 390 px.
+- [ ] **CI**, then the deploy on the owner's go.
 
 ## Risks
 

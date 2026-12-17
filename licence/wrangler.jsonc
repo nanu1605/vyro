@@ -31,6 +31,8 @@
     "CIN": "U62099MP2026PTC087972",
     "CONTACT_HOURS": "9:00 am to 6:00 pm IST, Monday to Saturday"
   },
+  // The emails' moving logo (src/mail-logo.gif, scripts/mail-logo.mjs), bundled as bytes.
+  "rules": [{ "type": "Data", "globs": ["**/*.gif"] }],
   // No request logs: it keeps nothing it does not need.
   "observability": { "enabled": false }
 }

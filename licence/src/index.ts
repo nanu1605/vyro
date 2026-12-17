@@ -83,16 +83,19 @@
 //                            resolved, saying how, or opened again.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
+// The emails' moving logo (mail.ts), on any address, for any email app to fetch:
+//   GET  /mail/clokrix-1.gif
 
 import { capture, createOrder, getPayment, listOrders, listPayments, note, paidFor, type Payment, type Razorpay } from './razorpay';
 import { checkoutPage, errorPage, keyPage, pageHeaders, paidPage } from './page';
 import { dashboardPage } from './dashboard';
+import mailLogo from './mail-logo.gif';
 import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, publicKey, signed, vouched } from './webauthn';
 import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from './site';
 import { download, isDownload } from './downloads';
 import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
-import { base64, mailer } from './mail';
+import { base64, MAIL_ART, mailer } from './mail';
 import { invoiceFile, invoicePdf } from './pdf';
 import { cleanMonth, monthOf, monthsOf, returnsCsv, returnsOf } from './returns';
 import { ackBy, cleanNumber, cleanText, complaintFrom, resolveBy, sendAck, type Complaint, type Signer } from './complaints';
@@ -335,6 +338,18 @@ export default {
     const ip = req.headers.get('CF-Connecting-IP') ?? 'local';
     const path = url.pathname;
     const n = nonce();
+
+    // Kept a year by whoever fetches it: a new picture comes under a new name (MAIL_ART).
+    if (path === MAIL_ART && (req.method === 'GET' || req.method === 'HEAD')) {
+      return new Response(req.method === 'HEAD' ? null : mailLogo, {
+        headers: {
+          'Content-Type': 'image/gif',
+          'Content-Length': String(mailLogo.byteLength),
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
 
     if (path === '/razorpay/webhook') {
       if (req.method !== 'POST') return json(405, { error: 'not-allowed' });

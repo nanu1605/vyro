@@ -253,8 +253,29 @@ describe('the invoice\'s email', () => {
       key: 'k',
       from: 'Clokrix <billing@shop.example.test>',
       seller: null,
+      art: 'https://shop.example.test/mail/clokrix-1.gif',
     });
-    expect(mailer({ MAIL_API_KEY: 'k', MAIL_FROM: 'A <a@example.test>', CONTACT_EMAIL: 'help@example.test' })?.seller).toBe('help@example.test');
+    const own = mailer({ MAIL_API_KEY: 'k', MAIL_FROM: 'A <a@example.test>', CONTACT_EMAIL: 'help@example.test' });
+    expect([own?.seller, own?.art]).toEqual(['help@example.test', null]);
+    expect(mailer({ MAIL_API_KEY: 'k', MAIL_FROM: 'A <a@example.test>', SITE: 'not an address' })?.art).toBeNull();
+  });
+
+  it('centres the words on a card, under the moving logo from the website', () => {
+    const inv = makeInvoice({ seq: 1, issued: 1_797_000_000, test: false, seller, bill: india('23'), total: 1_000_000, currency: 'INR', payment: 'pay_T', order: null });
+    const art = 'https://shop.example.test/mail/clokrix-1.gif';
+    const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD', art);
+    expect(m.html).toContain(`<img src="${art}" width="320" height="100" alt="Clokrix"`);
+    expect(m.html).toContain(`<title>${m.subject}</title>`);
+    // The card, and the words in it, centred.
+    expect(m.html).toMatch(/<td align="center"[^>]*text-align: center;">/);
+    expect(m.html).toContain('max-width: 560px');
+    expect(m.html).toContain('CLKX-AAAAA-BBBBB-CCCCC-DDDDD</span>');
+    expect(m.html).toContain(`${seller.name}<br>GSTIN ${seller.gstin}`);
+    // Without the website's address, no logo; the words the same.
+    const bare = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(bare.html).not.toContain('<img');
+    expect(m.html.replace(/<tr><td align="center" style="padding: 28px 24px 0;"><img [^\n]*\n/, '')).toBe(bare.html);
+    expect(creditMail(makeCredit({ seq: 1, issued: 1_797_100_000, inv, amount: 1_000_000, refund: 'rfnd_T', seller }), art).html).toContain(`<img src="${art}"`);
   });
 
   it('thanks the buyer, names the invoice and gives the key, escaped in HTML', () => {

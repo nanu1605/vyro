@@ -2,12 +2,18 @@
 // the mail should be sent to the buyer with the attach invoice"), sent through Resend's API
 // (resend.com), which sends from the website's own domain once that domain is set up there.
 // The seller gets a copy of each (CONTACT_EMAIL), and the buyer's reply goes there too. A refund's
-// credit note goes the same way.
+// credit note goes the same way. Each email's words are centred on a card, under Clokrix's moving
+// logo (the owner, 2026-12-17: "make it center-aligned and add clokrix animation in it"), a GIF
+// the Worker serves at MAIL_ART on the website (scripts/mail-logo.mjs).
 
 import { esc } from './page';
 import { figure, istDate, type CreditNote, type Invoice } from './gst';
 import { invoiceFile, invoicePdf, isCredit } from './pdf';
 import { REFUND_DAYS } from './rules';
+
+/** Where the Worker serves the emails' moving logo. A new picture takes a new name: whoever
+ * fetched this one (an email app, or its image proxy) may keep it a year. */
+export const MAIL_ART = '/mail/clokrix-1.gif';
 
 export interface Mailer {
   /** https://api.resend.com, or the tests' stand-in. */
@@ -17,6 +23,9 @@ export interface Mailer {
   from: string;
   /** The seller's own address: replies go there, with a copy of each invoice. */
   seller: string | null;
+  /** The moving logo's address, on the website (SITE); null without it, and the emails go
+   * without the logo. */
+  art: string | null;
 }
 
 /** The mail settings: MAIL_API_KEY (a secret), and MAIL_FROM, or else billing@ the website's
@@ -24,16 +33,53 @@ export interface Mailer {
 export function mailer(env: { MAIL_API?: string; MAIL_API_KEY?: string; MAIL_FROM?: string; SITE?: string; CONTACT_EMAIL?: string }): Mailer | null {
   const key = env.MAIL_API_KEY?.trim();
   if (!key) return null;
-  let from = env.MAIL_FROM?.trim() || null;
-  if (!from && env.SITE) {
-    try {
-      from = `Clokrix <billing@${new URL(env.SITE).hostname}>`;
-    } catch {
-      from = null;
-    }
+  let site: URL | null = null;
+  try {
+    site = env.SITE ? new URL(env.SITE) : null;
+  } catch {
+    site = null;
   }
+  const from = env.MAIL_FROM?.trim() || (site ? `Clokrix <billing@${site.hostname}>` : null);
   if (!from) return null;
-  return { api: env.MAIL_API || 'https://api.resend.com', key, from, seller: env.CONTACT_EMAIL?.trim() || null };
+  return {
+    api: env.MAIL_API || 'https://api.resend.com',
+    key,
+    from,
+    seller: env.CONTACT_EMAIL?.trim() || null,
+    art: site ? `${site.origin}${MAIL_ART}` : null,
+  };
+}
+
+/** A paragraph of an email: its HTML, said already. */
+export const para = (html: string, style = ''): string => `<p style="margin: 0 0 14px;${style ? ' ' + style : ''}">${html}</p>`;
+
+/** The seller's lines at the foot of an email, under a rule. */
+export const foot = (lines: string[]): string =>
+  `<p style="margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #e6e9ef; color: #5b6475; font-size: 13px;">${lines.map(esc).join('<br>')}</p>`;
+
+/** An email's HTML: `body` centred on a white card, under the moving logo when `art` is its
+ * address. Tables and inline styles, as email apps read them; the logo 320 x 100, from a picture
+ * twice that, so it is sharp on a phone. */
+export function letter(title: string, body: string, art: string | null): string {
+  const logo = art
+    ? `<tr><td align="center" style="padding: 28px 24px 0;"><img src="${esc(art)}" width="320" height="100" alt="Clokrix" style="display: block; width: 320px; max-width: 100%; height: auto; border: 0; border-radius: 12px;"></td></tr>
+`
+    : '';
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title></head>
+<body style="margin: 0; padding: 0; background: #eef0f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #eef0f5;">
+<tr><td align="center" style="padding: 28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 16px;">
+${logo}<tr><td align="center" style="padding: 24px 20px 26px; font: 15px/1.6 'Segoe UI', system-ui, -apple-system, sans-serif; color: #141821; text-align: center;">
+${body}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
 }
 
 /** `bytes` in base64. */
@@ -43,8 +89,9 @@ export function base64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-/** The email's words, as text and as HTML: thanks, the invoice attached, and the key. */
-export function invoiceMail(inv: Invoice, key: string | null): { subject: string; text: string; html: string } {
+/** The email's words, as text and as HTML: thanks, the invoice attached, and the key; the HTML
+ * under the moving logo at `art`. */
+export function invoiceMail(inv: Invoice, key: string | null, art: string | null = null): { subject: string; text: string; html: string } {
   const paid = `${inv.currency} ${figure(inv.total, inv.currency)}`;
   const subject = inv.free
     ? `Your Clokrix Pro key, given free of charge: bill ${inv.number}`
@@ -72,24 +119,26 @@ export function invoiceMail(inv: Invoice, key: string | null): { subject: string
   const ask = inv.free ? 'Questions: reply to this email.' : `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`;
   lines.push('', ask, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
   const text = lines.join('\n');
-  const html = `<!doctype html><html lang="en"><body style="font: 15px/1.5 'Segoe UI', system-ui, sans-serif; color: #141821;">
-<p>Hello ${esc(inv.bill.name)},</p>
-<p>${esc(lines[2]!)}</p>
-${
-  key
-    ? `<p>Your key:</p>
-<p style="font: 600 17px/1.4 Consolas, ui-monospace, monospace; padding: 10px 12px; border: 1px dashed #b9c0cc; border-radius: 8px; display: inline-block;">${esc(key)}</p>
-<p>Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.</p>`
-    : ''
-}
-<p>${esc(ask)}</p>
-<p style="color: #5b6475;">${esc(inv.seller.name)}<br>GSTIN ${esc(inv.seller.gstin)}</p>
-</body></html>`;
-  return { subject, text, html };
+  const body = [
+    para(`Hello ${esc(inv.bill.name)},`),
+    para(esc(lines[2]!)),
+    ...(key
+      ? [
+          para('Your key:', 'margin-bottom: 8px;'),
+          para(
+            `<span style="display: inline-block; padding: 10px 12px; border: 1px dashed #b9c0cc; border-radius: 8px; font: 600 16px/1.4 Consolas, ui-monospace, monospace;">${esc(key)}</span>`,
+          ),
+          para('Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.'),
+        ]
+      : []),
+    para(esc(ask), 'margin-bottom: 0;'),
+    foot([inv.seller.name, `GSTIN ${inv.seller.gstin}`]),
+  ].join('\n');
+  return { subject, text, html: letter(subject, body, art) };
 }
 
 /** A credit note's email: the refund made, the credit note attached, the key off. */
-export function creditMail(cn: CreditNote): { subject: string; text: string; html: string } {
+export function creditMail(cn: CreditNote, art: string | null = null): { subject: string; text: string; html: string } {
   const back = `${cn.currency} ${figure(cn.total, cn.currency)}`;
   const subject = cn.test ? `Clokrix Pro test refund ${cn.number}` : `Your Clokrix Pro refund: credit note ${cn.number}`;
   const said = cn.test
@@ -97,21 +146,21 @@ export function creditMail(cn: CreditNote): { subject: string; text: string; htm
     : `Your refund of ${back}, against invoice ${cn.against.number}, has been made through Razorpay, to the way you paid. Banks usually show it within 5 to 7 working days. The credit note, ${cn.number}, is attached.`;
   const off = 'The key of that purchase no longer turns Pro on: the PC goes back to Clokrix Free at its next check.';
   const lines = [`Hello ${cn.bill.name},`, '', said, '', off, '', 'Questions: reply to this email.', '', cn.seller.name, `GSTIN ${cn.seller.gstin}`];
-  const html = `<!doctype html><html lang="en"><body style="font: 15px/1.5 'Segoe UI', system-ui, sans-serif; color: #141821;">
-<p>Hello ${esc(cn.bill.name)},</p>
-<p>${esc(said)}</p>
-<p>${esc(off)}</p>
-<p>Questions: reply to this email.</p>
-<p style="color: #5b6475;">${esc(cn.seller.name)}<br>GSTIN ${esc(cn.seller.gstin)}</p>
-</body></html>`;
-  return { subject, text: lines.join('\n'), html };
+  const body = [
+    para(`Hello ${esc(cn.bill.name)},`),
+    para(esc(said)),
+    para(esc(off)),
+    para('Questions: reply to this email.', 'margin-bottom: 0;'),
+    foot([cn.seller.name, `GSTIN ${cn.seller.gstin}`]),
+  ].join('\n');
+  return { subject, text: lines.join('\n'), html: letter(subject, body, art) };
 }
 
 /** The invoice (with its key) or credit note sent to the buyer, with a copy to the seller. `idem`
  * names this sending: Resend sends a repeat of the same name once only, so a try that timed out
  * after sending is not sent twice. Throws if Resend did not take it. */
 export async function sendInvoice(m: Mailer, inv: Invoice | CreditNote, key: string | null, idem: string): Promise<void> {
-  const { subject, text, html } = isCredit(inv) ? creditMail(inv) : invoiceMail(inv, key);
+  const { subject, text, html } = isCredit(inv) ? creditMail(inv, m.art) : invoiceMail(inv, key, m.art);
   const res = await fetch(`${m.api}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${m.key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idem },

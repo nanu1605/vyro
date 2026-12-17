@@ -9,10 +9,35 @@ import { esc, page, PASSKEY_SCRIPT } from './page';
 import { STATES } from './gst';
 
 const STYLE = `
-  :root { --bar: #2563eb; --grid: rgb(23 32 43 / 10%); --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --idle: #8a93a3; }
-  @media (prefers-color-scheme: dark) { :root { --bar: #4b8ff0; --grid: rgb(255 255 255 / 10%); --idle: #6b7486; } }
+  :root { --bar: #2563eb; --grid: rgb(23 32 43 / 10%); --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --idle: #8a93a3;
+    --err-ink: #b42318; --done-mark: #15803d; }
+  @media (prefers-color-scheme: dark) { :root { --bar: #4b8ff0; --grid: rgb(255 255 255 / 10%); --idle: #6b7486; --err-ink: #ff8a80; } }
   body { align-content: start; }
-  main.full { padding: 24px; }
+  /* Room under the page for the messages at the foot of the window. */
+  main.full { padding: 24px; margin-bottom: 72px; }
+  /* What was done, or went wrong, at the foot of the window (2026-12-17: at the foot of a long page
+     it went unseen). Done fades after a while; an error stays until the next thing done. */
+  .toasts { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 0 16px; pointer-events: none; }
+  .toasts p { max-width: 40rem; margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+    box-shadow: 0 16px 40px -18px rgb(0 0 0 / 55%); pointer-events: auto; }
+  .toasts p:empty { display: none; }
+  .toasts .err { border-color: currentColor; color: var(--err-ink); }
+  /* A key given: the key, to copy, and where its bill went. */
+  #gave { width: min(30rem, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 24px; border: 1px solid var(--edge); border-radius: 20px;
+    background: var(--bg); color: var(--text); box-shadow: 0 30px 70px -30px rgb(0 0 0 / 70%); }
+  #gave::backdrop { background: rgb(6 9 15 / 55%); }
+  #gave h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 1.25rem; }
+  #gave .mark { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--done-mark);
+    color: #fff; font-size: 1rem; }
+  #gave .key { margin: 12px 0; padding: 12px 8px; font-size: 1rem; }
+  #gave .muted { margin: 0 0 4px; }
+  #gave .tools { margin-top: 16px; }
+  #gave .tools button { flex: 1 1 10rem; width: auto; margin: 0; padding: 10px 14px; }
+  @media (prefers-reduced-motion: no-preference) {
+    #gave[open] { animation: gave-in 180ms ease-out; }
+    @keyframes gave-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  }
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
   .bar h1 { margin: 0; }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -64,8 +89,6 @@ const STYLE = `
   .row-tools button { padding: 6px 10px; font-size: 0.84rem; white-space: nowrap; }
   #give { margin-top: 16px; }
   #give .tools { margin-bottom: 6px; }
-  #given:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 8px; }
-  #give .key { text-align: left; }
   .give-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
   .give-row > div { flex: 1 1 16rem; }
   .give-row input { margin: 0; }
@@ -159,7 +182,6 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
         <textarea id="g-address" rows="3" maxlength="300"></textarea></div>
     </div>
     <div class="tools"><button type="submit">Give a key and email its bill</button></div>
-    <div id="given" hidden><code id="given-key" class="key"></code><button id="given-copy" class="quiet" type="button">Copy</button></div>
   </form>
   <form id="bill" class="card" hidden>
     <h2>Make an invoice</h2>
@@ -236,8 +258,16 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     <tbody id="rows"></tbody>
   </table>
 </div>
-<p id="done" class="after" role="status"></p>
-<p id="err" class="err after" role="alert"></p>
+<dialog id="gave" aria-labelledby="gave-title">
+  <h2 id="gave-title"><span class="mark" aria-hidden="true">✓</span>Key given</h2>
+  <p id="gave-to"></p>
+  <code id="gave-key" class="key"></code>
+  <p id="gave-bill" class="muted"></p>
+  <p class="muted">The list below has it too: Show or Copy on its row.</p>
+  <p id="gave-said" class="muted" role="status"></p>
+  <div class="tools"><button id="gave-copy" type="button" autofocus>Copy the key</button><button id="gave-close" class="quiet" type="button">Close</button></div>
+</dialog>
+<div class="toasts"><p id="done" role="status"></p><p id="err" class="err" role="alert"></p></div>
 <script nonce="${o.nonce}">
   const said = {
     passkey: 'That sign-in was refused. Try again.',
@@ -274,6 +304,8 @@ ${PASSKEY_SCRIPT}
   const $ = (id) => document.getElementById(id);
   const err = $('err');
   const done = $('done');
+  // At the foot of the window: out of the page's pane, whose blur would hold them in it.
+  document.body.append(document.querySelector('.toasts'));
   let pass = null;
   /** The month's GST figures shown, with their CSV. */
   let gstNow = null;
@@ -341,8 +373,8 @@ ${PASSKEY_SCRIPT}
     pass = null;
     keys = [];
     shownKeys.clear();
-    $('given-key').textContent = '';
-    $('given').hidden = true;
+    if ($('gave').open) $('gave').close();
+    $('gave-key').textContent = '';
     $('give').reset();
     $('give').hidden = true;
     $('bill').hidden = true;
@@ -794,13 +826,19 @@ ${PASSKEY_SCRIPT}
     took(j);
     update(j.row);
     render();
-    $('given-key').textContent = j.key;
-    $('given').hidden = false;
     for (const id of ['g-name', 'g-email', 'g-gstin', 'g-business', 'g-address']) $(id).value = '';
     syncGive();
+    // Said in a window of its own (the owner, 2026-12-17: "there is no pop-up that the key is
+    // generated"), with the key to copy.
     const iv = j.row && j.row.invoice;
-    done.textContent = 'A new key, given to ' + body.name + ': copy it now.' +
-      (iv ? ' Its bill, ' + iv.number + ', goes to ' + body.email + ' with the key, and a copy to you.' : '');
+    $('gave-to').textContent = 'A Clokrix Pro key for ' + body.name + ':';
+    $('gave-key').textContent = j.key;
+    $('gave-bill').textContent = 'Its bill' + (iv ? ', ' + iv.number + ' (' + money(0, 'INR') + '),' : '') + ' is on its way to ' + body.email +
+      ' with the key, and a copy to you.';
+    $('gave-said').textContent = '';
+    $('gave').showModal();
+    // The list as the checkout has it now, the new key in it.
+    refresh(true);
   }
   async function removeKey(k) {
     const o = owner(k);
@@ -1043,6 +1081,14 @@ ${PASSKEY_SCRIPT}
     done.textContent = 'Recorded as ' + j.number + mailed;
   }
 
+  // What was done fades from the foot of the window after a while, longer for more words.
+  let doneTimer = 0;
+  new MutationObserver(() => {
+    clearTimeout(doneTimer);
+    const t = done.textContent;
+    if (t) doneTimer = setTimeout(() => done.textContent === t && (done.textContent = ''), Math.max(6000, t.length * 70));
+  }).observe(done, { childList: true, characterData: true, subtree: true });
+
   async function run(button, work, cancelled) {
     err.textContent = '';
     done.textContent = '';
@@ -1084,12 +1130,20 @@ ${PASSKEY_SCRIPT}
     e.preventDefault();
     run(e.target.querySelector('button[type=submit]'), give, 'No key was given: signing in did not finish.');
   });
-  $('given-copy').addEventListener('click', (e) =>
-    run(e.target, async () => {
-      await navigator.clipboard.writeText($('given-key').textContent);
-      done.textContent = 'Copied.';
-    }, ''),
-  );
+  $('gave-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('gave-key').textContent);
+      $('gave-said').textContent = 'Copied.';
+    } catch (x) {
+      $('gave-said').textContent = 'Not copied: select the key and copy it.' + why(x);
+    }
+  });
+  $('gave-close').addEventListener('click', () => $('gave').close());
+  // Closed, back to the button that gave it: it was off while the key was given, so the browser
+  // keeps nothing to go back to.
+  $('gave').addEventListener('close', () => {
+    if (!$('give').hidden) $('give').querySelector('button[type=submit]').focus();
+  });
   $('csv').addEventListener('click', csv);
   $('gst-open').addEventListener('click', (e) => {
     if (!$('gst').hidden) {

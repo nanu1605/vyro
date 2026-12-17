@@ -104,5 +104,12 @@ describe('the acknowledgement', () => {
     expect(bare.text).not.toContain('About:');
     expect(bare.text).not.toContain('Grievance Officer');
     expect(bare.text.endsWith('Test Seller\nEmail: help@example.test')).toBe(true);
+    // Centred, under the moving logo when there is one; what they wrote kept to the left.
+    const art = 'https://shop.example.test/mail/clokrix-1.gif';
+    const logo = ackMail(complaint(), { name: 'Test Seller' }, art).html;
+    expect(logo).toContain(`<img src="${art}"`);
+    expect(logo).toMatch(/<td align="center"[^>]*text-align: center;">/);
+    expect(logo).toContain('background: #f6f7fb; text-align: left;');
+    expect(bare.html).not.toContain('<img');
   });
 });

@@ -574,6 +574,24 @@ describe('the website', () => {
     expect(page).not.toContain('<Test>');
   });
 
+  it('serves the emails\' moving logo on any address, kept a year', async () => {
+    const res = await fetch(`${base}/mail/clokrix-1.gif`, { headers: from() });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('image/gif');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    const gif = new Uint8Array(await res.arrayBuffer());
+    expect(Number(res.headers.get('Content-Length'))).toBe(gif.length);
+    // A GIF, 640 x 200, shown at half that; it loops.
+    expect(new TextDecoder().decode(gif.slice(0, 6))).toBe('GIF89a');
+    expect([gif[6]! | (gif[7]! << 8), gif[8]! | (gif[9]! << 8)]).toEqual([640, 200]);
+    expect(new TextDecoder('latin1').decode(gif)).toContain('NETSCAPE2.0');
+    const head = await fetch(`${base}/mail/clokrix-1.gif`, { method: 'HEAD', headers: from() });
+    expect([head.status, head.headers.get('Content-Type'), (await head.arrayBuffer()).byteLength]).toEqual([200, 'image/gif', 0]);
+    // The same, whole, for whoever asks next.
+    const again = new Uint8Array(await (await fetch(`${base}/mail/clokrix-1.gif`, { headers: from() })).arrayBuffer());
+    expect(again).toEqual(gif);
+  });
+
   it('names the company and its Grievance Officer on the terms, refunds, privacy and contact pages', async () => {
     for (const path of ['/terms', '/refunds', '/privacy']) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();

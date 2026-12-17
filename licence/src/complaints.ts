@@ -7,7 +7,7 @@
 // page says so).
 
 import { cleanEmail, financialYear, invoiceNumber, istDate } from './gst';
-import type { Mailer } from './mail';
+import { foot, letter, para, type Mailer } from './mail';
 import { esc } from './page';
 import { cleanName } from './rules';
 
@@ -131,8 +131,9 @@ export interface Signer {
 }
 
 /** The acknowledgement: its ticket number, when it will be resolved by, and the complaint as
- * recorded. */
-export function ackMail(c: Complaint, s: Signer): { subject: string; text: string; html: string } {
+ * recorded; the HTML under the moving logo at `art` (mail.ts), the complaint as they wrote it
+ * kept to the left, to read. */
+export function ackMail(c: Complaint, s: Signer, art: string | null = null): { subject: string; text: string; html: string } {
   const subject = `Your complaint: ticket ${c.number}`;
   const said = `We have received your complaint and recorded it as ticket ${c.number}. To ask about it, reply to this email with that number.`;
   const when = `We will resolve it within one month of receiving it: by ${istDate(resolveBy(c.received))}.`;
@@ -140,24 +141,24 @@ export function ackMail(c: Complaint, s: Signer): { subject: string; text: strin
   const reach = [s.email ? `Email: ${s.email}` : '', s.phone ? `Phone: ${s.phone}` : ''].filter(Boolean);
   const sign = [s.name, ...(s.officer ? [`Grievance Officer: ${s.officer}`] : []), ...(reach.length ? [reach.join(' · ')] : [])];
   const text = [`Hello ${c.name},`, '', said, '', when, '', 'Your complaint, as we recorded it:', '', ...facts, '', c.text, '', ...sign].join('\n');
-  const html = `<!doctype html><html lang="en"><body style="font: 15px/1.5 'Segoe UI', system-ui, sans-serif; color: #141821;">
-<p>Hello ${esc(c.name)},</p>
-<p>${esc(said)}</p>
-<p>${esc(when)}</p>
-<p>Your complaint, as we recorded it:</p>
-<div style="padding: 10px 14px; border-left: 3px solid #b9c0cc; background: #f6f7fb;">
+  const body = [
+    para(`Hello ${esc(c.name)},`),
+    para(esc(said)),
+    para(esc(when)),
+    para('Your complaint, as we recorded it:', 'margin-bottom: 8px;'),
+    `<div style="padding: 10px 14px; border-left: 3px solid #b9c0cc; border-radius: 4px; background: #f6f7fb; text-align: left;">
 <p style="margin: 0 0 8px; color: #5b6475;">${facts.map(esc).join('<br>')}</p>
 <p style="margin: 0; white-space: pre-wrap;">${esc(c.text)}</p>
-</div>
-<p style="color: #5b6475;">${sign.map(esc).join('<br>')}</p>
-</body></html>`;
-  return { subject, text, html };
+</div>`,
+    foot(sign),
+  ].join('\n');
+  return { subject, text, html: letter(subject, body, art) };
 }
 
 /** The acknowledgement sent to the complainant, with a copy to the seller, who gets the replies.
  * `idem` names this sending, as for invoices (mail.ts). Throws if Resend did not take it. */
 export async function sendAck(m: Mailer, c: Complaint, s: Signer, idem: string): Promise<void> {
-  const { subject, text, html } = ackMail(c, s);
+  const { subject, text, html } = ackMail(c, s, m.art);
   const res = await fetch(`${m.api}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${m.key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idem },

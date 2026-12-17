@@ -88,9 +88,9 @@ infotech"):
    page on this PC. From then on the passphrase gives nothing.
 2. **Each key** (from 2026-12-17): on the dashboard (`/dashboard`, The owner's dashboard), choose
    **Give a key**, fill in the billing details of the person it is for, and choose **Give a key
-   and email its bill**. Windows checks you again; the key shows once, and its bill goes to
-   them (Each key given, its bill, below). `/give` no longer gives keys: it sets up and removes
-   the devices that sign in.
+   and email its bill**. Windows checks you again; a window says the key was given, with the key
+   to copy and where its bill went (Each key given, its bill, below). The key list has it too.
+   `/give` no longer gives keys: it sets up and removes the devices that sign in.
 3. **A backup device** (the owner: "A backup device for the key page"): on a device set up,
    choose **Add another device**. That device checks you first, then shows a code. Within 5
    minutes, either:
@@ -207,7 +207,10 @@ Payments under Razorpay's Test keys get their own series (TEST/26-27/00001), hea
 payment: not a tax invoice", so the owner can try it all before Live.
 
 **The email**, from Resend (`licence/src/mail.ts`), seconds after the payment: thanks, the PDF
-attached, and the key with how to enter it. The seller gets a copy (`CLOKRIX_CONTACT_EMAIL`, which
+attached, and the key with how to enter it, centred on a card under Clokrix's moving logo (a GIF
+the checkout serves at `/mail/clokrix-1.gif` on the website, made from the logo by
+`scripts/mail-logo.mjs`; without `CLOKRIX_SITE_HOST`, the emails go without it). Credit notes and
+complaints' acknowledgements look the same. The seller gets a copy (`CLOKRIX_CONTACT_EMAIL`, which
 the buyer's reply goes to). A failed send is tried again 5 more times, the last about 16 hours
 later; after that, or for any invoice, the dashboard's **Email invoice** sends it again. The page
 with the key says where the invoice is going.
@@ -290,11 +293,12 @@ the sign-in it shows only Sign in. After it:
   moved, and when its PC last checked in.
 - **Cancel** turns a key off: its PC turns Free at its next weekly check-in, and the app says
   the key was cancelled. Cancelling refunds nothing; refunds are made in Razorpay, which then
-  turns the key off by itself, for good, and drops its PC's details. **Restore** turns on again a key the owner cancelled,
-  never one refunded. **Free from its PC** takes a key off its PC, so it can be entered on any
-  other without waiting for a move. **Name** sets who a key was given to.
-- **Give a key**, with its bill (Keys given, above); **Remove** for a given key cancelled;
-  **Export CSV** of the keys shown; **GST for a month**
+  turns the key off by itself, for good, and drops its PC's details. **Restore** turns on again
+  a key the owner cancelled, never one refunded. **Free from its PC** takes a key off its PC, so
+  it can be entered on any other without waiting for a move. **Name** sets who a key was given
+  to.
+- **Give a key**, with its bill (Keys given, above), said in a window with the key to copy;
+  **Remove** for a given key cancelled; **Export CSV** of the keys shown; **GST for a month**
   (Tax invoices, above).
 - **Complaints** (2026-12-16): the register the website's terms promise. Each complaint recorded
   (who, their email, what it is about, when it came in, the complaint as received) gets a ticket,
@@ -305,6 +309,9 @@ the sign-in it shows only Sign in. After it:
   India). Resolving it keeps how, in the owner's words; it can be opened again. A complaint is
   deleted three years after it is resolved, as the privacy page says. The toolbar's button counts
   the open ones.
+
+What was done, or went wrong, shows at the foot of the window: done fades after a few seconds,
+an error stays until the next action.
 
 A sign-in keeps the dashboard open for 30 minutes at most, each action within 5 minutes of the
 one before (it refreshes itself every 4 minutes while it is looked at). A device removed on the
@@ -333,6 +340,10 @@ checkout keeps none of them.
 
 **To Resend:** each invoice's email (its address, the PDF and the key), which Resend sends from
 the website's domain.
+
+**From the website:** the emails' logo, which the reader's email app fetches (often through its
+own image proxy): the same picture for everyone, with nothing in its address to tell who opened
+which email; the checkout keeps no request logs.
 
 Nothing else is sent.
 
