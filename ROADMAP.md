@@ -6922,8 +6922,12 @@ never switches off). The checkout (`licence/`) changes; the app does not.
       India, with a GSTIN, abroad), the check before the sign-in, the bill on the row, Remove;
       axe found nothing at 1280 and 390 px in both themes. A constructed bill, rendered.
 - [x] **CI**: run 49892624624 on 410d4d7, every job green, among them the checkout's (100 tests).
-- [ ] **The owner**: OK the privacy page's lines; the checkout deployed on their go; then new keys
-      given, and the old one on their PC cancelled and removed after its new key is in.
+- [x] **The owner** approved the privacy page's lines, and **the checkout deployed** (2026-12-17,
+      on the owner's go: "Approve and deploy"): `main` fast-forwarded to 410d4d7, then Licence run
+      49986640762 from `main` passed every check and 100 tests, and deployed (version 40ff2c9b)
+      at 11:19 am IST; no key in the log.
+- [ ] **The owner**: new keys given from the dashboard; the old one on their PC cancelled and
+      removed once its new key is in; the three cancelled ones removed.
 
 ## Risks
 
