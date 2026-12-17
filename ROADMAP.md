@@ -6975,8 +6975,11 @@ checkout (`licence/`) changes; the app does not.
       scrolled, fading; axe found nothing at 1280 and 390 px in both themes, nor sideways
       scrolling. The four emails rendered at 1280 and 390 px.
 - [x] **CI**: run 49993167747 on c3a458f, every job green, among them the checkout's (102 tests).
-- [ ] **The deploy**, on the owner's go; then the owner gives a key and sees the window, the
-      email centred with the logo moving, and says what **Refresh** shows in the list.
+- [x] **The checkout deployed** (2026-12-17, on the owner's go: "Deploy the checkout"): `main`
+      fast-forwarded to c3a458f, then Licence run 49996421312 from `main` passed every check and
+      102 tests, and deployed (version 244b3dcf) at 12:28 pm IST; no key in the log.
+- [ ] **The owner**: a key given shows the window; the email comes centred, the logo moving; and
+      what **Refresh** shows in the list.
 
 ## Risks
 
