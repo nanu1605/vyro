@@ -6974,7 +6974,9 @@ checkout (`licence/`) changes; the app does not.
       and counts up by one each time; a message at the foot of the window wherever the page is
       scrolled, fading; axe found nothing at 1280 and 390 px in both themes, nor sideways
       scrolling. The four emails rendered at 1280 and 390 px.
-- [ ] **CI**, then the deploy on the owner's go.
+- [x] **CI**: run 49993167747 on c3a458f, every job green, among them the checkout's (102 tests).
+- [ ] **The deploy**, on the owner's go; then the owner gives a key and sees the window, the
+      email centred with the logo moving, and says what **Refresh** shows in the list.
 
 ## Risks
 
