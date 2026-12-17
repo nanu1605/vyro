@@ -5899,7 +5899,7 @@ The owner (2026-11-29), on build 5d3a85f:
 
 - [x] **The fans follow the screen through MSI Center.** Field check §1 step 4 up to its tick;
       that turning lighting off brings Mystic Light's effect back is not reported yet.
-- [ ] **The keyboard.** What is known, from the owner's earlier screenshots (OpenRGB 1.1 and
+- [x] **The keyboard.** What is known, from the owner's earlier screenshots (OpenRGB 1.1 and
       the Lighting view on 2409e91):
       - OpenRGB lists two "Razer DeathAdder V2 X HyperSpeed" devices of type Keyboard, 110 LEDs
         and 1 LED, both ticked; Clokrix sent its colour to them ("now on 2 devices").
@@ -6232,7 +6232,7 @@ screen. Looked for, read for behaviour only, no code copied:
 The owner chose "I try RK's Ambilight (Recommended)", over "Claude reads RK's app" and "Keep
 one change per scene".
 
-- [ ] **The owner, in RK's own software**: whether it offers Ambilight (or a music mode) for the
+- [x] **The owner, in RK's own software**: whether it offers Ambilight (or a music mode) for the
       RK61, and whether that fades smoothly; if it does, 30 seconds of its USB traffic
       (Wireshark with USBPcap). The owner (2026-11-30), with a screenshot of its "Light Effect
       Mode" list for the RK61:
@@ -6978,8 +6978,7 @@ checkout (`licence/`) changes; the app does not.
 - [x] **The checkout deployed** (2026-12-17, on the owner's go: "Deploy the checkout"): `main`
       fast-forwarded to c3a458f, then Licence run 49996421312 from `main` passed every check and
       102 tests, and deployed (version 244b3dcf) at 12:28 pm IST; no key in the log.
-- [ ] **The owner**: a key given shows the window; the email comes centred, the logo moving; and
-      what **Refresh** shows in the list.
+- [x] **The owner**, after giving a key on the deployed checkout (2026-12-17): "it worked".
 
 ## Risks
 
