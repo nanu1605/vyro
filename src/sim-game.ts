@@ -65,4 +65,27 @@ export const SAMPLE_SESSIONS: GameSession[] = [
     cpuTempMax: 61.0, gpuTempMax: 49.0, cpuUsageAvg: 9.0, gpuUsageAvg: 28.0, profile: null,
     ended: now - 1_400_000 + 3_600, hasTimeline: false, powerAvg: null,
   },
+  ...older(),
 ];
+
+/** Constructed older sessions, summary only, so the lists page along (3.0): 36 more over about
+ * two months, the three games in turn, each about a day and a half before the last. */
+function older(): GameSession[] {
+  const games = [
+    { app: 'Cyberpunk2077.exe', runtime: 'DXGI', fps: 108, bound: 'gpu' as const, profile: 'gaming' as const },
+    { app: 'cs2.exe', runtime: 'Vulkan', fps: 350, bound: 'cpu' as const, profile: 'gaming' as const },
+    { app: 'Hades2.exe', runtime: 'DXGI', fps: 120, bound: 'capped' as const, profile: null },
+  ];
+  return Array.from({ length: 36 }, (_, i) => {
+    const g = games[i % 3]!;
+    const started = now - 1_500_000 - i * 130_000;
+    const secs = 1_800 + ((i * 1_337) % 5_400);
+    const avgFps = Math.round((g.fps * (0.9 + ((i * 7) % 20) / 100)) * 10) / 10;
+    return {
+      id: 0, app: g.app, runtime: g.runtime, started, secs, frames: Math.round(avgFps * secs),
+      avgFps, low1Fps: Math.round(avgFps * 0.7 * 10) / 10, low01Fps: Math.round(avgFps * 0.55 * 10) / 10,
+      maxFrameMs: 30.0, bound: g.bound, cpuTempMax: 70 + (i % 12), gpuTempMax: 60 + (i % 10),
+      cpuUsageAvg: 30.0, gpuUsageAvg: 80.0, profile: g.profile, ended: started + secs, hasTimeline: false, powerAvg: null,
+    };
+  });
+}

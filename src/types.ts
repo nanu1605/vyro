@@ -141,6 +141,8 @@ export type { ScoreBand } from './bindings/ScoreBand';
 export type { ScoreInput } from './bindings/ScoreInput';
 export type { ScoreInputId } from './bindings/ScoreInputId';
 export type { ScorePart } from './bindings/ScorePart';
+export type { PartKind } from './bindings/PartKind';
+export type { ScoreTip } from './bindings/ScoreTip';
 export type { ScorePoint } from './bindings/ScorePoint';
 export type { ScoreReport } from './bindings/ScoreReport';
 export type { AlertActions } from './bindings/AlertActions';

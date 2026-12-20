@@ -57,6 +57,9 @@
   --shadow-lift: inset 0 1px 0 color-mix(in srgb, var(--accent) 45%, transparent), 0 0 0 1px var(--accent-line),
     0 18px 40px -20px color-mix(in srgb, var(--accent) 40%, var(--shadow-color));
 
+  /* A group of rows in a Settings window (3.0). */
+  --group-bg: color-mix(in srgb, var(--text) 5%, transparent);
+
   /* The app's frame (P28). */
   --sidebar-w: 15rem;
   --sidebar-rail: 4.25rem;

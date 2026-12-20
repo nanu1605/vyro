@@ -1,5 +1,24 @@
 <script lang="ts">
+  // Health (3.0; the owner, 2026-12-20: "In the Insights tab and health tab, the data provided is
+  // okay, but how the data is provided doesn't look too good"): a summary of how the PC is, a
+  // card for each part of it with its state in an icon and a word, and below, its recent events,
+  // diagnostics or alerts, one at a time under a lens of glass.
   import AlertsPanel from './AlertsPanel.svelte';
+  import Cpu from '@lucide/svelte/icons/cpu';
+  import Gpu from '@lucide/svelte/icons/gpu';
+  import MemoryStick from '@lucide/svelte/icons/memory-stick';
+  import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import Thermometer from '@lucide/svelte/icons/thermometer';
+  import Fan from '@lucide/svelte/icons/fan';
+  import Zap from '@lucide/svelte/icons/zap';
+  import Battery from '@lucide/svelte/icons/battery-medium';
+  import Activity from '@lucide/svelte/icons/activity';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import CircleX from '@lucide/svelte/icons/circle-x';
+  import CircleDashed from '@lucide/svelte/icons/circle-dashed';
+  import { lens } from '../lens-action';
+  import { healthPart, type HealthPart } from '../health-part.svelte';
   import { getHealthEvents } from '../ipc';
   import { eventCategories, moreLabel, newestEvents, preview } from '../listing';
   import { fmtTemp, tempText } from '../prefs.svelte';
@@ -63,21 +82,77 @@
     if (!bad.length) return 'Everything Clokrix monitors is within normal limits.';
     return `${bad.length} ${bad.length === 1 ? 'area needs' : 'areas need'} attention: ${bad.map((s) => s.name).join(', ')}.`;
   });
+  /** Each part of the PC's icon, by its name. */
+  const ICON: Array<[RegExp, typeof Cpu]> = [
+    [/^CPU/i, Cpu],
+    [/^GPU/i, Gpu],
+    [/memory|ram/i, MemoryStick],
+    [/storage|drive/i, HardDrive],
+    [/thermal|temperature/i, Thermometer],
+    [/fan|pump/i, Fan],
+    [/volt|power|rail/i, Zap],
+    [/battery/i, Battery],
+  ];
+  const iconOf = (name: string) => ICON.find(([re]) => re.test(name))?.[1] ?? Activity;
+  const STATE_ICON: Record<Status, typeof Cpu> = { ok: CircleCheck, warn: TriangleAlert, fail: CircleX, unknown: CircleDashed };
+  const counts = $derived.by(() => {
+    const subs = health?.subsystems ?? [];
+    return {
+      ok: subs.filter((s) => s.status === 'ok').length,
+      warn: subs.filter((s) => s.status === 'warn').length,
+      fail: subs.filter((s) => s.status === 'fail').length,
+    };
+  });
+  const PARTS: Array<{ id: HealthPart; label: string }> = [
+    { id: 'events', label: 'Recent events' },
+    { id: 'diagnostics', label: 'Diagnostics' },
+    { id: 'alerts', label: 'Alerts' },
+  ];
+  function partKey(e: KeyboardEvent): void {
+    const i = PARTS.findIndex((p) => p.id === healthPart.shown);
+    const n = PARTS.length;
+    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    healthPart.shown = PARTS[to]!.id;
+    queueMicrotask(() => document.getElementById(`health-tab-${PARTS[to]!.id}`)?.focus());
+  }
+  const Overall = $derived(STATE_ICON[health?.overall ?? 'unknown']);
   /** "85 °C / 92 °C" in the chosen unit. */
   const lim = (warn: number, problem: number): string => `${fmtTemp(warn)} / ${fmtTemp(problem)}`;
 </script>
 
-<section class="panel">
-  <p class="summary tone-{health?.overall ?? 'unknown'}">
-    <span class="dot" aria-hidden="true"></span>{summary}
-  </p>
+<section class="health">
+  <div class="panel hero tone-{health?.overall ?? 'unknown'}">
+    <span class="big" aria-hidden="true"><Overall size={30} strokeWidth={2} /></span>
+    <div class="hero-words">
+      <p class="summary">{summary}</p>
+      <p class="counts">
+        <span class="count ok"><CircleCheck size={14} aria-hidden="true" /> {counts.ok} OK</span>
+        <span class="count warn"><TriangleAlert size={14} aria-hidden="true" /> {counts.warn} {counts.warn === 1 ? 'warning' : 'warnings'}</span>
+        <span class="count fail"><CircleX size={14} aria-hidden="true" /> {counts.fail} {counts.fail === 1 ? 'problem' : 'problems'}</span>
+      </p>
+    </div>
+    <p class="insights-line">
+      <span class="dot tone-{worth ? 'warn' : 'ok'}" aria-hidden="true"></span>
+      <span>
+        {worth
+          ? `Insights: ${worth} ${worth === 1 ? 'finding' : 'findings'} worth a look.`
+          : 'Insights: nothing unusual against this PC’s own history.'}
+      </span>
+      {#if oninsights}<button type="button" class="link" onclick={oninsights}>Open Insights</button>{/if}
+    </p>
+  </div>
 
   <div class="grid">
     {#each health?.subsystems ?? [] as s (s.name)}
-      <article class="sub tone-{s.status}">
+      {@const Icon = iconOf(s.name)}
+      {@const State = STATE_ICON[s.status]}
+      <article class="panel sub tone-{s.status}">
         <header>
+          <span class="part-icon" aria-hidden="true"><Icon size={18} /></span>
           <h2>{s.name}</h2>
-          <span class="status">{LABEL[s.status]}</span>
+          <span class="status"><State size={14} aria-hidden="true" />{LABEL[s.status]}</span>
         </header>
         {#if s.messages.length}
           <ul>
@@ -91,53 +166,65 @@
     {/each}
   </div>
 
-  <p class="insights-line">
-    <span class="dot tone-{worth ? 'warn' : 'ok'}" aria-hidden="true"></span>
-    <span>
-      {worth
-        ? `Insights: ${worth} ${worth === 1 ? 'finding' : 'findings'} worth a look.`
-        : 'Insights: nothing unusual in how this PC behaves compared with its own history.'}
-    </span>
-    {#if oninsights}<button type="button" class="link" onclick={oninsights}>Open Insights</button>{/if}
-  </p>
+  <div class="segmented lower-tabs" role="tablist" aria-label="Health" use:lens>
+    {#each PARTS as p (p.id)}
+      <button
+        type="button"
+        role="tab"
+        id="health-tab-{p.id}"
+        aria-selected={healthPart.shown === p.id}
+        aria-controls="health-part"
+        tabindex={healthPart.shown === p.id ? 0 : -1}
+        onclick={() => (healthPart.shown = p.id)}
+        onkeydown={partKey}>{p.label}</button
+      >
+    {/each}
+  </div>
 
-  <!-- Diagnostics (P21), loaded on first visit. -->
-  {#await import('./DiagnosticsCard.svelte') then { default: DiagnosticsCard }}
-    <DiagnosticsCard {active} {onhistory} />
-  {/await}
-
-  <h2 class="events-title" id="events-title">Recent events</h2>
-  {#if categories.length > 2}
-    <div class="filters" role="group" aria-label="Show events about">
-      {#each categories as c (c.id ?? '')}
-        <button type="button" class="chip" aria-pressed={chosen === c.id} onclick={() => pick(c.id)}>
-          {c.label} <span class="count">{c.count}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-  {#if newest.length}
-    <ol class="events" aria-labelledby="events-title">
-      {#each preview(newest, RECENT, allEvents) as e, i (i)}
-        <li class="tone-{e.status}">
-          <time>{when(e.ts)}</time>
-          <span class="dot" aria-hidden="true"></span>
-          <span class="what"><span class="sr-only">{LABEL[e.status]}:</span> <b>{e.subsystem}</b> {tempText(e.message)}</span>
-        </li>
-      {/each}
-    </ol>
-    {#if moreEvents}
-      <button type="button" class="more" aria-expanded={allEvents} onclick={() => (allEvents = !allEvents)}>{moreEvents}</button>
+  <div class="lower" role="tabpanel" id="health-part" aria-labelledby="health-tab-{healthPart.shown}">
+    {#if healthPart.shown === 'diagnostics'}
+      <!-- Diagnostics (P21), loaded on first showing. -->
+      {#await import('./DiagnosticsCard.svelte') then { default: DiagnosticsCard }}
+        <div class="panel"><DiagnosticsCard {active} {onhistory} /></div>
+      {/await}
+    {:else if healthPart.shown === 'alerts'}
+      <div class="panel"><AlertsPanel {snap} {active} /></div>
+    {:else}
+      <div class="panel events-card">
+        <h2 class="events-title" id="events-title">Recent events</h2>
+        {#if categories.length > 2}
+          <div class="filters" role="group" aria-label="Show events about">
+            {#each categories as c (c.id ?? '')}
+              <button type="button" class="chip" aria-pressed={chosen === c.id} onclick={() => pick(c.id)}>
+                {c.label} <span class="count">{c.count}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if newest.length}
+          <ol class="events" aria-labelledby="events-title">
+            {#each preview(newest, RECENT, allEvents) as e, i (i)}
+              {@const State = STATE_ICON[e.status]}
+              <li class="tone-{e.status}">
+                <span class="tick" aria-hidden="true"><State size={14} /></span>
+                <time>{when(e.ts)}</time>
+                <span class="what"><span class="sr-only">{LABEL[e.status]}:</span> <b>{e.subsystem}</b> {tempText(e.message)}</span>
+              </li>
+            {/each}
+          </ol>
+          {#if moreEvents}
+            <button type="button" class="more" aria-expanded={allEvents} onclick={() => (allEvents = !allEvents)}>{moreEvents}</button>
+          {/if}
+        {:else}
+          <p class="fine">No thermal limits, throttling, stopped fans or rail problems since Clokrix started.</p>
+        {/if}
+        <p class="note">
+          Limits (warning / problem): CPU {lim(90, 99)} (Ryzen 7000/9000 run at {fmtTemp(95)} under full load by design), GPU
+          {lim(85, 92)}, hotspot {lim(100, 108)}, NVMe {lim(75, 85)}, VRM {lim(95, 105)}, DIMM {lim(75, 85)}, supply rails ±5 % / ±10 %. A fan that was spinning and reads 0 RPM counts as stopped.
+        </p>
+      </div>
     {/if}
-  {:else}
-    <p class="fine">No thermal limits, throttling, stopped fans or rail problems since Clokrix started.</p>
-  {/if}
-  <p class="note">
-    Limits (warning / problem): CPU {lim(90, 99)} (Ryzen 7000/9000 run at {fmtTemp(95)} under full load by design), GPU
-    {lim(85, 92)}, hotspot {lim(100, 108)}, NVMe {lim(75, 85)}, VRM {lim(95, 105)}, DIMM {lim(75, 85)}, supply rails ±5 % / ±10 %. A fan that was spinning and reads 0 RPM counts as stopped.
-  </p>
-
-  <AlertsPanel {snap} {active} />
+  </div>
 </section>
 
 <style>
@@ -153,6 +240,10 @@
   .tone-unknown {
     --tone: var(--muted);
   }
+  .health {
+    display: grid;
+    gap: 1rem;
+  }
   .dot {
     display: inline-block;
     flex: none;
@@ -161,13 +252,58 @@
     border-radius: 50%;
     background: var(--tone);
   }
-  .summary {
-    display: flex;
+  /* How the PC is, in a word, an icon and counts (3.0). */
+  .hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.55rem;
-    margin: 0 0 0.9rem;
-    font-size: 0.95rem;
+    gap: 0.4rem 1rem;
+  }
+  .big {
+    display: grid;
+    place-items: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tone) 16%, transparent);
+    color: var(--tone);
+  }
+  .summary {
+    margin: 0;
+    font-size: 1.05rem;
     font-weight: 600;
+  }
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    margin: 0.35rem 0 0;
+    font-size: 0.82rem;
+  }
+  .count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .count.ok :global(svg) {
+    color: var(--ok);
+  }
+  .count.warn :global(svg) {
+    color: var(--warn);
+  }
+  .count.fail :global(svg) {
+    color: var(--hot);
+  }
+  .insights-line {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.4rem 0 0;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--glass-line, var(--line));
+    font-size: 0.82rem;
   }
   .grid {
     display: grid;
@@ -175,29 +311,46 @@
     gap: 0.7rem;
   }
   .sub {
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--tone);
-    border-radius: 10px;
-    background: var(--panel);
+    padding: 0.8rem 0.9rem;
   }
   .sub header {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .part-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    color: var(--tone);
   }
   h2 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
-    font-size: 0.88rem;
+    font-size: 0.92rem;
   }
   .status {
-    color: var(--tone);
-    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    color: var(--text);
+    font-size: 0.74rem;
     font-weight: 600;
+    white-space: nowrap;
+  }
+  .status :global(svg) {
+    color: var(--tone);
   }
   ul {
-    margin: 0.4rem 0 0;
+    margin: 0.5rem 0 0;
     padding-left: 1rem;
     font-size: 0.8rem;
   }
@@ -205,21 +358,9 @@
     margin-top: 0.2rem;
   }
   .fine {
-    margin: 0.35rem 0 0;
+    margin: 0.45rem 0 0;
     color: var(--muted);
     font-size: 0.8rem;
-  }
-  .insights-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 1.1rem 0 0;
-    padding: 0.55rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
-    font-size: 0.82rem;
   }
   .link {
     padding: 0;
@@ -227,30 +368,34 @@
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     text-decoration: underline dotted var(--muted);
     text-underline-offset: 3px;
     cursor: pointer;
   }
+  /* Events, diagnostics or alerts (3.0): one at a time. */
+  .lower-tabs {
+    justify-self: start;
+  }
+  .lower > :global(.panel) {
+    padding: 1rem 1.1rem;
+  }
   .events-title {
-    margin: 1.3rem 0 0.5rem;
-    color: var(--muted);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    margin: 0 0 0.6rem;
+    font-size: 0.95rem;
   }
   .filters {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.7rem;
   }
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.2rem 0.65rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--glass-line, var(--line));
     border-radius: 999px;
     background: transparent;
     color: var(--muted);
@@ -262,7 +407,7 @@
     color: var(--text);
   }
   .chip[aria-pressed='true'] {
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+    border-color: var(--accent-line);
     background: var(--accent-soft);
     color: var(--text);
   }
@@ -271,44 +416,46 @@
     opacity: 0.8;
   }
   .more {
-    margin-top: 0.6rem;
-    padding: 0.3rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
+    margin-top: 0.7rem;
   }
-  .more:hover {
-    border-color: var(--accent);
-  }
+  /* A timeline: a line down the left, each event's state on it. */
   .events {
+    position: relative;
     margin: 0;
-    padding: 0;
+    padding: 0.2rem 0;
     list-style: none;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
+  }
+  .events::before {
+    position: absolute;
+    top: 0.8rem;
+    bottom: 0.8rem;
+    left: 0.7rem;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--glass-line, var(--line));
+    content: '';
   }
   .events li {
-    display: flex;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.4rem 5.5rem minmax(0, 1fr);
     align-items: baseline;
     gap: 0.6rem;
     margin: 0;
-    padding: 0.4rem 0.8rem;
-    font-size: 0.8rem;
+    padding: 0.45rem 0;
+    font-size: 0.82rem;
   }
-  .events li + li {
-    border-top: 1px solid var(--line);
-  }
-  .events .dot {
+  .tick {
+    display: grid;
     align-self: center;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--tone);
   }
   time {
-    flex: none;
-    min-width: 5.5rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -319,5 +466,16 @@
     margin: 0.9rem 0 0;
     color: var(--muted);
     font-size: 0.75rem;
+  }
+  @media (max-width: 560px) {
+    .events li {
+      grid-template-columns: 1.4rem minmax(0, 1fr);
+    }
+    .events time {
+      grid-column: 2;
+    }
+    .events .what {
+      grid-column: 2;
+    }
   }
 </style>

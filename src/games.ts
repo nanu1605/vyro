@@ -81,3 +81,78 @@ export function effectiveFor(
 
 /** "0.5 s", "2 s". */
 export const pollLabel = (ms: number): string => `${ms / 1000} s`;
+
+/** A game's sessions in sum (3.0, the Gaming tab's cards). */
+export interface GameStats {
+  /** Its executable, in lower case (the key game rules use). */
+  exe: string;
+  /** As it was played. */
+  name: string;
+  sessions: number;
+  /** Time played, in seconds. */
+  secs: number;
+  /** When it was last played, Unix seconds. */
+  last: number;
+  /** The average FPS of its newest sessions (up to `recent`), oldest first, for a sparkline. */
+  recentFps: number[];
+  /** Their mean; `null` when none measured. */
+  avgFps: number | null;
+}
+
+/** Sessions in sum per game, the most recently played first. */
+export function byGame(sessions: readonly GameSession[], recent = 5): GameStats[] {
+  const games = new Map<string, GameSession[]>();
+  for (const s of sessions) {
+    const key = s.app.toLowerCase();
+    const list = games.get(key);
+    if (list) list.push(s);
+    else games.set(key, [s]);
+  }
+  const out: GameStats[] = [];
+  for (const [exe, list] of games) {
+    const newest = [...list].sort((a, b) => b.started - a.started);
+    const fps = newest
+      .map((s) => s.avgFps)
+      .filter((v): v is number => v != null)
+      .slice(0, recent)
+      .reverse();
+    out.push({
+      exe,
+      name: newest[0]!.app,
+      sessions: list.length,
+      secs: list.reduce((n, s) => n + Math.max(0, s.secs), 0),
+      last: newest[0]!.started,
+      recentFps: fps,
+      avgFps: fps.length ? fps.reduce((a, b) => a + b, 0) / fps.length : null,
+    });
+  }
+  return out.sort((a, b) => b.last - a.last);
+}
+
+export type SessionOrder = 'newest' | 'longest' | 'fps';
+
+/** Sessions of one game (or all, `null`), in an order: newest first, longest first, or the
+ * highest average FPS first (unmeasured last). */
+export function pickSessions(sessions: readonly GameSession[], exe: string | null, order: SessionOrder): GameSession[] {
+  const list = exe ? sessions.filter((s) => s.app.toLowerCase() === exe) : [...sessions];
+  const by: Record<SessionOrder, (a: GameSession, b: GameSession) => number> = {
+    newest: (a, b) => b.started - a.started,
+    longest: (a, b) => b.secs - a.secs || b.started - a.started,
+    fps: (a, b) => (b.avgFps ?? -1) - (a.avgFps ?? -1) || b.started - a.started,
+  };
+  return list.sort(by[order]);
+}
+
+/** Page `page` (from 0) of `size` items, and how many pages there are (at least 1). */
+export function pageOf<T>(items: readonly T[], page: number, size: number): { items: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  return { items: items.slice(p * size, p * size + size), page: p, pages };
+}
+
+/** What limited a session's frame rate, as the Gaming tab says it. */
+export const BOUND_TITLES: Record<'gpu' | 'cpu' | 'capped', string> = {
+  gpu: 'Graphics card limited',
+  cpu: 'Processor limited',
+  capped: 'Capped',
+};

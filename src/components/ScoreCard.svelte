@@ -1,13 +1,19 @@
 <script lang="ts">
-  import { getPerformanceScore } from '../ipc';
-  import { BANDS, INPUTS, coverageText, fmtPart, trendPath, trendText } from '../score';
+  // The Performance Score (P17; 3.0: a ring, and how to raise it). The ring shows the score and
+  // its band in words; "How to raise your score" lists what the core worked out would raise it
+  // (score/tips.rs), most points first, each with the view that helps.
+  import { getDrives, getPerformanceScore } from '../ipc';
+  import { BANDS, INPUTS, coverageText, fmtPart, freeToReach, tipPoints, tipWords, trendPath, trendText } from '../score';
   import { prefs } from '../prefs.svelte';
-  import type { ScoreReport } from '../types';
+  import type { Tab } from '../nav';
+  import type { DriveInfo, ScoreReport } from '../types';
 
   interface Props {
     active: boolean;
+    /** Opens a view a suggestion points to. */
+    onselect?: (t: Tab) => void;
   }
-  let { active }: Props = $props();
+  let { active, onselect }: Props = $props();
 
   // Worked out from the past week; once a minute is plenty while Insights shows.
   let report = $state.raw<ScoreReport | null>(null);
@@ -34,21 +40,56 @@
   const path = $derived(report ? trendPath(report.history, W, H) : '');
   const trend = $derived(report && s ? trendText(report.history, s.ts) : null);
   const round = (v: number) => Math.round(v);
+
+  // The suggestions worth a point or part of one; the drive's size, for how much to free.
+  const tips = $derived((s?.tips ?? []).filter((t) => t.points > 0.05).slice(0, 6));
+  let drives = $state.raw<DriveInfo[] | null>(null);
+  $effect(() => {
+    if (!active || drives || !tips.some((t) => t.kind === 'freeSpace')) return;
+    void getDrives()
+      .then((d) => (drives = d))
+      .catch(() => (drives = []));
+  });
+  const free = $derived.by(() => {
+    const t = tips.find((x) => x.kind === 'freeSpace');
+    return t?.target != null && drives ? freeToReach(drives, t.target) : null;
+  });
+  // The ring: its arc is the score's share of the circle.
+  const R = 46;
+  const C = 2 * Math.PI * R;
 </script>
 
 <section class="score tone-{band?.tone ?? 'unknown'}" aria-labelledby="score-title">
-  <div class="head">
-    <div class="number">
+  <div class="hero">
+    <div class="ring" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <circle class="track" cx="60" cy="60" r={R} />
+        {#if s?.score != null}
+          <circle class="arc" cx="60" cy="60" r={R} stroke-dasharray="{(C * s.score) / 100} {C}" transform="rotate(-90 60 60)" />
+        {/if}
+      </svg>
+      <span class="in">
+        {#if s?.score != null}<b>{s.score}</b><small>/100</small>{:else}<b>—</b>{/if}
+      </span>
+    </div>
+    <div class="words">
       <h2 id="score-title">Performance Score</h2>
       {#if error}
         <p class="fine" role="alert">Score unavailable: {error}</p>
       {:else if !s}
         <p class="fine" role="status">Working out the score…</p>
       {:else if s.score != null}
-        <p class="value"><b>{s.score}</b><span class="of">/100</span><span class="band">{band?.label}</span></p>
+        <p class="value">
+          <span class="sr-only">{s.score} out of 100,</span>
+          <span class="band">{band?.label}</span>
+          {#if trend}<span class="trend-word">{trend}</span>{/if}
+        </p>
       {:else}
         <p class="value none">Not enough data yet</p>
       {/if}
+      <p class="fine about">
+        How well this PC runs against its own limits and its own history over the past week, not how fast its hardware is.
+      </p>
       {#if s}<p class="fine">{coverageText(s)} · formula {s.formula}</p>{/if}
     </div>
     {#if path}
@@ -58,15 +99,40 @@
           <line x1="0" x2={W} y1={H * 0.5} y2={H * 0.5} class="grid" />
           <path d={path} />
         </svg>
-        <figcaption>{trend ?? 'Daily score, past year'}</figcaption>
+        <figcaption>Daily score, past year</figcaption>
       </figure>
     {/if}
   </div>
-  <p class="fine about">
-    How well this PC runs against its own limits and its own history over the past week, not how fast its hardware is.
-  </p>
+
+  {#if s?.score != null}
+    <div class="raise">
+      <h3>How to raise your score</h3>
+      {#if tips.length}
+        <ol class="tips">
+          {#each tips as t (t.input + t.label)}
+            {@const w = tipWords(t, unit, t.kind === 'freeSpace' ? free : null)}
+            <li class="tip">
+              <span class="points" title="Points the score gains">{tipPoints(t.points)}<span class="sr-only"> points</span></span>
+              <div class="tip-words">
+                <b>{w.title}</b>
+                <p>{w.text}</p>
+              </div>
+              {#if w.go && onselect}
+                {@const go = w.go}
+                <button type="button" class="go" onclick={() => onselect(go.view)}>{go.label}</button>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+        <p class="fine">The score is worked out from the past week, so it rises over the days after a fix, not at once.</p>
+      {:else}
+        <p class="fine">Nothing to raise: every input with data scores full marks.</p>
+      {/if}
+    </div>
+  {/if}
+
   {#if s}
-    <details open>
+    <details>
       <summary>What it is made of</summary>
       <ul class="inputs">
         {#each s.inputs as i (i.id)}
@@ -112,18 +178,52 @@
   }
   .score {
     margin-bottom: 1.2rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--tone);
-    border-radius: 10px;
-    background: var(--panel);
   }
-  .head {
+  .hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 15rem);
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+  .ring {
+    position: relative;
+    width: 8.5rem;
+    height: 8.5rem;
+  }
+  .ring svg {
+    width: 100%;
+    height: 100%;
+  }
+  .ring circle {
+    fill: none;
+    stroke-width: 10;
+  }
+  .ring .track {
+    stroke: var(--gauge-track);
+  }
+  .ring .arc {
+    stroke: var(--tone);
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tone) 45%, transparent));
+    transition: stroke-dasharray var(--dur-3) var(--ease-out);
+  }
+  .ring .in {
+    position: absolute;
+    inset: 0;
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.6rem 1.5rem;
+    align-items: baseline;
+    justify-content: center;
+    padding-top: 2.6rem;
+    gap: 0.1rem;
+  }
+  .ring b {
+    font-family: var(--font-num);
+    font-size: 2.4rem;
+    line-height: 1;
+  }
+  .ring small {
+    color: var(--muted);
+    font-size: 0.8rem;
   }
   h2 {
     margin: 0;
@@ -134,26 +234,22 @@
   }
   .value {
     display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin: 0.2rem 0 0;
-  }
-  .value b {
-    font-family: var(--font-num);
-    font-size: 2.4rem;
-    line-height: 1;
-  }
-  .value .of {
-    color: var(--muted);
-    font-size: 0.9rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.35rem 0 0;
   }
   .value .band {
-    margin-left: 0.5rem;
-    padding: 0.05rem 0.5rem;
+    padding: 0.1rem 0.6rem;
     border: 1px solid var(--tone);
     border-radius: 999px;
-    font-size: 0.8rem;
+    color: var(--text);
+    font-size: 1rem;
     font-weight: 600;
+  }
+  .trend-word {
+    color: var(--muted);
+    font-size: 0.82rem;
   }
   .value.none {
     font-size: 1.05rem;
@@ -165,7 +261,68 @@
     font-size: 0.76rem;
   }
   .about {
-    margin-top: 0.6rem;
+    margin-top: 0.5rem;
+  }
+  /* How to raise it (3.0). */
+  .raise {
+    margin-top: 1.1rem;
+  }
+  h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.95rem;
+  }
+  .tips {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 14px;
+    background: var(--group-bg);
+    list-style: none;
+  }
+  .tip {
+    display: grid;
+    grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    padding: 0.75rem 0.95rem;
+  }
+  .tip + .tip {
+    border-top: 1px solid var(--glass-line, var(--line));
+  }
+  .points {
+    display: grid;
+    place-items: center;
+    height: 2.2rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    color: var(--ok);
+    font-family: var(--font-num);
+    font-weight: 700;
+  }
+  .tip-words p {
+    margin: 0.2rem 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+  .go {
+    white-space: nowrap;
+  }
+  @media (max-width: 720px) {
+    .hero {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .trend {
+      grid-column: 1 / -1;
+    }
+    .tip {
+      grid-template-columns: 3.2rem minmax(0, 1fr);
+    }
+    .go {
+      grid-column: 2;
+      justify-self: start;
+    }
   }
   .trend {
     flex: 0 1 15rem;

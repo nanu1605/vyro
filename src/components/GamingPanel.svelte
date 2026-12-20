@@ -6,14 +6,16 @@
   import Meter from './Meter.svelte';
   import FrameTimeGraph from './FrameTimeGraph.svelte';
   import LoadState from './LoadState.svelte';
-  import GameProfiles from './GameProfiles.svelte';
-  import { fmt, fmtDateTime, fmtDuration, NA } from '../format';
-  import { newRule, pollLabel, ruleFor, withRule } from '../games';
+  import GameSheet from './gaming/GameSheet.svelte';
+  import SessionsSheet from './gaming/SessionsSheet.svelte';
+  import SessionTable from './gaming/SessionTable.svelte';
+  import Dropdown from './Dropdown.svelte';
+  import { fmt, fmtDate, fmtDuration, NA } from '../format';
+  import { byGame, gameRows, newRule, pollLabel, ruleFor, withRule, type GameRow } from '../games';
   import { getGameSessions, keepProfile } from '../ipc';
   import { fmtTemp, game as automation, prefs, profiles, savePrefs } from '../prefs.svelte';
   import type { Profile } from '../types';
   import type { BackendStatus, Bound, GameSession, SensorSnapshot } from '../types';
-  import { scrollable } from '../scrollable';
 
   interface Props {
     snap: SensorSnapshot | null;
@@ -80,7 +82,7 @@
     }
   }
   // Session replay (P15): opens in place of the tab (its code loads on first use); closing it
-  // returns focus to its row.
+  // returns focus to its row, or to the tab's recent sessions.
   let replay = $state<number | null>(null);
   const loadReplay = () => import('./SessionReplay.svelte');
   let list = $state<HTMLElement | null>(null);
@@ -88,8 +90,40 @@
     const id = replay;
     replay = null;
     await tick();
-    list?.querySelector<HTMLButtonElement>(`[data-replay="${id}"]`)?.focus();
+    (list?.querySelector<HTMLButtonElement>(`[data-replay="${id}"]`) ?? list?.querySelector<HTMLButtonElement>('button'))?.focus();
   }
+
+  // Your games and their windows (3.0): a card per game, from its sessions and its settings.
+  const RECENT = 5;
+  const playingExe = $derived(auto?.game ? (game?.app ?? auto.game) : null);
+  const stats = $derived(byGame(sessions ?? []));
+  const games = $derived.by(() => {
+    const rows = gameRows(prefs.games, sessions ?? [], playingExe, 60);
+    const of = new Map(stats.map((g) => [g.exe, g]));
+    return rows.map((row) => ({ row, stats: of.get(row.exe) ?? null }));
+  });
+  let opened = $state<{ row: GameRow; from: { x: number; y: number } } | null>(null);
+  let allFrom = $state<{ x: number; y: number } | null>(null);
+  const middle = (e: MouseEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  /** A replay from a window: the window goes, the replay opens in place of the tab. */
+  function replayFrom(id: number): void {
+    opened = null;
+    allFrom = null;
+    replay = id;
+  }
+  /** A sparkline of a game's recent average FPS, in a 64 × 20 box. */
+  function spark(values: number[]): string {
+    if (values.length < 2) return '';
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    const span = hi - lo || 1;
+    return values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * 64).toFixed(1)} ${(18 - ((v - lo) / span) * 16).toFixed(1)}`).join(' ');
+  }
+  const nameOfProfile = (row: GameRow) =>
+    row.rule.ignore ? 'Not a game' : row.rule.keep ? "Doesn't switch" : row.rule.profile ? `${nameOf(row.rule.profile)} profile` : null;
 
   function notAGame(exe: string): Promise<void> {
     const rule = ruleFor(prefs.games, exe) ?? newRule(exe, game?.app ?? exe);
@@ -256,63 +290,99 @@
     </div>
   {/if}
 
-  <div class="profiles">
-    <GameProfiles {sessions} playing={auto?.game ? (game?.app ?? auto.game) : null} />
-  </div>
-
-  <h2 class="section on-page">Sessions</h2>
   {#if error || !sessions}
     <LoadState what="game sessions" {error} loading={!sessions} retry={load} />
-  {:else if sessions.length === 0}
-    <p class="note">Games you play for at least 30 seconds are listed here with their frame rates and temperatures, and a replay of each.</p>
   {:else}
-    <div class="table-wrap panel" bind:this={list} use:scrollable role="region" aria-label="Game sessions">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Game</th>
-            <th scope="col">Played</th>
-            <th scope="col" class="num">Avg FPS</th>
-            <th scope="col" class="num">1% low</th>
-            <th scope="col" class="num extra">0.1% low</th>
-            <th scope="col" class="extra">Limited by</th>
-            <th scope="col" class="num temps">CPU max</th>
-            <th scope="col" class="num temps">GPU max</th>
-            <th scope="col"><span class="sr-only">Replay</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each sessions as s (s.id || s.started + s.app)}
-            <tr>
-              <td><b>{s.app}</b><small>{s.runtime ?? ''}</small></td>
-              <td>{fmtDateTime(s.started)}<small>{fmtDuration(s.secs)}</small></td>
-              <td class="num">{fmt(s.avgFps)}</td>
-              <td class="num">{fmt(s.low1Fps)}</td>
-              <td class="num extra">{fmt(s.low01Fps)}</td>
-              <td class="extra">{s.bound ? BOUND[s.bound].title : NA}</td>
-              <td class="num temps">{fmtTemp(s.cpuTempMax) ?? NA}</td>
-              <td class="num temps">{fmtTemp(s.gpuTempMax) ?? NA}</td>
-              <td>
-                {#if s.hasTimeline}
-                  <button
-                    type="button"
-                    class="replay"
-                    data-replay={s.id}
-                    aria-label="Replay {s.app}, {fmtDateTime(s.started)}"
-                    onclick={() => (replay = s.id)}>Replay</button
-                  >
+    <Card title="Your games" subtitle={games.length ? `${games.length} ${games.length === 1 ? 'game' : 'games'}` : null} id="game-library">
+      <div class="library-tools">
+        <span class="status">
+          {prefs.games.enabled ? 'Profiles switch for games.' : 'Switching profiles for games is off (Settings → Gaming and overlay).'}
+        </span>
+        {#if prefs.games.enabled}
+          <label class="fallback">
+            <span>Games without their own settings</span>
+            <Dropdown
+              value={prefs.games.defaultProfile ?? null}
+              options={[
+                ...profiles.list.map((p): { value: Profile | null; label: string } => ({ value: p.id, label: `${p.name} profile` })),
+                { value: null, label: 'Leave the profile as it is' },
+              ]}
+              onchange={(defaultProfile) => void savePrefs({ games: { ...prefs.games, defaultProfile } })}
+            />
+          </label>
+        {/if}
+      </div>
+      {#if games.length === 0}
+        <p class="note">Games you play for at least 30 seconds appear here, each with its time played, its frame rates and its own settings.</p>
+      {:else}
+        <ul class="games">
+          {#each games as g (g.row.exe)}
+            {@const playing = g.row.exe === playingExe?.toLowerCase()}
+            {@const profile = nameOfProfile(g.row)}
+            <li>
+              <button
+                type="button"
+                class="game"
+                class:ignored={g.row.rule.ignore}
+                aria-label="{g.row.name}: {g.stats ? `${fmtDuration(g.stats.secs)} played, ${g.stats.sessions} sessions` : 'not played yet'}{playing ? ', playing now' : ''}. Its settings and sessions"
+                onclick={(e) => (opened = { row: g.row, from: middle(e) })}
+              >
+                <span class="top">
+                  <b class="name">{g.row.name}</b>
+                  {#if playing}<span class="tag live">Playing</span>{/if}
+                </span>
+                {#if g.stats}
+                  <span class="fps">
+                    <span><b>{fmt(g.stats.avgFps)}</b> FPS</span>
+                    {#if g.stats.recentFps.length > 1}
+                      <svg viewBox="0 0 64 20" aria-hidden="true"><path d={spark(g.stats.recentFps)} /></svg>
+                    {/if}
+                  </span>
+                  <span class="meta">{fmtDuration(g.stats.secs)} · {g.stats.sessions} {g.stats.sessions === 1 ? 'session' : 'sessions'} · {fmtDate(g.stats.last)}</span>
                 {:else}
-                  <small>Summary only</small>
+                  <span class="meta">Not played yet</span>
                 {/if}
-              </td>
-            </tr>
+                {#if profile}<span class="tag">{profile}</span>{/if}
+              </button>
+            </li>
           {/each}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      {/if}
+    </Card>
+
+    <Card title="Recent sessions" subtitle={sessions.length ? null : 'None yet'} id="game-sessions">
+      {#if sessions.length === 0}
+        <p class="note">Games you play for at least 30 seconds are listed here with their frame rates and temperatures, and a replay of each.</p>
+      {:else}
+        <div bind:this={list}>
+          <SessionTable sessions={sessions.slice(0, RECENT)} label="Recent game sessions" onreplay={(id) => (replay = id)} />
+        </div>
+        {#if sessions.length > RECENT}
+          <div class="all">
+            <button type="button" onclick={(e) => (allFrom = middle(e))}>All sessions ({sessions.length})</button>
+          </div>
+        {/if}
+      {/if}
+    </Card>
   {/if}
 </section>
 {/if}
+
+{#if opened && sessions}
+  <GameSheet
+    row={games.find((g) => g.row.exe === opened?.row.exe)?.row ?? opened.row}
+    stats={stats.find((g) => g.exe === opened?.row.exe) ?? null}
+    {sessions}
+    playing={opened.row.exe === playingExe?.toLowerCase()}
+    from={opened.from}
+    onreplay={replayFrom}
+    onclosed={() => (opened = null)}
+  />
+{/if}
+{#if allFrom && sessions}
+  <SessionsSheet {sessions} from={allFrom} onreplay={replayFrom} onclosed={() => (allFrom = null)} />
+{/if}
+
 
 <style>
   .empty {
@@ -383,9 +453,6 @@
     flex-basis: 100%;
     color: var(--hot);
   }
-  .profiles {
-    margin-top: 1rem;
-  }
   .notice {
     margin: 0 0 0.9rem;
     padding: 0.55rem 0.85rem;
@@ -444,86 +511,121 @@
     color: var(--muted);
     font-size: 0.8rem;
   }
-  .section {
-    margin: 1.4rem 0 0.5rem;
-    color: var(--muted);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  /* Your games (3.0): a card per game, its window a click away. */
+  :global(#game-library),
+  :global(#game-sessions) {
+    margin-top: 1rem;
   }
-  .table-wrap {
-    position: relative;
-    overflow-x: auto;
-    padding: 0.4rem 0.6rem;
-    container-type: inline-size;
-  }
-  .replay {
-    padding: 0.2rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.78rem;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
+  .library-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.8rem;
     font-size: 0.82rem;
   }
-  th {
-    padding: 0.4rem 0.5rem;
+  .library-tools .status {
     color: var(--muted);
-    font-size: 0.72rem;
-    font-weight: 500;
-    text-align: left;
   }
-  td {
-    padding: 0.45rem 0.5rem;
-    border-top: 1px solid var(--line);
-    vertical-align: top;
+  .fallback {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
-  td small {
-    display: block;
-    color: var(--muted);
-    font-size: 0.72rem;
-  }
-  .num {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  /* Never wider than the window (2.0.2): as the table narrows, the temperatures step out first,
-     then the 0.1 % low and what held the frame rate back, as the Sensors table does. */
-  @container (max-width: 56rem) {
-    .temps {
-      display: none;
-    }
-  }
-  @container (max-width: 42rem) {
-    .extra {
-      display: none;
-    }
-  }
-  /* The narrowest window: closer cells, a size smaller. */
-  @container (max-width: 30rem) {
-    table {
-      font-size: 0.76rem;
-    }
-    th,
-    td {
-      padding-inline: 0.3rem;
-    }
-  }
-  .link {
+  .games {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.65rem;
+    margin: 0;
     padding: 0;
-    border: 0;
-    background: none;
+    list-style: none;
+  }
+  .game {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 16px;
+    background:
+      linear-gradient(180deg, var(--glass-sheen, transparent) 0, transparent 2.5rem),
+      color-mix(in srgb, var(--text) 4%, transparent);
+    box-shadow: inset 0 1px 0 var(--glass-rim-low, transparent);
     color: var(--text);
     font: inherit;
-    text-decoration: underline dotted var(--muted);
-    text-underline-offset: 3px;
+    text-align: left;
     cursor: pointer;
+    transition:
+      border-color var(--dur-2),
+      transform var(--dur-2) var(--ease-out);
+  }
+  .game:hover {
+    border-color: var(--accent-line);
+    transform: translateY(-2px);
+  }
+  .game.ignored {
+    opacity: 0.7;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .name {
+    overflow: hidden;
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .fps b {
+    font-family: var(--font-num);
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fps svg {
+    width: 4.5rem;
+    height: 1.3rem;
+    overflow: visible;
+  }
+  .fps path {
+    fill: none;
+    stroke: var(--accent-gpu-fill);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .meta {
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .tag {
+    justify-self: start;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .tag.live {
+    border-color: color-mix(in srgb, var(--accent-gpu) 55%, transparent);
+    color: var(--accent-gpu);
+  }
+  .all {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.6rem;
   }
 </style>

@@ -23,7 +23,7 @@
   import { edition, lockedSection, trialDays } from '../edition.svelte';
   import { closeSettingsSection, openSettingsGroup, openSettingsSection, settingsDialog } from '../settings-dialog.svelte';
   import { followRemote, remoteStatus } from '../remote-status.svelte';
-  import { GROUPS, PART_TITLES, group as groupOf, placeOf, proLine, remoteLine, searchSettings, startupLine, updatesLine, whereOf, type GroupId, type Setting } from '../settings-map';
+  import { GROUPS, PART_TITLES, group as groupOf, partOf, placeOf, proLine, remoteLine, searchSettings, startupLine, updatesLine, whereOf, type GroupId, type Setting } from '../settings-map';
   import { windowLook } from '../window-look.svelte';
   import { getAutostart, getSensorTree, pickProfile, setAutostart, type OverlayCorner, type OverlaySettings } from '../ipc';
   import { activeProfile, game, prefs, profiles, savePrefs } from '../prefs.svelte';
@@ -215,6 +215,24 @@
     pro: proLine(edition.e, trialDays(edition.e)) ?? groupOf('pro').blurb,
   });
 
+  // --- A window's parts (3.0): one at a time, the one a link or search names first. ---------------
+  let partPicked = $state<string | null>(null);
+  $effect(() => {
+    void settingsDialog.n;
+    partPicked = null;
+  });
+  const shownPart = $derived(open ? (partPicked ?? partOf(settingsDialog.at, open)) : null);
+  /** The part tabs' keys: Left/Right move and wrap, Home/End jump to the ends. */
+  function partKey(e: KeyboardEvent, parts: readonly string[]): void {
+    const i = parts.indexOf(shownPart ?? '');
+    const n = parts.length;
+    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    partPicked = parts[to]!;
+    queueMicrotask(() => document.getElementById(`part-tab-${parts[to]}`)?.focus());
+  }
+
   // --- Search. ------------------------------------------------------------------------------------
   let query = $state('');
   const found = $derived(searchSettings(query));
@@ -249,22 +267,21 @@
   const mode = $derived(MODES.find((m) => m.id === prefs.overlay.mode));
 </script>
 
-<!-- A setting turned on or off: its switch, its name and a line; "More" beside it when there is
-     more to say. -->
+<!-- A setting turned on or off (3.0, a row of its window's group): its name and a line, an (i)
+     when there is more to say, and its switch at the end of the row. -->
 {#snippet toggle(id: string, title: string, line: string | null, checked: boolean, onchange: (on: boolean) => void, more: string | undefined = undefined, disabled = false)}
-  <div class="row" {id}>
-    <label class="check">
-      <input
-        type="checkbox"
-        class="switch"
-        role="switch"
-        {checked}
-        {disabled}
-        onchange={(e) => onchange((e.currentTarget as HTMLInputElement).checked)}
-      />
-      <span>{title}{#if line}<small>{line}</small>{/if}</span>
-    </label>
+  <div class="row setting" {id}>
+    <label class="row-text" for="{id}-switch">{title}{#if line}<small>{line}</small>{/if}</label>
     {#if more}<More about={title}>{more}</More>{/if}
+    <input
+      id="{id}-switch"
+      type="checkbox"
+      class="switch"
+      role="switch"
+      {checked}
+      {disabled}
+      onchange={(e) => onchange((e.currentTarget as HTMLInputElement).checked)}
+    />
   </div>
 {/snippet}
 
@@ -344,7 +361,7 @@
       </fieldset>
       <fieldset id="set-glass">
         <legend>Glass</legend>
-        <label class="field slider" for="set-transparency">
+        <label class="field tslider" for="set-transparency">
           <span>Background transparency <b>{shownTransparency}%</b></span>
           <input
             id="set-transparency"
@@ -747,9 +764,31 @@
           <ProLocked compact title={open.title} onkey={() => openSettingsGroup('pro')} />
         </Card>
       {:else}
-        {#each open.parts as p (p)}
-          {@render part(p, open.parts.length > 1 ? 3 : 2)}
-        {/each}
+        {#if open.parts.length > 1 && shownPart}
+          <!-- One part at a time (3.0), chosen with a lens of glass; a setting found by search
+               opens on its own part. -->
+          <div class="segmented part-tabs" role="tablist" aria-label={open.title} use:lens>
+            {#each open.parts as p (p)}
+              <button
+                type="button"
+                role="tab"
+                id="part-tab-{p}"
+                aria-selected={shownPart === p}
+                aria-controls="part-panel"
+                tabindex={shownPart === p ? 0 : -1}
+                onclick={() => (partPicked = p)}
+                onkeydown={(e) => partKey(e, open.parts)}>{PART_TITLES[p] ?? p}</button
+              >
+            {/each}
+          </div>
+          <div class="part-panel" role="tabpanel" id="part-panel" aria-labelledby="part-tab-{shownPart}">
+            {@render part(shownPart, 3)}
+          </div>
+        {:else}
+          {#each open.parts as p (p)}
+            {@render part(p, 2)}
+          {/each}
+        {/if}
       {/if}
     </SettingsDialog>
   {/key}
@@ -874,6 +913,62 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.5rem;
     align-items: start;
+  }
+  /* A switch's row (3.0): words, the (i), the switch. */
+  .row.setting {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 0.6rem;
+  }
+  .row-text {
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+  .row-text small {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .row.setting .switch {
+    margin: 0;
+  }
+  /* Profiles and themes as cards to pick from (3.0). */
+  #set-profile,
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 0.5rem;
+  }
+  #set-profile .check,
+  .themes .check {
+    align-items: center;
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    transition:
+      border-color var(--dur-2),
+      background-color var(--dur-2);
+  }
+  #set-profile .check:hover,
+  .themes .check:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--glass-line, var(--line)));
+  }
+  #set-profile .check:has(input:checked),
+  .themes .check:has(input:checked) {
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+    box-shadow: inset 0 1px 0 var(--glass-rim, transparent);
+  }
+  #set-profile .check input,
+  .themes .check input {
+    margin-top: 0;
+  }
+  /* A window's parts (3.0): the switcher above the part shown. */
+  .part-tabs {
+    margin: 0.9rem 1rem 0;
   }
   .row > p {
     margin-bottom: 0.6rem;
@@ -1059,7 +1154,7 @@
     margin: -0.2rem 0 0.4rem 2.6rem;
     font-size: 0.82rem;
   }
-  .sub label:not(.check) {
+  .sub label:not(.check, .row-text) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1071,11 +1166,6 @@
   }
   fieldset + fieldset {
     margin-top: 0.6rem;
-  }
-  .themes {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-    column-gap: 0.75rem;
   }
   .swatch {
     display: inline-flex;
@@ -1114,21 +1204,21 @@
     height: 45%;
     margin-left: 30%;
   }
-  .slider {
+  .tslider {
     display: grid;
     gap: 0.3rem;
     margin-bottom: 0.6rem;
     font-size: 0.85rem;
   }
-  .slider b {
+  .tslider b {
     margin-left: 0.4rem;
     font-variant-numeric: tabular-nums;
   }
-  .slider small {
+  .tslider small {
     color: var(--muted);
     font-size: 0.78rem;
   }
-  .slider input {
+  .tslider input {
     width: 100%;
   }
   .sub-label {

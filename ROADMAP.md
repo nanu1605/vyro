@@ -7076,6 +7076,52 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       blurred under Frosted and sharp under Clear.
 - [x] Fixed on the way: the sidebar's group names were squeezed to nothing whenever the list of
       views was taller than the window (they now never shrink; the list scrolls).
+- [x] **CI**: run 50665263426 on 125ac32, every job green, the Windows build and its clean
+      install among them.
+
+### Phase 2: the views
+
+- [x] **Settings windows** (point 8): each setting is one row, its name and line on the left and
+      its switch or choice on the right, in rounded groups like a phone's settings. "More" opens
+      an (i) bubble over the rows instead of pushing them down. Windows with several parts show
+      one at a time, picked with a lens: Gaming and overlay (Profile · Games · Overlay) and
+      Startup and units (Startup · Units · Hidden sensors · Sensor service). A setting found by
+      search, or opened from elsewhere, opens on its own part. Profiles and themes are cards to
+      pick. Plain buttons are glass pills everywhere, none left in the browser's grey.
+- [x] **Gaming** (point 9): **Your games**, one card per game with its time played, sessions, the
+      average FPS of its last 5 with a sparkline, and its profile. A card opens the game's own
+      window: what it adds up to, its profile, fans, overlay and update rate (from the old Game
+      profiles table, now gone), **Not a game**, **Reset**, and its sessions 20 at a time.
+      **Recent sessions** shows the last 5; **All sessions (N)** opens a window with a game
+      filter, newest, longest or highest FPS first, 25 a page, each with Replay. `games.ts`
+      `byGame`, `pickSessions` and `pageOf` (tested).
+- [x] **Benchmark** (point 10): a run in "Runs on this PC" opens a window that grows from its row,
+      with the run's full results (the same cards as the latest run, the comparison, the setup,
+      the hardware changed between them) and **Delete this run**. The grow-from-the-click window
+      is now one for every use (`glass/Sheet.svelte`); Settings' windows are made with it too.
+- [x] **How to raise your score** (point 11): `score::tips` finds, for each part of an input under
+      100, the reading now, the reading formula v1 gives full marks at (from the same
+      breakpoints), and the points the whole score would gain with that part there and the rest
+      as it is. An input takes the worst of its parts, so a part gains only up to the next-worst;
+      the gain is the input's rise times its weight over the weights with data (tested, among them
+      the owner's screenshot: about +5 for free space on C:, +5 for clock sag, +1 for network
+      loss). The page ranks them by points and words each from the readings only, with a button
+      to the view that helps (Storage, Cooling, Network, Processes, Health). "The score uses the
+      past week, so it rises over days after a fix."
+- [x] **Insights** (point 12): the score in a ring with its band in words and its trend, the tips
+      under it, and what it is made of folded away.
+- [x] **Health** (point 12): a summary at the top (the verdict with its icon, and the counts of
+      OK, watch and problem parts, each with an icon), part cards with a status word and icon,
+      and below them one of Recent events, Diagnostics or Alerts at a time, picked with a lens.
+      Ctrl K, a toast or a link to Diagnostics or Alerts opens that part first.
+- [x] **Every other view** looked over in the new glass, over the preview's video picture: the
+      segmented controls carry the lens (phase 1), the buttons the glass pill.
+- [x] **The preview** has 36 more game sessions, constructed and summary only, so the lists page.
+- [x] **Locally**: core tests (1,012), clippy for Windows and Linux, the front end's types and
+      tests (341). The accessibility sweep, now also opening a game's window, all sessions and a
+      past run (each closed by Escape, the focus back where it was), Health's parts and the parts
+      of Settings' windows: 1,898 checks clean. Fixed on the way: the recent sessions table
+      scrolled sideways in a narrow window (its cells now wrap).
 
 ## Risks
 

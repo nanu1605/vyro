@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GAMES, effectiveFor, gameRows, newRule, withRule } from './games';
+import { byGame, DEFAULT_GAMES, effectiveFor, gameRows, newRule, pageOf, pickSessions, withRule } from './games';
 import type { GameSession, Profile } from './types';
 
 const POLL: Record<Profile, number> = { desktop: 1000, gaming: 2000, work: 2000, benchmark: 500, silent: 5000 };
@@ -45,5 +45,44 @@ describe('saved games', () => {
       ['recent.exe', false],
     ]);
     expect(rows[2]!.name).toBe('Recent.exe');
+  });
+});
+
+describe('the Gaming tab’s cards and session lists (3.0)', () => {
+  const session = (app: string, started: number, secs: number, avgFps: number | null): GameSession =>
+    ({ id: started, app, started, secs, avgFps, frames: 0, hasTimeline: true }) as unknown as GameSession;
+  const sessions = [
+    session('cs2.exe', 100, 600, 150),
+    session('RocketLeague.exe', 300, 60, 300),
+    session('CS2.exe', 500, 1200, 170),
+    session('cs2.exe', 400, 30, null),
+    session('cs2.exe', 200, 100, 160),
+  ];
+
+  it('sums each game’s sessions, the most recently played first', () => {
+    const games = byGame(sessions);
+    expect(games.map((g) => g.exe)).toEqual(['cs2.exe', 'rocketleague.exe']);
+    const cs = games[0]!;
+    expect([cs.name, cs.sessions, cs.secs, cs.last]).toEqual(['CS2.exe', 4, 1930, 500]);
+    // The newest measured sessions' FPS, oldest first; the unmeasured one left out.
+    expect(cs.recentFps).toEqual([150, 160, 170]);
+    expect(cs.avgFps).toBe(160);
+    expect(byGame(sessions, 2)[0]!.recentFps).toEqual([160, 170]);
+    expect(byGame([])).toEqual([]);
+  });
+
+  it('lists one game’s sessions or all, in the order asked', () => {
+    expect(pickSessions(sessions, null, 'newest').map((s) => s.started)).toEqual([500, 400, 300, 200, 100]);
+    expect(pickSessions(sessions, 'cs2.exe', 'longest').map((s) => s.started)).toEqual([500, 100, 200, 400]);
+    // Unmeasured last.
+    expect(pickSessions(sessions, null, 'fps').map((s) => s.started)).toEqual([300, 500, 200, 100, 400]);
+  });
+
+  it('pages a list, keeping the page asked within it', () => {
+    const items = Array.from({ length: 52 }, (_, i) => i);
+    expect(pageOf(items, 0, 25)).toEqual({ items: items.slice(0, 25), page: 0, pages: 3 });
+    expect(pageOf(items, 2, 25).items).toEqual([50, 51]);
+    expect(pageOf(items, 9, 25).page).toBe(2);
+    expect(pageOf([], 0, 25)).toEqual({ items: [], page: 0, pages: 1 });
   });
 });

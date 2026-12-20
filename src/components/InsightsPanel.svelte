@@ -15,6 +15,7 @@
   } from '../insights';
   import { prefs, tempText } from '../prefs.svelte';
   import type { Basis, Cause, Insights } from '../types';
+  import type { Tab } from '../nav';
 
   interface Props {
     active: boolean;
@@ -22,8 +23,10 @@
     fresh?: string[];
     /** Opens a sensor in History at a moment. */
     onhistory?: (id: string, at: number | null) => void;
+    /** Opens a view (a score suggestion's). */
+    onselect?: (t: Tab) => void;
   }
-  let { active, fresh = [], onhistory }: Props = $props();
+  let { active, fresh = [], onhistory, onselect }: Props = $props();
 
   // Findings compare the past week with the last hours; once a minute is plenty.
   let data = $state.raw<Insights | null>(null);
@@ -82,7 +85,7 @@
 {/snippet}
 
 <section class="panel">
-  <ScoreCard {active} />
+  <ScoreCard {active} {onselect} />
   <div class="top">
     <p class="summary tone-{warn.length ? 'warn' : data ? 'ok' : 'unknown'}">
       <span class="dot" aria-hidden="true"></span>

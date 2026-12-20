@@ -74,6 +74,7 @@ mod tests {
             coverage: 1.0,
             window_secs: WINDOW_SECS,
             inputs: Vec::new(),
+            tips: Vec::new(),
         }
     }
 

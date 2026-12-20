@@ -123,6 +123,14 @@ export function placeOf(id: string): Place | null {
   return null;
 }
 
+/** The part of a group's window showing `at` (a part, or a setting's row), else its first (3.0:
+ * a window with several parts shows one at a time). */
+export function partOf(at: string | null, g: Group): string {
+  if (at && g.parts.includes(at)) return at;
+  const s = SETTINGS.find((x) => x.id === at);
+  return s && g.parts.includes(s.part) ? s.part : g.parts[0]!;
+}
+
 /** Remote's tab showing `at` (a setting's row), if it is on one. */
 export const tabOf = (at: string | null): RemoteTab | undefined => SETTINGS.find((s) => s.id === at)?.tab;
 

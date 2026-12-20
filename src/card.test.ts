@@ -12,7 +12,7 @@ const DRIVE_SERIAL = 'S5GXNX0T123456';
 const hw: HardwareId = { ...sampleHardware, board: { ...sampleHardware.board, serial: BOARD_SERIAL } };
 const drives: DriveInfo[] = sampleDrives.map((d) => ({ ...d, serial: DRIVE_SERIAL }));
 const os: OsInfo = { name: 'Windows 11 Pro', edition: 'Professional', displayVersion: '24H2', build: '26100.2033', installDate: 0, architecture: 'x64' };
-const score = { ts: 0, formula: 1, score: 91.6, band: 'excellent', coverage: 1, windowSecs: 604800, inputs: [] } as PerformanceScore;
+const score = { ts: 0, formula: 1, score: 91.6, band: 'excellent', coverage: 1, windowSecs: 604800, inputs: [], tips: [] } as unknown as PerformanceScore;
 
 const SIZE_IDS = Object.keys(SIZES) as CardSize[];
 const STYLE_IDS: CardStyle[] = ['full', 'minimal', 'transparent'];

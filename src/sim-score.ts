@@ -1,13 +1,24 @@
 // Browser preview of the Performance Score: the worked example of docs/performance-score.md
 // (reference PC) and a year of daily scores with a dip some months ago.
 
-import type { ScoreInput, ScorePart, ScorePoint, ScoreReport } from './types';
+import type { PartKind, ScoreInput, ScorePart, ScorePoint, ScoreReport, ScoreTip } from './types';
 
 const D = 86_400;
 
 const part = (label: string, value: number, unit: string, score: number, difference = false): ScorePart => ({
-  label, value, unit, difference, score,
+  label, value, unit, difference, score, kind: kindOf(label),
 });
+
+/** What each part measures, by its label (the core sets it as it makes the part). */
+function kindOf(label: string): PartKind {
+  const kinds: Array<[RegExp, PartKind]> = [
+    [/headroom/, 'headroom'], [/clock sag/, 'sag'], [/limited by heat/, 'throttle'], [/hotter/, 'hotter'],
+    [/fan speed/, 'fan'], [/drive health/, 'driveHealth'], [/SSD life/, 'ssdLife'], [/Free on/, 'freeSpace'],
+    [/RAM/, 'memory'], [/^Ping/, 'ping'], [/Lost replies/, 'loss'], [/shutdowns/, 'shutdowns'],
+    [/hardware errors/, 'hardwareErrors'], [/warnings/, 'warnings'],
+  ];
+  return kinds.find(([re]) => re.test(label))?.[1] ?? 'other';
+}
 const input = (id: ScoreInput['id'], weight: number, parts: ScorePart[], basis: ScoreInput['basis'] = 'measured'): ScoreInput => ({
   id, weight, basis, parts, missing: null, score: Math.min(...parts.map((p) => p.score)),
 });
@@ -40,10 +51,19 @@ export function simScoreHistory(now: number): ScorePoint[] {
   return out;
 }
 
+/** What the core's score/tips.rs works out for the parts under 100 above: the CPU's headroom
+ * (88 → the GPU's 97, weight 15 of 100) and lost replies (98 → 100, weight 5); the GPU's own
+ * headroom gains nothing while the CPU's is lower. */
+const TIPS: ScoreTip[] = [
+  { input: 'thermals', kind: 'headroom', label: 'CPU headroom under load', value: 17, unit: '°C', difference: true, score: 88, target: 25, points: 1.35 },
+  { input: 'network', kind: 'loss', label: 'Lost replies', value: 0.1, unit: '%', difference: false, score: 98, target: 0, points: 0.1 },
+  { input: 'thermals', kind: 'headroom', label: 'GPU #0 headroom under load', value: 23, unit: '°C', difference: true, score: 97, target: 25, points: 0 },
+];
+
 export function simScore(): ScoreReport {
   const now = Math.floor(Date.now() / 1000);
   return {
-    latest: { ts: now, formula: 1, score: 98, band: 'excellent', coverage: 1, windowSecs: 7 * D, inputs: INPUTS },
+    latest: { ts: now, formula: 1, score: 98, band: 'excellent', coverage: 1, windowSecs: 7 * D, inputs: INPUTS, tips: TIPS },
     history: simScoreHistory(now - D),
   };
 }

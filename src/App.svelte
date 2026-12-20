@@ -33,6 +33,7 @@
   import { applyLook, applySeeThrough, savedLook, uiState } from './themes';
   import { followLiveAccent, liveFor } from './accent-live.svelte';
   import { refract } from './glass';
+  import { healthPart, partOfSection } from './health-part.svelte';
   import { loadWindowLook, windowLook } from './window-look.svelte';
   import { isTab, view, VIEWS, type Tab } from './nav';
   import Sidebar, { type Dot } from './components/shell/Sidebar.svelte';
@@ -264,6 +265,9 @@
    * cards settle (2.0.3, `reveal`). A Settings section opens in its own window instead (2.5). */
   function openSection(t: Tab, id: string): void {
     select(t);
+    // Health shows one part at a time (3.0): the one holding the section first.
+    const part = t === 'health' ? partOfSection(id) : null;
+    if (part) healthPart.shown = part;
     if (t === 'settings') openSettingsSection(id);
     else reveal(id);
   }
@@ -593,7 +597,7 @@
 
       {#if visited.insights && !locked('insights')}
         <div id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" hidden={tab !== 'insights'}>
-          <InsightsPanel active={tab === 'insights'} fresh={insightsFresh} onhistory={openHistory} />
+          <InsightsPanel active={tab === 'insights'} fresh={insightsFresh} onhistory={openHistory} onselect={openView} />
         </div>
       {/if}
 

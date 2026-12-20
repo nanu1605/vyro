@@ -1,8 +1,10 @@
 <script lang="ts">
-  // The rest of what a setting does (2.5, Settings' shorter text): its one line shows, and this
-  // small "More" opens the longer word under it. It sits beside the setting's label, never in it,
-  // so opening it never flips the switch.
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  // The rest of what a setting does (2.5; an (i) since 3.0): its one line shows, and this small
+  // button opens the longer word in a pane of glass beside it, over the page, so nothing below
+  // moves (the owner, 2026-12-20, on Settings: "the content inside doesn't look user-friendly").
+  // It sits beside the setting's label, never in it, so opening it never flips the switch. A
+  // click elsewhere, Escape or the button again closes it.
+  import Info from '@lucide/svelte/icons/info';
   import type { Snippet } from 'svelte';
 
   interface Props {
@@ -13,51 +15,84 @@
   let { about, children }: Props = $props();
   const id = $props.id();
   let open = $state(false);
+  let button = $state<HTMLButtonElement | undefined>();
+  let pane = $state<HTMLElement | undefined>();
+
+  /** Beside the button: below it, or above when there is no room below; inside the window. */
+  function place(): void {
+    if (!button || !pane) return;
+    const b = button.getBoundingClientRect();
+    const w = Math.min(pane.offsetWidth || 320, innerWidth - 16);
+    const h = pane.offsetHeight;
+    const left = Math.min(Math.max(8, b.right - w), innerWidth - w - 8);
+    const below = b.bottom + 6;
+    const top = below + h > innerHeight - 8 && b.top - 6 - h > 8 ? b.top - 6 - h : below;
+    pane.style.left = `${left}px`;
+    pane.style.top = `${top}px`;
+  }
+
+  function toggled(e: Event): void {
+    open = (e as ToggleEvent).newState === 'open';
+    if (open) place();
+  }
 </script>
 
 <button
   type="button"
   class="more-toggle"
+  bind:this={button}
   aria-expanded={open}
   aria-controls={id}
-  aria-label="{open ? 'Less' : 'More'} about {about}"
-  onclick={() => (open = !open)}
+  aria-label="More about {about}"
+  title="More about {about}"
+  popovertarget={id}
 >
-  {open ? 'Less' : 'More'}<ChevronDown size={13} aria-hidden="true" />
+  <Info size={15} aria-hidden="true" />
 </button>
-<p {id} class="more-text" hidden={!open}>{@render children()}</p>
+<div {id} class="more-text glass-float" popover="auto" bind:this={pane} ontoggle={toggled}>{@render children()}</div>
 
 <style>
   .more-toggle {
-    display: inline-flex;
-    align-items: center;
-    align-self: start;
-    gap: 0.15rem;
-    margin-top: 0.1rem;
-    padding: 0.1rem 0.45rem;
+    display: inline-grid;
+    flex: none;
+    align-self: center;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 50%;
     background: transparent;
     color: var(--muted);
-    font-size: 0.74rem;
-    white-space: nowrap;
     cursor: pointer;
   }
-  .more-toggle:hover {
-    border-color: var(--line);
+  .more-toggle:hover,
+  .more-toggle[aria-expanded='true'] {
+    border-color: var(--glass-line, var(--line));
+    background: color-mix(in srgb, var(--text) 7%, transparent);
     color: var(--text);
   }
-  .more-toggle[aria-expanded='true'] :global(svg) {
-    transform: rotate(180deg);
-  }
   .more-text {
-    grid-column: 1 / -1;
-    margin: -0.3rem 0 0.7rem var(--more-indent, 2.6rem);
-    color: var(--muted);
-    font-size: 0.76rem;
-    line-height: 1.45;
+    position: fixed;
+    inset: auto;
+    width: min(22rem, calc(100vw - 1rem));
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    box-shadow: 0 18px 40px -16px rgb(0 0 0 / 55%);
   }
-  .more-text[hidden] {
-    display: none;
+  .more-text:popover-open {
+    animation: more-in var(--dur-2) var(--ease-out);
+  }
+  @keyframes more-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
   }
 </style>

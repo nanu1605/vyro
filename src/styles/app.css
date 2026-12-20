@@ -67,18 +67,61 @@ dialog[open]::backdrop {
     var(--glass-light),
     0 28px 64px -24px rgb(0 0 0 / 55%);
 }
-/* A section in its window is one pane: the card inside takes no second one. */
-:root[data-glass='on'] dialog .panel {
+/* A section in its window is one pane: the card inside takes no second one, nor a card's hover
+   edge. */
+:root[data-glass='on'] dialog .panel,
+:root[data-glass='on'] dialog .panel:hover {
   border-color: transparent;
   background: none;
   box-shadow: none;
 }
 
+/* Settings windows (3.0; the owner, 2026-12-20: "the content inside doesn't look
+   user-friendly"): each part's settings as one rounded group of rows divided by fine lines, as a
+   phone's settings are, and a note right after a group as its footnote. */
+dialog.section .panel > :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden']) {
+  margin: 0;
+  padding: 0.8rem 0.95rem;
+  background: var(--group-bg);
+}
+dialog.section .panel > :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden'])
+  + :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden']) {
+  border-top: 1px solid var(--glass-line, var(--line));
+}
+dialog.section .panel > :is(header, p) + :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden']) {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+dialog.section
+  .panel
+  > :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden']):not(
+    :has(+ :is(.row, .field, fieldset, details.adv, .sub, .actions, .upd, .overlay-grid, [id='set-hidden']))
+  ) {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+/* A setting's options under it: one step in. */
+dialog.section .panel > .sub {
+  padding-left: 2.2rem;
+}
+dialog.section .panel > p.note {
+  margin: 0.45rem 0.95rem 0.2rem;
+}
+dialog.section .panel > p.note + :is(.row, .field, fieldset) {
+  margin-top: 0.6rem;
+}
+
 /* Plain buttons share one look; components that style their own keep theirs (any class
-   selector outranks these). */
+   selector outranks these). Since 3.0 that look is a pill of glass, not the browser's grey. */
 :where(button):not([role='tab']) {
-  border-radius: 8px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--glass-line, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
   font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
   transition:
     border-color var(--dur-2),
     background-color var(--dur-2),
@@ -87,6 +130,14 @@ dialog[open]::backdrop {
 }
 :where(button):not([role='tab']):not(:disabled):active {
   transform: translateY(1px);
+}
+
+:where(button):not([role='tab']):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-line, var(--line)));
+}
+:where(button):not([role='tab']):disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 /* On/off settings as switches: a checkbox with role="switch" and this class. */

@@ -11,6 +11,9 @@
 pub mod measure;
 #[cfg(test)]
 mod tests;
+pub mod tips;
+
+pub use tips::ScoreTip;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -97,6 +100,44 @@ impl ScoreBand {
     }
 }
 
+/// What a part of an input measures (3.0: the score's suggestions, `tips`, go by it).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PartKind {
+    /// Degrees left below a device's limit under load.
+    Headroom,
+    /// A device's clock sag over long full load.
+    Sag,
+    /// Loaded time limited by heat or current.
+    Throttle,
+    /// The CPU hotter than usual for the load.
+    Hotter,
+    /// The CPU fan's speed against its usual.
+    Fan,
+    /// The worst drive's health.
+    DriveHealth,
+    /// The worst SSD's life left.
+    SsdLife,
+    /// Free space on the system drive.
+    FreeSpace,
+    /// RAM in use.
+    Memory,
+    /// Ping's round trip.
+    Ping,
+    /// Lost ping replies.
+    Loss,
+    /// Unexpected shutdowns.
+    Shutdowns,
+    /// Hardware errors.
+    HardwareErrors,
+    /// Insights' warnings.
+    Warnings,
+    /// A result kept before 3.0, which did not say.
+    #[default]
+    Other,
+}
+
 /// One measured value behind an input's sub-score.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -111,6 +152,9 @@ pub struct ScorePart {
     pub difference: bool,
     /// This part's 0–100 score; the input takes the worst of its parts.
     pub score: f64,
+    /// What it measures (3.0).
+    #[serde(default)]
+    pub kind: PartKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -140,6 +184,9 @@ pub struct PerformanceScore {
     pub coverage: f64,
     pub window_secs: i64,
     pub inputs: Vec<ScoreInput>,
+    /// What would raise the score, most points first (3.0, `tips`).
+    #[serde(default)]
+    pub tips: Vec<ScoreTip>,
 }
 
 /// One stored daily result, for the trend.
@@ -295,6 +342,7 @@ pub mod curves {
 }
 
 fn part(
+    kind: PartKind,
     label: impl Into<String>,
     value: f64,
     unit: &str,
@@ -307,6 +355,7 @@ fn part(
         unit: unit.into(),
         difference,
         score,
+        kind,
     }
 }
 
@@ -369,6 +418,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
             .map(|h| {
                 let room = h.limit_c - h.median_c;
                 part(
+                    PartKind::Headroom,
                     format!("{} headroom under load", h.device),
                     room,
                     "°C",
@@ -385,6 +435,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
             .iter()
             .map(|s| {
                 part(
+                    PartKind::Sag,
                     format!("{} clock sag over long full load", s.device),
                     s.pct,
                     "%",
@@ -401,6 +452,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
             .map(|share| {
                 let pct = share * 100.0;
                 part(
+                    PartKind::Throttle,
                     "Loaded time limited by heat or current",
                     pct,
                     "%",
@@ -426,7 +478,14 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
                     } else {
                         interp(&HOTTER, h)
                     };
-                    parts.push(part("CPU hotter than usual for the load", h, "°C", true, s));
+                    parts.push(part(
+                        PartKind::Hotter,
+                        "CPU hotter than usual for the load",
+                        h,
+                        "°C",
+                        true,
+                        s,
+                    ));
                 }
                 if let Some(r) = c.fan_ratio {
                     let pct = r * 100.0;
@@ -435,7 +494,14 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
                     } else {
                         interp(&FAN, pct)
                     };
-                    parts.push(part("CPU fan speed against usual", pct, "%", false, s));
+                    parts.push(part(
+                        PartKind::Fan,
+                        "CPU fan speed against usual",
+                        pct,
+                        "%",
+                        false,
+                        s,
+                    ));
                 }
                 parts
             })
@@ -454,13 +520,28 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
                         Status::Warn => (1.0, 50.0),
                         _ => (0.0, 100.0),
                     };
-                    parts.push(part("Worst drive health", v, "health", false, score));
+                    parts.push(part(
+                        PartKind::DriveHealth,
+                        "Worst drive health",
+                        v,
+                        "health",
+                        false,
+                        score,
+                    ));
                 }
                 if let Some(l) = s.life_pct {
-                    parts.push(part("SSD life left", l, "%", false, interp(&LIFE, l)));
+                    parts.push(part(
+                        PartKind::SsdLife,
+                        "SSD life left",
+                        l,
+                        "%",
+                        false,
+                        interp(&LIFE, l),
+                    ));
                 }
                 if let Some(f) = s.system_free_pct {
                     parts.push(part(
+                        PartKind::FreeSpace,
                         "Free on the system drive",
                         f,
                         "%",
@@ -478,6 +559,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
         m.memory_p95
             .map(|p| {
                 part(
+                    PartKind::Memory,
                     "RAM in use (95th percentile)",
                     p,
                     "%",
@@ -492,6 +574,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
     let mut net = Vec::new();
     if let Some(p) = m.ping_p95_ms {
         net.push(part(
+            PartKind::Ping,
             "Ping (95th percentile)",
             p,
             "ms",
@@ -500,7 +583,14 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
         ));
     }
     if let (Some(l), true) = (m.loss_pct, m.ping_p95_ms.is_some()) {
-        net.push(part("Lost replies", l, "%", false, interp(&LOSS, l)));
+        net.push(part(
+            PartKind::Loss,
+            "Lost replies",
+            l,
+            "%",
+            false,
+            interp(&LOSS, l),
+        ));
     }
     let network = input(
         ScoreInputId::Network,
@@ -513,6 +603,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
             .map(|c| {
                 vec![
                     part(
+                        PartKind::Shutdowns,
                         "Unexpected shutdowns (30 days)",
                         f64::from(c.shutdowns),
                         "",
@@ -520,6 +611,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
                         shutdown_score(c.shutdowns),
                     ),
                     part(
+                        PartKind::HardwareErrors,
                         if c.fatal > 0 {
                             "Fatal hardware errors (30 days)"
                         } else {
@@ -541,6 +633,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
             .as_ref()
             .map(|w| {
                 vec![part(
+                    PartKind::Warnings,
                     "Insights warnings now",
                     f64::from(u32::try_from(w.len()).unwrap_or(u32::MAX)),
                     "",
@@ -564,6 +657,7 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let score = (have > 0 && coverage >= MIN_COVERAGE - 1e-9)
         .then(|| (sum / f64::from(have)).round().clamp(0.0, 100.0) as u32);
+    let tips = tips::tips(&inputs);
     PerformanceScore {
         ts: now,
         formula: FORMULA_VERSION,
@@ -572,5 +666,6 @@ pub fn compute(m: &Measures, now: i64) -> PerformanceScore {
         coverage,
         window_secs: WINDOW_SECS,
         inputs,
+        tips,
     }
 }

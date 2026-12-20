@@ -575,8 +575,9 @@ async function sweepDialogs(browser, theme, width) {
   await page.reload();
   await page.waitForTimeout(1200);
 
-  // An alert rule open for editing.
+  // An alert rule open for editing: Health's Alerts part (3.0).
   await tab(page, 'Health');
+  await page.getByRole('tablist', { name: 'Health' }).getByRole('tab', { name: 'Alerts' }).click();
   const alerts = page.locator('section.alerts');
   await alerts.getByRole('button', { name: 'Edit' }).first().click();
   await page.waitForTimeout(300);
@@ -645,6 +646,7 @@ async function sweepDialogs(browser, theme, width) {
   // 2.6.5: a dropdown in a Settings window, which keeps the rest of the page out of reach: its
   // list opens inside it, and a click picks.
   const gaming = await openGroup(page, 'gaming');
+  await gaming.getByRole('tab', { name: 'Games', exact: true }).click();
   const games = gaming.getByRole('combobox', { name: 'Games without their own settings' });
   await games.click();
   const leave = gaming.getByRole('option', { name: 'Leave the profile as it is' });
@@ -835,7 +837,8 @@ async function sweepDashboard(browser, theme, width, shows = 'owner') {
   await page.waitForTimeout(1200);
   // The preview always runs a game, and its profile hides the detail cards: keep yours.
   await tab(page, 'Settings');
-  await openGroup(page, 'gaming');
+  const gaming = await openGroup(page, 'gaming');
+  await gaming.getByRole('tab', { name: 'Games', exact: true }).click();
   await page.getByRole('switch', { name: /^Switch profiles for games/ }).uncheck();
   await closeGroup(page);
   await tab(page, 'Dashboard');
@@ -1263,7 +1266,11 @@ async function sweepSettingsWindow(browser, theme) {
     if (await more.count()) {
       await more.click();
       checks++;
-      if ((await more.getAttribute('aria-expanded')) !== 'true' || !(await win.locator('.more-text:not([hidden])').count())) problem(where, '"More" did not open');
+      const shown = await win
+        .locator('.more-text:popover-open')
+        .waitFor({ timeout: 1500 })
+        .then(() => true, () => false);
+      if ((await more.getAttribute('aria-expanded')) !== 'true' || !shown) problem(where, '"More" did not open');
       await axe(page, `${where}, More`);
     }
     for (const adv of await win.locator('details.adv > summary').all()) await adv.click();
@@ -1306,6 +1313,108 @@ async function sweepSettingsWindow(browser, theme) {
 }
 
 // --- Settings' search (2.5): every setting found by its name, its window opened on it. ----------
+
+// --- The 3.0 windows and tabs. -----------------------------------------------------------------
+// A game's window (its settings and sessions), all sessions, a past benchmark run, Health's parts
+// and the parts inside a Settings window. Each window: axe, no sideways scroll, closed by Escape
+// with the focus back on what opened it.
+
+/** Opens the window `opener` opens, checks it, and closes it with Escape. Returns the window. */
+async function sheetChecks(page, where, opener, more = async () => {}) {
+  await opener.click();
+  const win = page.locator('dialog.sheet[open]');
+  await win.waitFor();
+  await page.waitForTimeout(500);
+  checks++;
+  const inside = await win.evaluate((d) => {
+    const r = d.getBoundingClientRect();
+    return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+  });
+  if (!inside) problem(where, 'the window reaches past the edge of the app');
+  await axe(page, where);
+  await noSidewaysScroll(page, where);
+  await more(win);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog.sheet[open]'));
+  await page.waitForTimeout(300);
+  checks++;
+  if (!(await opener.evaluate((b) => b === document.activeElement))) problem(where, 'the focus is not back on what opened it');
+}
+
+/** The tabs `tabs` (a role=tablist): each shows its panel once clicked; the arrows move along. */
+async function tabChecks(page, where, list) {
+  const tabs = list.getByRole('tab');
+  const names = (await tabs.allTextContents()).map((n) => n.trim());
+  checks++;
+  if (names.length < 2) problem(where, `only ${names.join(', ')}`);
+  for (const name of names) {
+    const t = list.getByRole('tab', { name, exact: true });
+    await t.click();
+    await page.waitForTimeout(400);
+    checks++;
+    if ((await t.getAttribute('aria-selected')) !== 'true') problem(where, `${name} not selected once clicked`);
+    await axe(page, `${where} · ${name}`);
+  }
+  await list.getByRole('tab', { name: names[0], exact: true }).click();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  checks++;
+  const now = await page.evaluate(() => document.activeElement?.textContent?.trim());
+  if (now !== names[1]) problem(where, `ArrowRight moved the focus to "${now}", not ${names[1]}`);
+}
+
+async function sweepSheets(browser, theme, width) {
+  const { ctx, page } = await open(browser, BASE, { width, theme });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  const at = `${theme} ${width}px`;
+  await tab(page, 'Gaming');
+  const game = page.locator('#game-library button.game').first();
+  checks++;
+  if (!(await game.count())) problem(`Gaming · ${at}`, 'no game cards');
+  else {
+    await sheetChecks(page, `A game's window · ${at}`, game, async (win) => {
+      // Its sessions page along, 20 at a time.
+      const next = win.getByRole('button', { name: /^Next/ });
+      if ((await next.count()) && (await next.isEnabled())) {
+        await next.click();
+        await page.waitForTimeout(200);
+        await axe(page, `A game's window, its next sessions · ${at}`);
+      }
+    });
+  }
+  const all = page.getByRole('button', { name: /^All sessions/ });
+  checks++;
+  if (!(await all.count())) problem(`Gaming · ${at}`, 'no "All sessions" button');
+  else {
+    await sheetChecks(page, `All sessions · ${at}`, all, async (win) => {
+      for (const order of await win.locator('[role=radiogroup] [role=radio], .segmented button').all()) {
+        await order.click();
+        await page.waitForTimeout(150);
+      }
+      await axe(page, `All sessions, ordered · ${at}`);
+    });
+  }
+  await tab(page, 'Benchmark');
+  const run = page.locator('table.runs button.link').first();
+  checks++;
+  if (!(await run.count())) problem(`Benchmark · ${at}`, 'no past runs to open');
+  else await sheetChecks(page, `A benchmark run · ${at}`, run);
+  await tab(page, 'Health');
+  await tabChecks(page, `Health's parts · ${at}`, page.getByRole('tablist', { name: 'Health' }));
+  await noSidewaysScroll(page, `Health · ${at}`);
+  // The windows with parts: each part shown alone.
+  await tab(page, 'Settings');
+  for (const id of ['gaming', 'general']) {
+    const win = await openGroup(page, id);
+    const list = win.locator('.part-tabs');
+    checks++;
+    if (!(await list.count())) problem(`Settings window · ${id} · ${at}`, 'no part tabs');
+    else await tabChecks(page, `Settings window · ${id}'s parts · ${at}`, list);
+    await closeGroup(page);
+  }
+  await ctx.close();
+}
 
 async function sweepSettingsSearch(browser) {
   const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
@@ -1685,6 +1794,7 @@ try {
     await sweepLinks(browser);
     for (const theme of THEMES) await sweepSettingsWindow(browser, theme);
     await sweepSettingsSearch(browser);
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepSheets(browser, theme, w)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);
