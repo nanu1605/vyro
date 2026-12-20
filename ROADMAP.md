@@ -7237,7 +7237,9 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       imported the app's `src/whatsnew.ts`, and the checkout could not load the app's TypeScript
       settings it names. The test now reads that file as text. Run 50683902530 on 873bbc1: every
       job green, the Windows build and the accessibility sweep among them.
-- [ ] **Deploy**: on the owner's go.
+- [ ] **Deploy**: with the 3.0 release (the owner, 2026-12-20: "Deploy with release 3.0
+      (Recommended)"), so the site never shows what the download does not have yet: the release
+      first, then the checkout deployed from `main`. Until then the current site stays.
 
 ## Risks
 
