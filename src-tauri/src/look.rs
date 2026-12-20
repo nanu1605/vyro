@@ -32,14 +32,57 @@ macro_rules! named {
     };
 }
 
-named!(Theme {
-    Midnight = "midnight",
-    Amoled = "amoled",
-    Cyber = "cyber",
-    Glass = "glass",
-    Minimal = "minimal",
-    Daylight = "daylight",
-});
+/// The theme (3.0): Dark, Light, or Auto, which follows Windows' app mode. The themes before 3.0
+/// read as the nearest: Daylight as Light, the dark ones (Midnight, AMOLED, Cyber, Glass,
+/// Minimal) as Dark; an unknown name as Dark.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", from = "String")]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+    Auto,
+}
+
+impl From<String> for Theme {
+    fn from(s: String) -> Self {
+        match s.as_str() {
+            "light" | "daylight" => Self::Light,
+            "auto" => Self::Auto,
+            _ => Self::Dark,
+        }
+    }
+}
+
+named!(
+    /// The glass behind a see-through window (3.0): Windows' Acrylic, frosted, or nothing, so the
+    /// apps behind show sharp.
+    GlassKind { Frosted = "frosted", Clear = "clear" }
+);
+
+named!(
+    /// Where the accent comes from (3.0): the colour picked, Windows' own accent colour, or the
+    /// window behind Clokrix. The picked colour stays the fallback of the other two.
+    AccentFrom { Pick = "pick", Windows = "windows", Behind = "behind" }
+);
+
+/// How see-through the window's background is, in %, at most (3.0); the page keeps its own
+/// colour at 100 minus this.
+pub const TRANSPARENCY_MAX: u8 = 80;
+/// The default: the apps behind show as moving colour, and text stays readable.
+pub const TRANSPARENCY_DEFAULT: u8 = 50;
+
+/// The background transparency as saved: a number, at most [`TRANSPARENCY_MAX`]; anything else
+/// is the default.
+pub fn transparency<'de, D>(d: D) -> Result<u8, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_u64().map_or(TRANSPARENCY_DEFAULT, |n| {
+        n.min(u64::from(TRANSPARENCY_MAX)) as u8
+    }))
+}
 
 /// `Theme`: the theme's own accent. `Custom`: any colour (1.3), kept as `#rrggbb` in lowercase;
 /// the page works out the shade text takes from it. An older version reads a colour as an
@@ -103,15 +146,22 @@ pub const OPENED_EVENT: &str = "window-opened";
 /// Asks the main window to show a view (a desktop widget's "Edit…" opens Widgets).
 pub const OPEN_VIEW_EVENT: &str = "open-view";
 
-/// The theme's page background (the same as `src/themes.ts`, checked by its tests).
-pub fn background(theme: Theme) -> (u8, u8, u8) {
+/// Dark or Light: Auto as Windows' app mode is now (`dark`).
+pub fn resolve(theme: Theme, dark: bool) -> Theme {
     match theme {
-        Theme::Midnight => (0x0a, 0x0d, 0x12),
-        Theme::Amoled => (0x00, 0x00, 0x00),
-        Theme::Cyber => (0x0a, 0x06, 0x14),
-        Theme::Glass => (0x0b, 0x12, 0x22),
-        Theme::Minimal => (0x16, 0x18, 0x1c),
-        Theme::Daylight => (0xee, 0xf1, 0xf5),
+        Theme::Auto if dark => Theme::Dark,
+        Theme::Auto => Theme::Light,
+        t => t,
+    }
+}
+
+/// The theme's page background (the same as `src/themes.ts`, checked by its tests); Auto as
+/// Windows' app mode is now (`dark`).
+pub fn background(theme: Theme, dark: bool) -> (u8, u8, u8) {
+    match resolve(theme, dark) {
+        Theme::Light => (0xee, 0xf1, 0xf5),
+        // Auto is never left after `resolve`.
+        Theme::Dark | Theme::Auto => (0x0a, 0x0d, 0x12),
     }
 }
 
@@ -126,28 +176,43 @@ fn windows_build() -> u32 {
     *BUILD.get_or_init(clokrix_core::sysinfo::windows_build)
 }
 
-/// The window is see-through, with Windows' Acrylic behind it (2.5): from build 22523, with
-/// Glass effects and Windows' Transparency effects on, and never on AMOLED, whose black stays
-/// black.
-pub fn see_through(build: u32, glass: bool, transparency: bool, theme: Theme) -> bool {
-    build >= ACRYLIC_BUILD && glass && transparency && theme != Theme::Amoled
+/// The window is see-through (2.5; always, from 3.0): from build 22523, while Windows' own
+/// Transparency effects are on. That switch is Windows' accessibility setting, not Clokrix's.
+pub fn see_through(build: u32, transparency: bool) -> bool {
+    build >= ACRYLIC_BUILD && transparency
 }
 
 /// The window's glass, as the page needs it (`window-look`, `window_look`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowLook {
-    /// Windows' Acrylic is behind a see-through window.
+    /// The window is see-through: Windows' Acrylic behind it, or nothing (Clear).
     pub see_through: bool,
-    /// Windows' own Transparency effects are on; off turns Clokrix's glass off too.
+    /// Windows' own Transparency effects are on; off makes Clokrix's surfaces solid.
     pub transparency: bool,
 }
 
 /// Emitted with the [`WindowLook`] when it changes.
 pub const WINDOW_LOOK_EVENT: &str = "window-look";
 
-/// The theme and look last put on the window.
-static LAST: Mutex<Option<(Theme, WindowLook)>> = Mutex::new(None);
+/// What was last put on the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Painted {
+    /// The theme chosen, and as shown (Auto resolved).
+    theme: Theme,
+    shown: Theme,
+    kind: GlassKind,
+    look: WindowLook,
+}
+
+impl Painted {
+    /// Windows' Acrylic is behind the window.
+    fn frosted(self) -> bool {
+        self.look.see_through && self.kind == GlassKind::Frosted
+    }
+}
+
+static LAST: Mutex<Option<Painted>> = Mutex::new(None);
 
 /// The main window, from `tauri.conf.json` (which leaves it to this): able to be see-through
 /// only where Windows has its own Acrylic, so a window on an older Windows is exactly 2.4's.
@@ -162,34 +227,54 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Paints the main window in the theme's background, with a title bar to match; see-through
-/// over Windows' Acrylic instead when [`see_through`] holds (2.5). Tells the page when that
-/// changes.
-pub fn paint(app: &AppHandle, theme: Theme, glass: bool) {
+/// when [`see_through`] holds (2.5), over Windows' Acrylic (Frosted) or over nothing (Clear,
+/// 3.0). Tells the page when that changes.
+pub fn paint(app: &AppHandle, theme: Theme, kind: GlassKind) {
     let transparency = clokrix_core::sysinfo::transparency_effects();
     let look = WindowLook {
-        see_through: see_through(windows_build(), glass, transparency, theme),
+        see_through: see_through(windows_build(), transparency),
         transparency,
     };
-    let before = clokrix_core::lock(&LAST).replace((theme, look));
-    // Nothing changed (another setting, or the window got focus again): nothing to do.
-    if before == Some((theme, look)) {
-        return;
-    }
-    let before = before.map(|(_, l)| l);
     let Some(w) = app.get_webview_window("main") else {
         return;
     };
+    let mut last = clokrix_core::lock(&LAST);
+    // Acrylic's tint follows the title bar's dark or light; Auto leaves both to Windows. Set
+    // first, so Auto reads Windows' own mode below, not the one set before.
+    if last.is_none_or(|l| l.theme != theme) {
+        let bar = match theme {
+            Theme::Light => Some(tauri::Theme::Light),
+            Theme::Dark => Some(tauri::Theme::Dark),
+            Theme::Auto => None,
+        };
+        if let Err(e) = w.set_theme(bar) {
+            log::debug!("title bar theme: {e}");
+        }
+    }
+    let dark = w.theme().map_or(true, |t| t != tauri::Theme::Light);
+    let now = Painted {
+        theme,
+        shown: resolve(theme, dark),
+        kind,
+        look,
+    };
+    let before = last.replace(now);
+    drop(last);
+    // Nothing changed (another setting, or the window got focus again): nothing to do.
+    if before == Some(now) {
+        return;
+    }
     // The effect only when it changes: none was there to start with.
-    if before.map_or(look.see_through, |b| b.see_through != look.see_through) {
-        let effects = look
-            .see_through
-            .then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+    let frosted = now.frosted();
+    if before.map_or(frosted, |b| b.frosted() != frosted) {
+        let effects = frosted.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
         if let Err(e) = w.set_effects(effects) {
             log::debug!("window effects: {e}");
         }
     }
-    // Clear behind a see-through page, so the Acrylic shows; else the theme's background.
-    let (r, g, b) = background(theme);
+    // Clear behind a see-through page, so the Acrylic or the desktop shows; else the theme's
+    // background.
+    let (r, g, b) = background(now.shown, dark);
     let colour = if look.see_through {
         Color(0, 0, 0, 0)
     } else {
@@ -198,29 +283,22 @@ pub fn paint(app: &AppHandle, theme: Theme, glass: bool) {
     if let Err(e) = w.set_background_color(Some(colour)) {
         log::debug!("window colour: {e}");
     }
-    // Acrylic's tint follows the title bar's dark or light.
-    let bar = if theme == Theme::Daylight {
-        tauri::Theme::Light
-    } else {
-        tauri::Theme::Dark
-    };
-    if let Err(e) = w.set_theme(Some(bar)) {
-        log::debug!("title bar theme: {e}");
-    }
-    if before != Some(look) {
+    if before.map(|b| b.look) != Some(look) {
         if let Err(e) = app.emit(WINDOW_LOOK_EVENT, look) {
             log::debug!("emit {WINDOW_LOOK_EVENT}: {e}");
         }
     }
 }
 
-/// Paints the window again from the settings, as Windows' Transparency effects may have
-/// changed (the window got focus).
+/// Paints the window again from the settings, as Windows' Transparency effects or its app mode
+/// may have changed (the window got focus, or Windows changed mode).
 pub fn refresh(app: &AppHandle) {
     if let Some(store) = app.try_state::<crate::tray::SettingsStore>() {
         let s = store.get();
-        paint(app, s.theme, s.glass);
+        paint(app, s.theme, s.glass_kind);
     }
+    // Windows' accent colour too (3.0), which the accent may follow.
+    crate::accent::recheck(app);
 }
 
 /// The window's glass now, for the page's first paint.
@@ -231,7 +309,7 @@ pub fn window_look() -> WindowLook {
             see_through: false,
             transparency: true,
         },
-        |(_, l)| l,
+        |p| p.look,
     )
 }
 
@@ -239,17 +317,15 @@ pub fn window_look() -> WindowLook {
 mod tests {
     use super::*;
 
-    /// 2.5: see-through only on a Windows with its own Acrylic, with both switches on, and
-    /// never on AMOLED.
+    /// 2.5, and always from 3.0: see-through only on a Windows with its own Acrylic, with its
+    /// Transparency effects on.
     #[test]
     fn the_window_is_see_through_only_where_it_should_be() {
-        assert!(!see_through(22_522, true, true, Theme::Midnight));
-        assert!(see_through(22_523, true, true, Theme::Midnight));
-        assert!(see_through(26_100, true, true, Theme::Daylight));
-        assert!(!see_through(26_100, false, true, Theme::Midnight));
-        assert!(!see_through(26_100, true, false, Theme::Glass));
-        assert!(!see_through(26_100, true, true, Theme::Amoled));
-        assert!(!see_through(0, true, true, Theme::Midnight));
+        assert!(!see_through(22_522, true));
+        assert!(see_through(22_523, true));
+        assert!(see_through(26_100, true));
+        assert!(!see_through(26_100, false));
+        assert!(!see_through(0, true));
         assert_eq!(
             serde_json::to_string(&WindowLook {
                 see_through: true,
@@ -260,25 +336,69 @@ mod tests {
         );
     }
 
+    /// 3.0: Dark, Light and Auto; the themes before read as the nearest, and Auto shows as
+    /// Windows' app mode.
+    #[test]
+    fn the_themes_before_3_0_read_as_dark_or_light() {
+        for (name, theme) in [
+            ("midnight", Theme::Dark),
+            ("amoled", Theme::Dark),
+            ("cyber", Theme::Dark),
+            ("glass", Theme::Dark),
+            ("minimal", Theme::Dark),
+            ("daylight", Theme::Light),
+            ("dark", Theme::Dark),
+            ("light", Theme::Light),
+            ("auto", Theme::Auto),
+        ] {
+            let t: Theme = serde_json::from_str(&format!("\"{name}\"")).unwrap();
+            assert_eq!(t, theme, "{name}");
+        }
+        assert_eq!(resolve(Theme::Auto, true), Theme::Dark);
+        assert_eq!(resolve(Theme::Auto, false), Theme::Light);
+        assert_eq!(resolve(Theme::Light, true), Theme::Light);
+        assert_eq!(
+            background(Theme::Auto, false),
+            background(Theme::Light, true)
+        );
+        assert_eq!(
+            background(Theme::Auto, true),
+            background(Theme::Dark, false)
+        );
+    }
+
+    /// 3.0: the transparency as saved, at most 80 %; anything else is the default.
+    #[test]
+    fn the_transparency_is_kept_in_range() {
+        #[derive(Deserialize)]
+        struct T(#[serde(deserialize_with = "transparency")] u8);
+        let read = |s: &str| serde_json::from_str::<T>(s).unwrap().0;
+        assert_eq!(read("0"), 0);
+        assert_eq!(read("35"), 35);
+        assert_eq!(read("80"), 80);
+        assert_eq!(read("200"), TRANSPARENCY_MAX);
+        assert_eq!(read("-5"), TRANSPARENCY_DEFAULT);
+        assert_eq!(read("\"lots\""), TRANSPARENCY_DEFAULT);
+        let k: GlassKind = serde_json::from_str("\"clear\"").unwrap();
+        assert_eq!(k, GlassKind::Clear);
+        let k: GlassKind = serde_json::from_str("\"misty\"").unwrap();
+        assert_eq!(k, GlassKind::Frosted);
+        let a: AccentFrom = serde_json::from_str("\"behind\"").unwrap();
+        assert_eq!(a, AccentFrom::Behind);
+        let a: AccentFrom = serde_json::from_str("\"wallpaper\"").unwrap();
+        assert_eq!(a, AccentFrom::Pick);
+    }
+
     #[test]
     fn unknown_names_fall_back() {
-        let t: Theme = serde_json::from_str("\"daylight\"").unwrap();
-        assert_eq!(t, Theme::Daylight);
         let t: Theme = serde_json::from_str("\"aurora\"").unwrap();
-        assert_eq!(t, Theme::Midnight);
+        assert_eq!(t, Theme::Dark);
         let a: Accent = serde_json::from_str("\"gold\"").unwrap();
         assert_eq!(a, Accent::Theme);
         let o: OpenOn = serde_json::from_str("\"last\"").unwrap();
         assert_eq!(o, OpenOn::Last);
         // Every name reads back as itself.
-        for t in [
-            Theme::Midnight,
-            Theme::Amoled,
-            Theme::Cyber,
-            Theme::Glass,
-            Theme::Minimal,
-            Theme::Daylight,
-        ] {
+        for t in [Theme::Dark, Theme::Light, Theme::Auto] {
             let json = serde_json::to_string(&t).unwrap();
             assert_eq!(serde_json::from_str::<Theme>(&json).unwrap(), t, "{json}");
         }

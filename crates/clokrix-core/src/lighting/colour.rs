@@ -52,15 +52,21 @@ impl Thumb {
     /// A BGRA picture (rows packed, 8-bit sRGB) made small: each cell the average of the pixels
     /// in it, in linear light, looking at every `step`th pixel each way.
     pub fn from_bgra(bgra: &[u8], width: u32, height: u32, step: usize) -> Self {
+        Self::from_bgra_rows(bgra, width, height, width as usize * 4, step)
+    }
+
+    /// The same, with each row starting `pitch` bytes after the one before (a texture read back
+    /// from the GPU, 3.0).
+    pub fn from_bgra_rows(bgra: &[u8], width: u32, height: u32, pitch: usize, step: usize) -> Self {
         let (w, h) = (width as usize, height as usize);
         let step = step.max(1);
         let lin = srgb_table();
         let mut sum = vec![[0.0f32; 3]; THUMB_W * THUMB_H];
         let mut n = vec![0u32; THUMB_W * THUMB_H];
-        if w > 0 && h > 0 && bgra.len() >= w * h * 4 {
+        if w > 0 && h > 0 && pitch >= w * 4 && bgra.len() >= pitch * (h - 1) + w * 4 {
             for y in (0..h).step_by(step) {
                 let cy = y * THUMB_H / h;
-                let row = &bgra[y * w * 4..(y + 1) * w * 4];
+                let row = &bgra[y * pitch..y * pitch + w * 4];
                 for x in (0..w).step_by(step) {
                     let i = cy * THUMB_W + x * THUMB_W / w;
                     let p = &row[x * 4..x * 4 + 3];

@@ -260,7 +260,7 @@
     <GameProfiles {sessions} playing={auto?.game ? (game?.app ?? auto.game) : null} />
   </div>
 
-  <h2 class="section">Sessions</h2>
+  <h2 class="section on-page">Sessions</h2>
   {#if error || !sessions}
     <LoadState what="game sessions" {error} loading={!sessions} retry={load} />
   {:else if sessions.length === 0}

@@ -31,6 +31,8 @@
   import { loadSeenKeys, markSeen, unseen } from './insights';
   import { loadPrefs, prefs, profileSpec, tempText } from './prefs.svelte';
   import { applyLook, applySeeThrough, savedLook, uiState } from './themes';
+  import { followLiveAccent, liveFor } from './accent-live.svelte';
+  import { refract } from './glass';
   import { loadWindowLook, windowLook } from './window-look.svelte';
   import { isTab, view, VIEWS, type Tab } from './nav';
   import Sidebar, { type Dot } from './components/shell/Sidebar.svelte';
@@ -95,21 +97,34 @@
    * far down as the one before it was (2.0.4); now one shows where it was left, at first its top. */
   const scrolled: Partial<Record<Tab, number>> = {};
 
+  /** The page can change views with a cross-fade of the view alone (3.0, glass.css). */
+  const crossFades = typeof document !== 'undefined' && 'startViewTransition' in document;
+
   function select(t: Tab): void {
-    if (t !== tab) {
-      scrolled[tab] = scrollY;
-      const top = scrolled[t] ?? 0;
-      // Once its panel shows.
-      void tick().then(() => scrollTo({ top, behavior: 'instant' }));
-    }
-    navigated = true;
-    tab = t;
-    visited[t] = true;
-    try {
-      localStorage.setItem('clokrix.tab', t);
-    } catch {
-      /* storage unavailable: tab just isn't remembered */
-    }
+    const change = () => {
+      if (t !== tab) {
+        scrolled[tab] = scrollY;
+        const top = scrolled[t] ?? 0;
+        // Once its panel shows.
+        void tick().then(() => scrollTo({ top, behavior: 'instant' }));
+      }
+      navigated = true;
+      tab = t;
+      visited[t] = true;
+      try {
+        localStorage.setItem('clokrix.tab', t);
+      } catch {
+        /* storage unavailable: tab just isn't remembered */
+      }
+    };
+    // The view fades out and the next rises in, while the sidebar's lens moves live; not with the
+    // profile's animation off or reduced, nor with Windows' reduced motion.
+    if (crossFades && t !== tab && spec.motion === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(() => {
+        change();
+        return tick();
+      });
+    } else change();
   }
 
   /** A view at its top, wherever it was left: what a link to it from another view shows (a strip,
@@ -146,10 +161,20 @@
   let pageHidden = $state(typeof document !== 'undefined' && document.hidden);
 
   // Theme and accent (P25), from the settings; the page state colours the header rail.
-  // Glass (2.5): the setting, unless Windows' own Transparency effects are off; the window is
-  // see-through only where the app made it so.
+  // Glass (2.5; always from 3.0): solid only while Windows' own Transparency effects are off; the
+  // window is see-through only where the app made it so. The accent may follow Windows' own or
+  // the window behind (3.0).
   $effect(() =>
-    applyLook({ theme: prefs.theme, accent: prefs.accent, openOn: prefs.openOn, glass: prefs.glass !== false && windowLook.transparency }),
+    applyLook({
+      theme: prefs.theme,
+      accent: prefs.accent,
+      openOn: prefs.openOn,
+      accentFrom: prefs.accentFrom,
+      glassKind: prefs.glassKind,
+      backgroundTransparency: prefs.backgroundTransparency,
+      live: liveFor(prefs.accentFrom),
+      glass: windowLook.transparency,
+    }),
   );
   $effect(() => applySeeThrough(windowLook.seeThrough));
   const pageState = $derived(uiState(snap));
@@ -303,9 +328,11 @@
   });
 
   onMount(() => {
+    if (crossFades) document.documentElement.classList.add('cross-fades');
     visited[tab] = true;
     void loadEdition();
     void loadWindowLook();
+    void followLiveAccent();
     loadPawnIo();
     void loadPrefs()
       .then(() => {
@@ -672,7 +699,7 @@
 
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.key)}
-      <button type="button" class="toast glass-float" onclick={() => openSection('health', 'alerts')}>
+      <button type="button" class="toast glass-float" use:refract={{ radius: 12 }} onclick={() => openSection('health', 'alerts')}>
         <b>{tempText(t.title)}</b>
         <span>{tempText(t.message)}</span>
       </button>
@@ -728,9 +755,12 @@
   }
   main {
     flex: 1;
+    /* Only the view is captured when it changes (glass.css). */
+    view-transition-name: view;
   }
-  /* A view comes in with a short rise (nothing with the profile's animation off). */
-  [role='tabpanel']:not([hidden]) {
+  /* A view comes in with a short rise (nothing with the profile's animation off), where the page
+     cannot cross-fade views (3.0). */
+  :global(:root:not(.cross-fades)) [role='tabpanel']:not([hidden]) {
     animation: view-in var(--dur-3) var(--ease-out);
   }
   @keyframes view-in {

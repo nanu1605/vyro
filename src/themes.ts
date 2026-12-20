@@ -1,11 +1,27 @@
 // Themes and accents (P25). Each theme is a set of CSS variables put on the page root, so every
 // view and canvas reads the same tokens; OK / warning / problem keep their meaning in every
 // theme and only change shade to keep contrast (themes.test.ts checks WCAG AA for each pair).
+//
+// 3.0: two themes, Dark and Light, and Auto, which follows the system's dark or light. The glass
+// is always on (only the system's own "less transparency" makes surfaces solid). Behind a
+// see-through window it is frosted (Windows' Acrylic) or clear, with the page's own colour at
+// 100 minus the background transparency the owner sets.
 
 import { contrast, isHex, readableOn, toLch, fromLch, over, parseColor } from './color';
 import type { SensorSnapshot } from './types';
 
-export type ThemeId = 'midnight' | 'amoled' | 'cyber' | 'glass' | 'minimal' | 'daylight';
+export type ThemeId = 'dark' | 'light';
+/** A theme as chosen: Auto follows the system's dark or light. */
+export type ThemeChoice = ThemeId | 'auto';
+/** The glass behind a see-through window: Windows' Acrylic, or nothing (the apps behind sharp). */
+export type GlassKind = 'frosted' | 'clear';
+/** Where the accent comes from: the colour picked, the system's accent colour, or the window
+ * behind Clokrix. The picked colour stays the fallback of the other two. */
+export type AccentFrom = 'pick' | 'windows' | 'behind';
+/** How see-through the window's background is, in %: at most, and by default (the apps behind
+ * show as moving colour, and text stays readable). The same as src-tauri/src/look.rs. */
+export const TRANSPARENCY_MAX = 80;
+export const TRANSPARENCY_DEFAULT = 50;
 /** `theme`: the theme's own accent. */
 export type AccentId = 'theme' | 'cyan' | 'blue' | 'violet' | 'magenta' | 'green';
 /** Any colour (1.3), as `#rrggbb`: fills show it as picked, text a shade that stays readable. */
@@ -38,7 +54,7 @@ export interface Palette {
   glow: [string, string];
   radius: string;
   shadow: string;
-  /** The glass (2.5), used while Glass effects are on. */
+  /** The glass (2.5; always on from 3.0). */
   glass: Glass;
 }
 
@@ -55,8 +71,6 @@ export interface Glass {
   bar: string;
   /** Layers over content, blurred: dialogs, Ctrl K, menus, toasts, the top bar. */
   float: string;
-  /** The window's own colour, in %, over Windows' Acrylic (the see-through window). */
-  base: number;
   /** Muted text and the problem colour a shade lighter (darker on a light theme) where the wash
    * is brighter than the theme's own page; the theme's own when absent. */
   muted?: string;
@@ -80,7 +94,8 @@ export interface Accent {
   light: [string, string];
 }
 
-const MIDNIGHT: Palette = {
+/** Dark (from 2.x's Midnight): a deep blue instrument panel under the glass. */
+const DARK: Palette = {
   bg: '#0a0d12',
   panel: '#10161e',
   panelEdge: '#1a2330',
@@ -104,191 +119,67 @@ const MIDNIGHT: Palette = {
     cardTop: 'rgb(20 28 42 / 62%)',
     bar: 'rgb(14 20 28 / 66%)',
     float: 'rgb(14 20 28 / 80%)',
-    base: 70,
     muted: '#a1aec0',
     hot: '#ff7f7f',
   },
 };
 
+/** Light (from 2.x's Daylight), for bright rooms. */
+const LIGHT: Palette = {
+  bg: '#eef1f5',
+  panel: '#ffffff',
+  panelEdge: '#e8edf3',
+  card: '#ffffff',
+  cardTop: '#f4f7fa',
+  line: '#d0d7e0',
+  text: '#17202b',
+  muted: '#535f70',
+  ok: '#15722f',
+  warn: '#8a5a00',
+  hot: '#c4232f',
+  gaugeTrack: '#e2e8f0',
+  gaugeTick: '#b4bfcc',
+  series: ['#8250df', '#bc4c00', '#bf3989', '#6f6300'],
+  glow: ['#dbe7f7', '#dff1e5'],
+  radius: '14px',
+  shadow: '0 8px 24px rgb(23 32 43 / 18%)',
+  // White frosted glass.
+  glass: {
+    aurora: ['#d4e4fa', '#d6f0e0', '#e8def8'],
+    card: 'rgb(255 255 255 / 66%)',
+    cardTop: 'rgb(255 255 255 / 74%)',
+    bar: 'rgb(255 255 255 / 55%)',
+    float: 'rgb(250 251 253 / 88%)',
+    muted: '#4a5566',
+    hot: '#b81f2b',
+  },
+};
+
+/** 3.0's two themes. Auto picks one of them by the system's dark or light ([`resolveTheme`]). */
 export const THEMES: readonly Theme[] = [
   {
-    id: 'midnight',
-    name: 'Midnight',
-    description: 'Deep blue instrument panel.',
+    id: 'dark',
+    name: 'Dark',
+    description: 'Deep blue glass.',
     light: false,
-    palette: MIDNIGHT,
+    palette: DARK,
     accent: ['#4cc9f0', '#7ee787'],
   },
   {
-    id: 'amoled',
-    name: 'AMOLED',
-    description: 'Pure black, no glow.',
-    light: false,
-    palette: {
-      ...MIDNIGHT,
-      bg: '#000000',
-      panel: '#050607',
-      panelEdge: '#121417',
-      card: '#050607',
-      cardTop: '#050607',
-      line: '#25282d',
-      text: '#f1f3f5',
-      muted: '#9aa0a9',
-      gaugeTrack: '#15171a',
-      gaugeTick: '#33373d',
-      glow: ['transparent', 'transparent'],
-      // Black stays black: no wash, and the window is not see-through.
-      glass: {
-        aurora: ['transparent', 'transparent', 'transparent'],
-        card: 'rgb(255 255 255 / 5%)',
-        cardTop: 'rgb(255 255 255 / 8%)',
-        bar: 'rgb(255 255 255 / 4%)',
-        float: 'rgb(14 15 17 / 82%)',
-        base: 100,
-      },
-    },
-    accent: ['#4cc9f0', '#7ee787'],
-  },
-  {
-    id: 'cyber',
-    name: 'Cyber',
-    description: 'Violet night with neon.',
-    light: false,
-    palette: {
-      ...MIDNIGHT,
-      bg: '#0a0614',
-      panel: '#120b22',
-      panelEdge: '#1e1338',
-      card: '#120b22',
-      cardTop: '#1e1338',
-      line: '#35225c',
-      text: '#f3ecff',
-      muted: '#a897cc',
-      ok: '#3ef0a0',
-      warn: '#ffd23f',
-      hot: '#ff6b6b',
-      gaugeTrack: '#1a1030',
-      gaugeTick: '#3d2a66',
-      series: ['#b388ff', '#ffb86b', '#7ee787', '#f1fa8c'],
-      glow: ['#2a0b3d', '#062a33'],
-      glass: {
-        aurora: ['#3d1260', '#06323d', '#4c1350'],
-        card: 'rgb(16 10 30 / 60%)',
-        cardTop: 'rgb(26 16 50 / 62%)',
-        bar: 'rgb(16 10 30 / 66%)',
-        float: 'rgb(16 10 30 / 80%)',
-        base: 70,
-        muted: '#b8a8da',
-        hot: '#ff8080',
-      },
-    },
-    accent: ['#29e7ff', '#f15bd8'],
-  },
-  {
-    id: 'glass',
-    name: 'Glass',
-    description: 'The clearest glass, over a blue-violet wash.',
-    light: false,
-    palette: {
-      ...MIDNIGHT,
-      bg: '#0b1222',
-      panel: '#131c30',
-      panelEdge: '#1d2942',
-      card: 'rgb(22 32 54 / 62%)',
-      cardTop: 'rgb(34 47 76 / 62%)',
-      line: '#2b3a58',
-      text: '#eef3fa',
-      muted: '#a3b3c9',
-      hot: '#ff7a7a',
-      gaugeTrack: 'rgb(255 255 255 / 8%)',
-      gaugeTick: 'rgb(255 255 255 / 22%)',
-      glow: ['#1d3b7a', '#4a1d66'],
-      radius: '16px',
-      glass: {
-        aurora: ['#173470', '#461a6c', '#0b3f50'],
-        card: 'rgb(20 30 52 / 52%)',
-        cardTop: 'rgb(30 42 70 / 54%)',
-        bar: 'rgb(20 30 52 / 56%)',
-        float: 'rgb(18 26 46 / 76%)',
-        base: 62,
-        muted: '#b3c1d4',
-        hot: '#ff9a9a',
-      },
-    },
-    accent: ['#5fd4f5', '#8eeb96'],
-  },
-  {
-    id: 'minimal',
-    name: 'Minimal',
-    description: 'Flat graphite, no gradients.',
-    light: false,
-    palette: {
-      ...MIDNIGHT,
-      bg: '#16181c',
-      panel: '#1c1f24',
-      panelEdge: '#262a31',
-      card: '#1c1f24',
-      cardTop: '#1c1f24',
-      line: '#30353d',
-      text: '#e8eaed',
-      muted: '#9ca3ad',
-      ok: '#6dd58c',
-      warn: '#f2c25c',
-      hot: '#f47a70',
-      gaugeTrack: '#262a31',
-      gaugeTick: '#3d434c',
-      glow: ['transparent', 'transparent'],
-      radius: '8px',
-      shadow: '0 6px 18px rgb(0 0 0 / 35%)',
-      // Neutral grey glass, no wash.
-      glass: {
-        aurora: ['transparent', 'transparent', 'transparent'],
-        card: 'rgb(34 37 43 / 60%)',
-        cardTop: 'rgb(34 37 43 / 60%)',
-        bar: 'rgb(28 31 36 / 60%)',
-        float: 'rgb(28 31 36 / 82%)',
-        base: 72,
-      },
-    },
-    accent: ['#8ab4f8', '#81c995'],
-  },
-  {
-    id: 'daylight',
-    name: 'Daylight',
-    description: 'Light, for bright rooms.',
+    id: 'light',
+    name: 'Light',
+    description: 'White frosted glass, for bright rooms.',
     light: true,
-    palette: {
-      bg: '#eef1f5',
-      panel: '#ffffff',
-      panelEdge: '#e8edf3',
-      card: '#ffffff',
-      cardTop: '#f4f7fa',
-      line: '#d0d7e0',
-      text: '#17202b',
-      muted: '#535f70',
-      ok: '#15722f',
-      warn: '#8a5a00',
-      hot: '#c4232f',
-      gaugeTrack: '#e2e8f0',
-      gaugeTick: '#b4bfcc',
-      series: ['#8250df', '#bc4c00', '#bf3989', '#6f6300'],
-      glow: ['#dbe7f7', '#dff1e5'],
-      radius: '14px',
-      shadow: '0 8px 24px rgb(23 32 43 / 18%)',
-      // White frosted glass.
-      glass: {
-        aurora: ['#d4e4fa', '#d6f0e0', '#e8def8'],
-        card: 'rgb(255 255 255 / 66%)',
-        cardTop: 'rgb(255 255 255 / 74%)',
-        bar: 'rgb(255 255 255 / 55%)',
-        float: 'rgb(250 251 253 / 88%)',
-        base: 72,
-        muted: '#4a5566',
-        hot: '#b81f2b',
-      },
-    },
+    palette: LIGHT,
     accent: ['#0b62c4', '#15722f'],
   },
+];
+
+/** The choices Appearance offers, Auto last. */
+export const THEME_CHOICES: ReadonlyArray<{ id: ThemeChoice; name: string; description: string }> = [
+  { id: 'dark', name: 'Dark', description: 'Deep blue glass.' },
+  { id: 'light', name: 'Light', description: 'White frosted glass, for bright rooms.' },
+  { id: 'auto', name: 'Auto', description: 'Dark or Light, as Windows is set.' },
 ];
 
 export const ACCENTS: readonly Accent[] = [
@@ -299,17 +190,47 @@ export const ACCENTS: readonly Accent[] = [
   { id: 'green', name: 'Green', dark: ['#7ee787', '#4cc9f0'], light: ['#15722f', '#0b5fbf'] },
 ];
 
-export const DEFAULT_THEME: ThemeId = 'midnight';
+export const DEFAULT_THEME: ThemeChoice = 'dark';
 export const DEFAULT_ACCENT: AccentId = 'theme';
 
-export const theme = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+/** A theme choice as saved, 2.x's names included: Daylight is Light, every other theme of
+ * before (Midnight, AMOLED, Cyber, Glass, Minimal) and anything unknown is Dark. The same as
+ * src-tauri/src/look.rs. */
+export function themeChoice(raw: unknown): ThemeChoice {
+  if (raw === 'auto') return 'auto';
+  return raw === 'light' || raw === 'daylight' ? 'light' : 'dark';
+}
+
+/** The system is in dark mode (dark when it cannot say). */
+export function systemDark(): boolean {
+  try {
+    return !matchMedia('(prefers-color-scheme: light)').matches;
+  } catch {
+    return true;
+  }
+}
+
+/** Dark or Light: Auto as the system is now (`dark`). */
+export function resolveTheme(choice: unknown, dark = systemDark()): ThemeId {
+  const c = themeChoice(choice);
+  return c === 'auto' ? (dark ? 'dark' : 'light') : c;
+}
+
+/** The theme for a choice (Auto resolved, older names read as the nearest). */
+export const theme = (id: unknown): Theme => THEMES.find((t) => t.id === resolveTheme(id)) ?? THEMES[0]!;
+
+/** A background transparency as saved: 0 to [`TRANSPARENCY_MAX`], else the default. */
+export function transparencyOf(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(TRANSPARENCY_MAX, Math.round(v)) : TRANSPARENCY_DEFAULT;
+}
 
 /** `#rrggbb` at `pct` % opacity, as `rgb(r g b / pct%)`. */
 export const alpha = (hex: string, pct: number): string => `rgb(${parseColor(hex).slice(0, 3).join(' ')} / ${pct}%)`;
 
-/** Every surface text sits on in a theme, made opaque (Glass cards over the bare page and both
- * washes): what a custom accent's text shade must be readable on. With `glass`, the glass's
- * surfaces too ([`glassSurfaces`]). */
+/** Every surface text sits on in a theme, made opaque (cards over the bare page and both
+ * washes). With `glass`, the glass's surfaces too, for both kinds of glass at both ends of the
+ * transparency range ([`glassSurfaces`]), so a colour readable on them stays readable however
+ * the slider is set. */
 export function textSurfaces(t: Theme, glass = false): Array<[string, string]> {
   const p = t.palette;
   const under = [p.bg, ...p.glow.filter((g) => g !== 'transparent')];
@@ -321,9 +242,24 @@ export function textSurfaces(t: Theme, glass = false): Array<[string, string]> {
       [`card/${i}`, over(p.card, u)],
       [`card-top/${i}`, over(p.cardTop, u)],
     ]),
-    ...(glass ? glassSurfaces(t) : []),
+    ...(glass ? allGlass(t) : []),
   ];
 }
+
+/** The glass's surfaces for both kinds at both ends of the slider, once per theme. Each
+ * surface's colour moves straight towards white or black as the slider moves, so its contrast
+ * with a colour is least at one end or the other: the ends cover every setting between. */
+function allGlass(t: Theme): Array<[string, string]> {
+  let out = allOf.get(t);
+  if (!out) {
+    out = (['frosted', 'clear'] as const).flatMap((k) =>
+      [0, TRANSPARENCY_MAX].flatMap((tr) => glassSurfaces(t, k, tr).map(([w, c]): [string, string] => [`${k}/${tr}/${w}`, c])),
+    );
+    allOf.set(t, out);
+  }
+  return out;
+}
+const allOf = new WeakMap<Theme, Array<[string, string]>>();
 
 /** The pane's edge and the light it catches (2.5): a faint line all round, a lit rim along the
  * top and a dimmer one down the left, and a sheen fading down from the top. */
@@ -341,40 +277,112 @@ export function acrylicUnder(t: Theme): string[] {
   return ['#000000', '#ffffff'].map((w) => over(tint, w));
 }
 
-/** The glass's surfaces (2.5), made opaque: the page (its base, the wash's colours and, when
- * the window is see-through, the base over Acrylic), cards, the sidebar over each, and a
- * floating layer over the haze a blur makes of what is under it. */
-export function glassSurfaces(t: Theme): Array<[string, string]> {
-  let out = glassOf.get(t);
-  if (!out) glassOf.set(t, (out = glassOn(t)));
+type Tints = { card: string; cardTop: string; bar: string; float: string; plate: string };
+
+/** The tints the glass's surfaces take. Frosted: the theme's own. Clear (3.0), where anything
+ * from black to white can be right behind: each made just opaque enough that every colour text
+ * takes on it (text, muted, OK, warning, problem and every named accent) keeps AA contrast over
+ * pure black and pure white. `plate` sits behind text placed on the bare page, where the page
+ * is too see-through at this transparency to carry it ([`pageCarriesText`]); else it is
+ * transparent. */
+export function glassTints(t: Theme, kind: GlassKind, transparency = TRANSPARENCY_DEFAULT): Tints {
+  const g = t.palette.glass;
+  let clear = clearOf.get(t);
+  if (!clear) {
+    clear = { card: floored(t, g.card, false), cardTop: floored(t, g.cardTop, true), bar: floored(t, g.bar, false), float: floored(t, g.float, true) };
+    clearOf.set(t, clear);
+  }
+  const plate = pageCarriesText(t, kind, transparency) ? 'transparent' : clear.card;
+  return kind === 'frosted' ? { card: g.card, cardTop: g.cardTop, bar: g.bar, float: g.float, plate } : { ...clear, plate };
+}
+const clearOf = new WeakMap<Theme, Omit<Tints, 'plate'>>();
+
+/** Every colour text takes in `t`. */
+function textColours(t: Theme): string[] {
+  const p = t.palette;
+  return [p.text, p.glass.muted ?? p.muted, p.ok, p.warn, p.glass.hot ?? p.hot, ...t.accent, ...ACCENTS.flatMap((x) => (t.light ? x.light : x.dark))];
+}
+
+/** What can be right behind a see-through window: Acrylic over black and over white (Frosted),
+ * or black and white themselves (Clear). */
+const behindOf = (t: Theme, kind: GlassKind): string[] => (kind === 'frosted' ? acrylicUnder(t) : ['#000000', '#ffffff']);
+
+/** The see-through page's own colour at this transparency keeps every colour text takes in AA
+ * contrast over whatever can be behind it. Where it does not, text on the bare page sits on a
+ * plate. */
+export function pageCarriesText(t: Theme, kind: GlassKind, transparency: number): boolean {
+  const base = alpha(t.palette.bg, 100 - transparencyOf(transparency));
+  const fgs = textColours(t);
+  return behindOf(t, kind).every((u) => fgs.every((f) => contrast(f, over(base, u)) >= 4.5));
+}
+
+/** `tint` made just opaque enough (in whole %) for every colour text takes in `t` to keep AA
+ * contrast with a little margin over pure black and pure white, under the glass's sheen when
+ * `sheen`. */
+function floored(t: Theme, tint: string, sheen: boolean): string {
+  const [r, g, b, a] = parseColor(tint);
+  const fgs = textColours(t);
+  const edge = glassEdge(t).sheen;
+  for (let pct = Math.round(a * 100); pct < 100; pct++) {
+    const c = `rgb(${r} ${g} ${b} / ${pct}%)`;
+    const ok = ['#000000', '#ffffff'].every((u) => {
+      const surface = sheen ? over(edge, over(c, u)) : over(c, u);
+      return fgs.every((f) => contrast(f, surface) >= 4.6);
+    });
+    if (ok) return c;
+  }
+  return `rgb(${r} ${g} ${b})`;
+}
+
+/** The glass's surfaces (2.5) for a kind and a transparency, made opaque: the page (its base,
+ * the wash's colours and, when the window is see-through, the base over Acrylic or, under
+ * Clear, over black and over white), cards, the sidebar over each, and a floating layer over
+ * the haze a blur makes of what is under it. Where the see-through page is too thin to carry
+ * text, text on it sits on a plate. */
+export function glassSurfaces(t: Theme, kind: GlassKind = 'frosted', transparency = TRANSPARENCY_DEFAULT): Array<[string, string]> {
+  const key = `${kind}/${transparencyOf(transparency)}`;
+  let byKey = glassOf.get(t);
+  if (!byKey) glassOf.set(t, (byKey = new Map()));
+  let out = byKey.get(key);
+  if (!out) byKey.set(key, (out = glassOn(t, kind, transparencyOf(transparency))));
   return out;
 }
 
-const glassOf = new WeakMap<Theme, Array<[string, string]>>();
+const glassOf = new WeakMap<Theme, Map<string, Array<[string, string]>>>();
 
-function glassOn(t: Theme): Array<[string, string]> {
+function glassOn(t: Theme, kind: GlassKind, transparency: number): Array<[string, string]> {
   const p = t.palette;
   const g = p.glass;
-  const base = alpha(p.bg, g.base);
-  const page = [
-    p.bg,
-    ...g.aurora.filter((a) => a !== 'transparent'),
-    ...(g.base < 100 ? acrylicUnder(t).map((u) => over(base, u)) : []),
-  ];
+  const tint = glassTints(t, kind, transparency);
+  const base = alpha(p.bg, 100 - transparency);
+  const carries = pageCarriesText(t, kind, transparency);
+  // The window opaque (Windows 10, or before Clokrix knows): its own colour and the wash.
+  const opaque = [p.bg, ...g.aurora.filter((a) => a !== 'transparent')];
+  // See-through: the base over Acrylic, or over whatever is behind under Clear.
+  const behind = behindOf(t, kind).map((u) => over(base, u));
   // A card's top carries the sheen, as does a floating layer's.
   const { sheen } = glassEdge(t);
-  const out = page.flatMap((u, i): Array<[string, string]> => [
-    [`glass-page/${i}`, u],
-    [`glass-card/${i}`, over(g.card, u)],
-    [`glass-card-top/${i}`, over(sheen, over(g.cardTop, u))],
-    [`glass-bar/${i}`, over(g.bar, u)],
-  ]);
+  const layers = (u: string, i: number | string): Array<[string, string]> => [
+    [`glass-card/${i}`, over(tint.card, u)],
+    [`glass-card-top/${i}`, over(sheen, over(tint.cardTop, u))],
+    [`glass-bar/${i}`, over(tint.bar, u)],
+  ];
+  const out: Array<[string, string]> = [
+    ...opaque.flatMap((u, i): Array<[string, string]> => [[`glass-page/${i}`, u], ...layers(u, i)]),
+    ...behind.flatMap((u, j): Array<[string, string]> => {
+      const i = `behind-${j}`;
+      const page: [string, string] = carries ? [`glass-page/${i}`, u] : [`glass-plate/${i}`, over(tint.plate, u)];
+      return [page, ...layers(u, i)];
+    }),
+  ];
   // A blurred layer shows a haze of what is under it: the surface nearest the text's own
-  // lightness, with a fifth of text blurred into it, and under a dialog the dim as well.
+  // lightness, with a fifth of text blurred into it, and under a dialog the dim as well. Under
+  // Clear, what is under it can be anything: black and white.
   const near = out.map(([, c]) => c).sort((a, b) => contrast(b, p.text) - contrast(a, p.text)).at(-1)!;
   const haze = over(alpha(p.text, 20), near);
-  const float = (under: string) => over(sheen, over(g.float, under));
+  const float = (under: string) => over(sheen, over(tint.float, under));
   out.push(['glass-float', float(haze)], ['glass-float/dimmed', float(over('rgb(0 0 0 / 55%)', haze))]);
+  if (kind === 'clear') out.push(['glass-float/black', float('#000000')], ['glass-float/white', float('#ffffff')]);
   return out;
 }
 
@@ -390,7 +398,7 @@ export const nearWarning = (hex: string): boolean => {
  * the theme's own second colour. */
 export function customPair(t: Theme, hex: string, glass = false): { fill: [string, string]; text: [string, string] } {
   // Asked for again and again with the same colours (each theme's swatch in Settings, every
-  // look applied): worked out once each. Few are ever picked; dragging the wheel makes many.
+  // look applied, an accent following the window behind): worked out once each.
   const key = `${t.id}|${hex.toLowerCase()}|${glass ? 1 : 0}`;
   const had = pairs.get(key);
   if (had) return had;
@@ -426,12 +434,20 @@ export function accentFills(t: Theme, accent: string, glass = false): [string, s
   return isHex(accent) ? customPair(t, accent, glass).fill : accentPair(t, accent, glass);
 }
 
-/** The CSS variables for a theme and accent, with Glass effects on or off. Off gives 2.4's
- * values exactly; the `--glass-*` ones are there either way and only used while on. */
-export function tokens(themeId: string, accent: string, glass = false): Record<string, string> {
+/** The CSS variables for a theme and accent; with `glass` (on unless the system asks for less
+ * transparency), the glass's kind and the background transparency too. The `--glass-*` ones
+ * are there either way and only used while the glass is on. */
+export function tokens(
+  themeId: unknown,
+  accent: string,
+  glass = false,
+  kind: GlassKind = 'frosted',
+  transparency = TRANSPARENCY_DEFAULT,
+): Record<string, string> {
   const t = theme(themeId);
   const p = t.palette;
   const g = p.glass;
+  const tint = glassTints(t, kind, transparency);
   const [main, second] = accentPair(t, accent, glass);
   const [mainFill, secondFill] = accentFills(t, accent, glass);
   const edge = glassEdge(t);
@@ -467,16 +483,17 @@ export function tokens(themeId: string, accent: string, glass = false): Record<s
     // The logo's main strokes (2.2): its own white, or the light logo's near-black (brand.ts's
     // INK_DARK and INK_LIGHT, written here so the pages that only show the logo skip brand.ts).
     '--logo-ink': t.light ? '#15151F' : '#FFFFFF',
-    // The glass (2.5), used under `:root[data-glass='on']` (theme.css, app.css).
+    // The glass (2.5), used under `:root[data-glass='on']` (glass.css).
     '--glass-aurora-1': g.aurora[0],
     '--glass-aurora-2': g.aurora[1],
     '--glass-aurora-3': g.aurora[2],
-    '--glass-card': g.card,
-    '--glass-card-top': g.cardTop,
-    '--glass-bar': g.bar,
-    '--glass-float': g.float,
-    // The page's own colour under a see-through window.
-    '--glass-base': alpha(p.bg, g.base),
+    '--glass-card': tint.card,
+    '--glass-card-top': tint.cardTop,
+    '--glass-bar': tint.bar,
+    '--glass-float': tint.float,
+    '--glass-plate': tint.plate,
+    // The page's own colour under a see-through window: 100 minus the transparency (3.0).
+    '--glass-base': alpha(p.bg, 100 - transparencyOf(transparency)),
     '--glass-line': edge.line,
     '--glass-rim': edge.rim,
     '--glass-rim-low': edge.rimLow,
@@ -487,28 +504,46 @@ export function tokens(themeId: string, accent: string, glass = false): Record<s
 const LOOK_KEY = 'clokrix.look';
 
 export interface Look {
-  theme: ThemeId;
+  /** As chosen; older names read as the nearest ([`themeChoice`]). */
+  theme: ThemeChoice;
+  /** The colour picked; also the fallback while `accentFrom` is the system or the window behind. */
   accent: AccentChoice;
   openOn: OpenOn;
-  /** Glass effects (2.5); on unless set off. */
+  accentFrom?: AccentFrom;
+  glassKind?: GlassKind;
+  backgroundTransparency?: number;
+  /** A colour shown in place of the picked accent: the system's, or the window behind's. Not
+   * remembered. */
+  live?: string | null;
+  /** The glass; off only while the system asks for less transparency (Windows' Transparency
+   * effects off). Not remembered. */
   glass?: boolean;
 }
 
 /** The look last applied, kept in the page's storage so the first paint already has it (the
  * settings file stays the source and corrects it once loaded). */
-export function savedLook(): Look & { glass: boolean } {
-  const fallback = { theme: DEFAULT_THEME, accent: DEFAULT_ACCENT, openOn: 'dashboard' as OpenOn, glass: true };
+export function savedLook(): Required<Omit<Look, 'live' | 'glass'>> {
+  const fallback = {
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT as AccentChoice,
+    openOn: 'dashboard' as OpenOn,
+    accentFrom: 'pick' as AccentFrom,
+    glassKind: 'frosted' as GlassKind,
+    backgroundTransparency: TRANSPARENCY_DEFAULT,
+  };
   try {
     const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? 'null') as Partial<Look> | null;
     if (!v || typeof v !== 'object') return fallback;
     return {
-      theme: THEMES.some((t) => t.id === v.theme) ? v.theme! : fallback.theme,
+      theme: themeChoice(v.theme),
       accent:
         v.accent === 'theme' || ACCENTS.some((a) => a.id === v.accent) || isHex(String(v.accent))
           ? v.accent!
           : fallback.accent,
       openOn: v.openOn === 'last' ? 'last' : 'dashboard',
-      glass: v.glass !== false,
+      accentFrom: v.accentFrom === 'windows' || v.accentFrom === 'behind' ? v.accentFrom : 'pick',
+      glassKind: v.glassKind === 'clear' ? 'clear' : 'frosted',
+      backgroundTransparency: transparencyOf(v.backgroundTransparency),
     };
   } catch {
     return fallback;
@@ -517,7 +552,8 @@ export function savedLook(): Look & { glass: boolean } {
 
 function remember(look: Look): void {
   try {
-    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+    const { live: _live, glass: _glass, ...kept } = look;
+    localStorage.setItem(LOOK_KEY, JSON.stringify(kept));
   } catch {
     /* storage unavailable: the settings file still has it */
   }
@@ -534,24 +570,49 @@ export function reducedTransparency(): boolean {
 }
 
 let applied = '';
+let lastLook: Look | null = null;
+let followingSystem = false;
 
 /** Puts a look on the page and tells canvases to redraw; nothing happens when it is unchanged.
- * Glass is on unless the look turns it off or the system asks for less transparency. */
+ * The glass is on unless the look or the system asks for less transparency. Auto follows the
+ * system's dark or light as it changes. */
 export function applyLook(look: Look, root: HTMLElement = document.documentElement): void {
   remember(look);
+  lastLook = look;
+  if (!followingSystem) {
+    followingSystem = true;
+    try {
+      matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => lastLook && applyLook(lastLook, root));
+    } catch {
+      /* no media queries: Auto stays as it started */
+    }
+  }
   const glass = look.glass !== false && !reducedTransparency();
-  const key = `${look.theme}/${look.accent}/${glass}`;
+  const t = theme(look.theme);
+  const kind: GlassKind = look.glassKind === 'clear' ? 'clear' : 'frosted';
+  const transparency = transparencyOf(look.backgroundTransparency);
+  const accent = look.live && isHex(look.live) ? look.live : look.accent;
+  const key = `${t.id}/${accent}/${glass}/${kind}/${transparency}`;
   if (key === applied) return;
   applied = key;
-  const t = theme(look.theme);
-  for (const [k, v] of Object.entries(tokens(t.id, look.accent, glass))) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(tokens(t.id, accent, glass, kind, transparency))) root.style.setProperty(k, v);
   root.style.colorScheme = t.light ? 'light' : 'dark';
   root.dataset.theme = t.id;
   root.dataset.glass = glass ? 'on' : 'off';
+  root.dataset.glassKind = kind;
   window.dispatchEvent(new Event(THEME_EVENT));
+  // The accent eases to its new colour (glass.css): canvases, which read it once, draw again
+  // when it has arrived.
+  clearTimeout(settled);
+  settled = setTimeout(() => window.dispatchEvent(new Event(THEME_EVENT)), ACCENT_EASE_MS + 60);
 }
 
-/** Marks the page as the see-through window's (Windows' Acrylic behind it), or not. */
+/** How long the accent takes to ease to a new colour (glass.css). */
+const ACCENT_EASE_MS = 700;
+let settled: ReturnType<typeof setTimeout> | undefined;
+
+/** Marks the page as the see-through window's (Windows' Acrylic or the desktop behind it), or
+ * not. */
 export function applySeeThrough(on: boolean, root: HTMLElement = document.documentElement): void {
   if (on) root.dataset.window = 'see-through';
   else delete root.dataset.window;

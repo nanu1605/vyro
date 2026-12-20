@@ -1,4 +1,4 @@
-// Accessibility sweep (P27): axe-core on every tab of the app in all six themes at two desktop
+// Accessibility sweep (P27): axe-core on every tab of the app in both themes at two desktop
 // widths and phone width, the main dialogs, the desktop widgets and the phone companion, plus keyboard focus
 // rings and reduced motion. Since 1.2 also: text stays inside every desktop widget (with the longest
 // names two GPUs give), and the Dashboard's cards pack without blank stretches or overlaps, their
@@ -14,8 +14,10 @@
 // view, from the narrowest window up. Since 2.0.3 also: Ctrl K to a Settings or Health section
 // lands on it from a fresh start; since 2.0.4, so do the update chip and "Change profile", and a
 // view shows where it was left. Since 2.5 also: everything with glass on (the default); the
-// see-through window over the lightest and darkest Windows' Acrylic gets; and glass off as 2.4
-// had it, off when the system asks for less transparency, and the switch that turns it off. And
+// see-through window over the lightest and darkest Windows' Acrylic gets; and the glass off when
+// the system asks for less transparency (3.0: the only way it goes off). Since 3.0 also: Dark and
+// Light, Frosted and Clear glass at the default and most transparent over the darkest and
+// lightest behind, and Appearance's slider, glass and theme choices. And
 // Settings as tiles (2.5): each tile's window, its "More" and "Advanced", Remote's tabs, and the
 // search finding every setting in the index (src/settings-map.ts) and opening its window on it.
 // The phone app itself is swept by scripts/relay-e2e.mjs.
@@ -39,7 +41,7 @@ const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const PORT = 4180;
 const BASE = `http://localhost:${PORT}`;
 
-const THEMES = ['midnight', 'amoled', 'cyber', 'glass', 'minimal', 'daylight'];
+const THEMES = ['dark', 'light'];
 const WIDTHS = [1920, 1440, 390];
 const TABS = [
   'Dashboard', 'Cooling', 'GPU tuning', 'History', 'Health', 'Insights', 'Gaming', 'Benchmark', 'Processes',
@@ -218,12 +220,12 @@ async function noSidewaysScroll(page, where, inner = (page.viewportSize()?.width
   for (const f of found) problem(where, f);
 }
 
-async function open(browser, url, { width, theme, motion = 'no-preference', init, accent = 'theme', glass = true } = {}) {
+async function open(browser, url, { width, theme, motion = 'no-preference', init, accent = 'theme', glassKind = 'frosted', transparency = 50 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: motion });
   await ctx.addInitScript(
-    ([t, a, g, extra]) => {
+    ([t, a, k, tr, extra]) => {
       try {
-        localStorage.setItem('clokrix.look', JSON.stringify({ theme: t, accent: a, openOn: 'dashboard', glass: g }));
+        localStorage.setItem('clokrix.look', JSON.stringify({ theme: t, accent: a, openOn: 'dashboard', glassKind: k, backgroundTransparency: tr }));
       } catch {
         /* the page works without it */
       }
@@ -243,7 +245,7 @@ async function open(browser, url, { width, theme, motion = 'no-preference', init
         });
       if (extra) Function(extra)();
     },
-    [theme, accent, glass, init ?? ''],
+    [theme, accent, glassKind, transparency, init ?? ''],
   );
   const page = await ctx.newPage();
   const where = `${url.replace(BASE, '') || '/'} ${theme} ${width}px`;
@@ -928,7 +930,7 @@ async function sweepCompanion(browser, theme, width, paired) {
 
 async function sweepKeyboard(browser) {
   for (const t of ['Dashboard', 'Cooling', 'Health', 'Settings']) {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1200);
     await tab(page, t);
@@ -962,7 +964,7 @@ async function sweepKeyboard(browser) {
 // On System's cards (Settings' were moved until its tiles, 2.5).
 
 async function sweepCards(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   await tab(page, 'System');
@@ -1044,7 +1046,7 @@ async function sweepCards(browser) {
 
 async function sweepNarrow(browser) {
   for (const width of [480, 540]) {
-    const { ctx, page } = await open(browser, BASE, { width, theme: 'midnight', init: SEED_WIDGETS });
+    const { ctx, page } = await open(browser, BASE, { width, theme: 'dark', init: SEED_WIDGETS });
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1200);
     for (const t of TABS) {
@@ -1063,7 +1065,7 @@ async function sweepNarrow(browser) {
 // And the sidebar folded and unfolded, which changes the width without the window.
 
 async function sweepResize(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 2560, theme: 'midnight', init: SEED_WIDGETS });
+  const { ctx, page } = await open(browser, BASE, { width: 2560, theme: 'dark', init: SEED_WIDGETS });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   for (const t of ['Dashboard', 'Settings', 'Hardware', 'System', 'Storage', 'Network', 'Displays', 'Devices', 'Cooling', 'Gaming']) {
@@ -1160,7 +1162,7 @@ async function sweepSections(browser) {
     ['Diagnostics', 'diagnostics', 'Health'],
   ];
   for (const [label, id, kind, query = label] of SECTIONS) {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1200);
     const where = `Ctrl K · ${label}`;
@@ -1191,7 +1193,7 @@ async function sweepSections(browser) {
 
 async function sweepLinks(browser) {
   {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1200);
     // The preview's check finds a version, and the chip shows from every view.
@@ -1208,7 +1210,7 @@ async function sweepLinks(browser) {
     await ctx.close();
   }
   {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1200);
     // Gaming's compact Dashboard leaves the detail cards out, and says so.
@@ -1305,7 +1307,7 @@ async function sweepSettingsWindow(browser, theme) {
 // --- Settings' search (2.5): every setting found by its name, its window opened on it. ----------
 
 async function sweepSettingsSearch(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   await tab(page, 'Settings');
@@ -1354,7 +1356,7 @@ async function sweepSettingsSearch(browser) {
 // --- Long lists shown short (2.5): Health's events and what phones did. -------------------------
 
 async function sweepLists(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   const count = async (rows, where, want) => {
@@ -1476,7 +1478,7 @@ async function sweepFree(browser, theme) {
 // (Settings is its tiles since 2.5, too short to scroll: Hardware, 300 px down, stands in for it.)
 
 async function sweepViewScroll(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   const y = () => page.evaluate(() => Math.round(scrollY));
@@ -1504,7 +1506,7 @@ async function sweepViewScroll(browser) {
 // --- Reduced motion: no CSS animation runs. ----------------------------------------------------
 
 async function sweepMotion(browser) {
-  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'cyber', motion: 'reduce' });
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark', motion: 'reduce' });
   await page.goto(`${BASE}/`);
   await page.waitForTimeout(1200);
   const still = () =>
@@ -1528,7 +1530,8 @@ async function sweepMotion(browser) {
   await ctx.close();
 }
 
-// --- Glass (2.5): the see-through window, glass off, and what turns it off. ----------------------
+// --- Glass (2.5; always on from 3.0): the see-through window, Frosted and Clear at the ends of --
+// the slider over the darkest and lightest behind, and only the system making it solid. -------
 
 /** Windows' Acrylic as themes.ts models it (`acrylicUnder`): over a black and a white wallpaper. */
 const ACRYLIC = { dark: ['#252525', '#4c4c4c'], light: ['#d6d6d6', '#fcfcfc'] };
@@ -1539,45 +1542,36 @@ async function sweepGlass(browser) {
       glass: document.documentElement.dataset.glass,
       blurred: [...document.querySelectorAll('body *')].filter((el) => getComputedStyle(el).backdropFilter !== 'none').length,
     }));
-  // The see-through window (Windows 11) over the lightest and darkest the Acrylic gets.
+  // The see-through window (Windows 11): Frosted over the lightest and darkest the Acrylic gets,
+  // and Clear over pure black and pure white, each at the default and at the most transparent.
+  // Past where the page carries text, text placed on it sits on a plate (themes.ts).
+  const cases = [];
   for (const theme of THEMES) {
-    for (const under of ACRYLIC[theme === 'daylight' ? 'light' : 'dark']) {
-      const { ctx, page } = await open(browser, `${BASE}/?window=see-through`, { width: 1440, theme });
-      await page.goto(`${BASE}/?window=see-through`);
-      await page.waitForTimeout(1200);
-      await page.addStyleTag({ content: `:root[data-window='see-through'] { background: ${under} !important; }` });
-      checks++;
-      if ((await page.evaluate(() => document.documentElement.dataset.window)) !== 'see-through') {
-        problem(`Glass · see-through · ${theme}`, 'the page is not marked see-through');
-      }
-      for (const t of ['Dashboard', 'Health', 'Settings']) {
-        await tab(page, t);
-        await axe(page, `Glass · see-through over ${under} · ${theme} · ${t}`);
-      }
-      await ctx.close();
+    for (const transparency of [50, 80]) {
+      for (const under of ACRYLIC[theme]) cases.push({ theme, transparency, glassKind: 'frosted', under });
+      for (const under of ['#000000', '#ffffff']) cases.push({ theme, transparency, glassKind: 'clear', under });
     }
   }
-  // Off: 2.4's look, and nothing blurs, not even a dialog.
-  {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'glass', glass: false });
-    await page.goto(`${BASE}/`);
+  for (const c of cases) {
+    const url = `${BASE}/?window=see-through`;
+    const { ctx, page } = await open(browser, url, { width: 1440, theme: c.theme, glassKind: c.glassKind, transparency: c.transparency });
+    await page.goto(url);
     await page.waitForTimeout(1200);
-    await page.keyboard.press('Control+k');
-    await page.locator('dialog[open]').waitFor();
-    const off = await glassOf(page);
-    const panel = await page.evaluate(() => {
-      const s = getComputedStyle(document.querySelector('.panel'));
-      return { gradients: (s.backgroundImage.match(/gradient/g) ?? []).length, clip: s.backgroundClip };
-    });
+    await page.addStyleTag({ content: `:root[data-window='see-through'] { background: ${c.under} !important; } #sim-behind { display: none !important; }` });
+    const name = `Glass · ${c.glassKind} ${c.transparency}% over ${c.under} · ${c.theme}`;
     checks++;
-    if (off.glass !== 'off' || off.blurred || panel.gradients !== 1 || panel.clip !== 'border-box') {
-      problem('Glass off', `not 2.4's look: ${JSON.stringify({ ...off, ...panel })}`);
+    const marks = await page.evaluate(() => [document.documentElement.dataset.window, document.documentElement.dataset.glassKind]);
+    if (marks[0] !== 'see-through' || marks[1] !== c.glassKind) problem(name, `marked ${JSON.stringify(marks)}`);
+    for (const t of ['Dashboard', 'Health', 'Gaming', 'Benchmark', 'Settings']) {
+      await tab(page, t);
+      await page.waitForTimeout(800);
+      await axe(page, `${name} · ${t}`);
     }
     await ctx.close();
   }
-  // The system asking for less transparency turns it off.
+  // The system asking for less transparency makes the surfaces solid.
   {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
     await page.goto(`${BASE}/`);
@@ -1587,33 +1581,48 @@ async function sweepGlass(browser) {
     if (reduced.glass !== 'off' || reduced.blurred) problem('Glass · reduced transparency', `still on: ${JSON.stringify(reduced)}`);
     await ctx.close();
   }
-  // The switch in Appearance turns it off and on.
+  // Appearance: no switch turns the glass off (3.0); the slider and Frosted / Clear set it.
   {
-    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'cyber' });
-    await page.goto(`${BASE}/`);
+    const { ctx, page } = await open(browser, `${BASE}/?window=see-through`, { width: 1440, theme: 'dark' });
+    await page.goto(`${BASE}/?window=see-through`);
     await page.waitForTimeout(1200);
     await tab(page, 'Settings');
     await openGroup(page, 'appearance');
-    const sw = page.getByRole('switch', { name: /Glass effects/ });
-    for (const want of ['off', 'on']) {
-      await sw.click();
-      await page.waitForFunction((w) => document.documentElement.dataset.glass === w, want, { timeout: 3000 }).catch(() => {});
-      checks++;
-      const now = await page.evaluate(() => document.documentElement.dataset.glass);
-      if (now !== want) problem('Glass · Appearance switch', `glass is ${now} after turning it ${want}`);
+    checks++;
+    if (await page.getByRole('switch', { name: /Glass effects/ }).count()) problem('Glass · Appearance', 'a switch still turns the glass off');
+    const base = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--glass-base'));
+    const slider = page.getByRole('slider', { name: /Background transparency/ });
+    await slider.fill('80');
+    await page.waitForTimeout(400);
+    checks++;
+    if (!/ \/ 20%\)$/.test(await base())) problem('Glass · transparency slider', `base at 80%: ${await base()}`);
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.glassKind === 'clear', null, { timeout: 3000 }).catch(() => {});
+    checks++;
+    if ((await page.evaluate(() => document.documentElement.dataset.glassKind)) !== 'clear') problem('Glass · Frosted / Clear', 'Clear not applied');
+    await axe(page, 'Glass · Appearance with Clear at 80%');
+    for (const name of ['Light', 'Auto', 'Dark']) {
+      await page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
+      await page.waitForTimeout(300);
     }
+    checks++;
+    if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') problem('Glass · Theme', 'not back on Dark');
     await ctx.close();
   }
-  // Windows' Transparency effects off: glass is off, and the switch says why.
+  // Windows' Transparency effects off: solid, and Appearance says why.
   {
-    const { ctx, page } = await open(browser, `${BASE}/?transparency=off`, { width: 1440, theme: 'midnight' });
+    const { ctx, page } = await open(browser, `${BASE}/?transparency=off`, { width: 1440, theme: 'dark' });
     await page.goto(`${BASE}/?transparency=off`);
     await page.waitForTimeout(1200);
     await tab(page, 'Settings');
     await openGroup(page, 'appearance');
-    const sw = page.getByRole('switch', { name: /Glass effects/ });
-    await sw.waitFor();
-    const state = { ...(await glassOf(page)), disabled: await sw.isDisabled(), says: await page.getByText('Off in Windows (Transparency effects)').count() };
+    const slider = page.getByRole('slider', { name: /Background transparency/ });
+    await slider.waitFor();
+    const state = {
+      ...(await glassOf(page)),
+      disabled: await slider.isDisabled(),
+      says: await page.getByText('Windows’ Transparency effects are off').count(),
+    };
     checks++;
     if (state.glass !== 'off' || !state.disabled || !state.says) problem('Glass · Windows off', JSON.stringify(state));
     await ctx.close();
@@ -1652,7 +1661,7 @@ try {
         WIDTHS.flatMap((w) => [sweepCompanion(browser, theme, w, false), sweepCompanion(browser, theme, w, true)]),
       );
     }
-    for (const theme of ['midnight', 'daylight']) {
+    for (const theme of THEMES) {
       await Promise.all(WIDTHS.map((w) => sweepDialogs(browser, theme, w)));
       await Promise.all(WIDTHS.map((w) => sweepLighting(browser, theme, w)));
       await Promise.all([...WIDTHS, 800].map((w) => sweepDashboard(browser, theme, w)));
@@ -1663,8 +1672,8 @@ try {
     }
     await Promise.all(
       [1440, 390].flatMap((w) => [
-        sweepCustomAccent(browser, 'midnight', '#1a237e', w),
-        sweepCustomAccent(browser, 'daylight', '#fff59d', w),
+        sweepCustomAccent(browser, 'dark', '#1a237e', w),
+        sweepCustomAccent(browser, 'light', '#fff59d', w),
       ]),
     );
     await sweepKeyboard(browser);
@@ -1673,10 +1682,10 @@ try {
     await sweepResize(browser);
     await sweepSections(browser);
     await sweepLinks(browser);
-    for (const theme of ['midnight', 'daylight']) await sweepSettingsWindow(browser, theme);
+    for (const theme of THEMES) await sweepSettingsWindow(browser, theme);
     await sweepSettingsSearch(browser);
     await sweepLists(browser);
-    for (const theme of ['midnight', 'daylight']) await sweepFree(browser, theme);
+    for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);
     await sweepMotion(browser);
     await sweepGlass(browser);

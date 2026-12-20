@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lens } from '../lens-action';
   import { untrack } from 'svelte';
   import HistoryChart from './HistoryChart.svelte';
   import { getSensorTree, queryHistory } from '../ipc';
@@ -140,7 +141,7 @@
       Averages per interval with the min–max band. Kept on disk: every second for 30 min, 10 s averages for
       24 h, 1 min averages for 7 days.{loading ? ' Loading…' : ''}
     </p>
-    <div class="ranges segmented" role="group" aria-label="Time range">
+    <div class="ranges segmented" role="group" aria-label="Time range" use:lens>
       {#each RANGES as r (r.id)}
         <button type="button" aria-pressed={range === r.id} onclick={() => pick(r.id)}>{r.label}</button>
       {/each}

@@ -19,7 +19,7 @@ export interface Group {
 }
 
 export const GROUPS: readonly Group[] = [
-  { id: 'appearance', title: 'Appearance', blurb: 'Theme, glass and accent', parts: ['appearance'], width: 40 },
+  { id: 'appearance', title: 'Appearance', blurb: 'Theme, accent and glass', parts: ['appearance'], width: 40 },
   { id: 'gaming', title: 'Gaming and overlay', blurb: 'Profiles, frame rates and the overlay', parts: ['profile', 'gaming', 'overlay'], width: 56 },
   { id: 'remote', title: 'Phone and remote', blurb: 'The phone app and this network', parts: ['remote'], width: 48 },
   { id: 'general', title: 'Startup and units', blurb: 'Tray, start with Windows, °C or °F', parts: ['general', 'units', 'hidden-sensors', 'service'], width: 36 },
@@ -62,9 +62,10 @@ export interface Setting {
 
 /** Every setting, in the order the windows show them. */
 export const SETTINGS: readonly Setting[] = [
-  { id: 'set-theme', label: 'Theme', part: 'appearance', keys: 'midnight amoled cyber glass minimal daylight dark light colours look' },
-  { id: 'set-glass', label: 'Glass effects', part: 'appearance', keys: 'transparency transparent blur see-through acrylic frosted translucent' },
-  { id: 'set-accent', label: 'Accent colour', part: 'appearance', keys: 'color custom wheel violet cyan blue magenta green highlight' },
+  { id: 'set-theme', label: 'Theme', part: 'appearance', keys: 'dark light auto system mode colours look night day' },
+  { id: 'set-accent', label: 'Accent colour', part: 'appearance', keys: 'color custom wheel circle violet cyan blue magenta green highlight' },
+  { id: 'set-accent-from', label: 'The accent follows', part: 'appearance', keys: 'windows accent behind video background automatic sync wallpaper' },
+  { id: 'set-glass', label: 'Glass and transparency', part: 'appearance', keys: 'transparency transparent background blur see-through acrylic frosted clear translucent opacity' },
   { id: 'set-open-on', label: 'Open on', part: 'appearance', keys: 'start tab dashboard last tab launch' },
   { id: 'set-cards', label: 'Put cards back', part: 'appearance', keys: 'card order drag reset arrange layout move' },
   { id: 'set-profile', label: 'Profile', part: 'profile', keys: 'poll rate update rate notifications animation motion desktop gaming work benchmark silent' },

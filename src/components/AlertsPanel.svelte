@@ -409,14 +409,14 @@
 
 <section class="alerts" id="alerts">
   <div class="head">
-    <h2>Alerts</h2>
+    <h2 class="on-page">Alerts</h2>
     <div class="tools">
       {#if saved}<span class="saved" role="status">{saved}</span>{/if}
       <button type="button" onclick={() => void testAlert(true)}>Send test notification</button>
       <button type="button" class="primary" onclick={add} disabled={!!draft}>Add rule</button>
     </div>
   </div>
-  <p class="note">
+  <p class="note on-page">
     Windows notifications while Clokrix is running, including from the tray (Settings: keep running in the tray, start
     with Windows). A rule can watch several sensors at once, and can also switch the profile, raise the fans or keep a
     record while it holds. Rules are saved on this PC.

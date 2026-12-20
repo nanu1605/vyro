@@ -225,7 +225,7 @@
 </script>
 
 <section class="bench" aria-labelledby="bench-title">
-  <header class="intro">
+  <header class="intro on-page">
     <h2 id="bench-title">Benchmark</h2>
     <p class="fine">
       Runs Clokrix's own workloads and compares the result with this PC's earlier runs. Each area runs three passes; a

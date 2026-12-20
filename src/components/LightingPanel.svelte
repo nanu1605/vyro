@@ -4,6 +4,7 @@
   // is glowing most on the screen"). The colour glowing most on the screen, on the devices picked,
   // through OpenRGB, and since 2.6.4 through MSI Center's Mystic Light (Clokrix's service runs MSI's
   // kit). The colour and OpenRGB's and MSI Center's states come live while the view is open.
+  import { lens } from '../lens-action';
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
@@ -587,7 +588,7 @@
         <Card title="How it follows the screen" id="light-look">
           <div class="field">
             <span class="label" id="light-speed">Speed</span>
-            <div class="segmented" role="group" aria-labelledby="light-speed">
+            <div class="segmented" role="group" aria-labelledby="light-speed" use:lens>
               {#each SPEEDS as s (s.id)}
                 <button type="button" aria-pressed={settings.speed === s.id} disabled={busy} onclick={() => void change({ speed: s.id })}>{s.label}</button>
               {/each}
@@ -609,7 +610,7 @@
           </label>
           <div class="field">
             <span class="label" id="light-none">When the screen has no colour</span>
-            <div class="segmented" role="group" aria-labelledby="light-none">
+            <div class="segmented" role="group" aria-labelledby="light-none" use:lens>
               {#each NO_COLOUR as n (n.id)}
                 <button type="button" aria-pressed={settings.noColour === n.id} disabled={busy} onclick={() => void change({ noColour: n.id })}>{n.label}</button>
               {/each}

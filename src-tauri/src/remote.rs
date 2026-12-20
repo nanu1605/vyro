@@ -94,7 +94,7 @@ fn write(path: &Path, stored: &Stored) -> Result<(), String> {
     files::write_json(path, stored).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// A settings enum's name ("midnight").
+/// A settings enum's name ("dark").
 fn name_of(v: &impl Serialize) -> String {
     serde_json::to_value(v)
         .ok()
@@ -134,7 +134,7 @@ fn info(app: &AppHandle) -> RemoteInfo {
         theme: name_of(&s.theme),
         accent: name_of(&s.accent),
         unit: s.temperature_unit,
-        glass: Some(s.glass && clokrix_core::sysinfo::transparency_effects()),
+        glass: Some(clokrix_core::sysinfo::transparency_effects()),
         ..RemoteInfo::default()
     }
 }
@@ -1065,7 +1065,7 @@ mod tests {
 
     #[test]
     fn enum_names_are_their_settings_names() {
-        assert_eq!(name_of(&crate::look::Theme::Daylight), "daylight");
+        assert_eq!(name_of(&crate::look::Theme::Light), "light");
         assert_eq!(name_of(&crate::look::Accent::Theme), "theme");
     }
 }

@@ -4,6 +4,7 @@
   // a typed code on this network), and lists them with a way to sign each out at once. In tabs
   // since 2.5's tiles (Phones, This network, Screen, Wheel, Wake, Activity, Options), one at a
   // time; Wheel from 2.6.
+  import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
@@ -317,7 +318,7 @@
   {#if !status}
     <p class="note">Loading…</p>
   {:else}
-    <div class="tabs" role="tablist" aria-label="Phone and remote" bind:this={tabList}>
+    <div class="tabs" role="tablist" aria-label="Phone and remote" bind:this={tabList} use:lens>
       {#each tabs as t (t.id)}
         <button
           type="button"
@@ -947,9 +948,13 @@
   /* One tab at a time (2.5). */
   .tabs {
     display: flex;
-    flex-wrap: wrap;
+    /* One row, scrolled sideways when narrow, so the lens runs along it (3.0). */
+    flex-wrap: nowrap;
     gap: 2px;
     width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
     margin-bottom: 1rem;
     padding: 3px;
     border: 1px solid var(--line);
@@ -961,6 +966,7 @@
     box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
   }
   .tabs [role='tab'] {
+    flex: none;
     padding: 0.32rem 0.85rem;
     border: 0;
     border-radius: 999px;

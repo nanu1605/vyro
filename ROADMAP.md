@@ -6982,6 +6982,101 @@ checkout (`licence/`) changes; the app does not.
       102 tests, and deployed (version 244b3dcf) at 12:28 pm IST; no key in the log.
 - [x] **The owner**, after giving a key on the deployed checkout (2026-12-17): "it worked".
 
+## 3.0 — the new look, everything in Clokrix, a website; then 3.1 for Mac
+
+The owner (2026-12-20), with seven screenshots (the sidebar, Settings' tiles, Gaming and
+overlay's window, the Gaming tab, Benchmark, Insights, and Phone and remote's tabs):
+
+> Let's fully redesign the clokrix UI and launch Clokrix 3.0. Here are some features which I think
+> we should implement:
+>
+> 1. A dedicated website for clokrix at clokrix.jainavinfotech.in
+> 2. A very cool glass effect which iPhone uses should be there in the whole software, this effect
+>    should be by default, and there should be no option to turn this off.
+> 3. Minimum themes should be there, but the accent color should have a circle so that any color
+>    can be used as an accent.
+> 4. The smooth and stretchy glass-like structure should be there, just like it is on iPhone when
+>    we switch the sections from the left side. I have attached a screenshot of what section I am
+>    talking about.
+> 5. We have to launch clokrix For the MacBook as well, without any GPU tuning software, as
+>    MacBook doesn't support it. The MacBook one's price will be different from the Windows one.
+> 6. User should be able to select the background transparency. you decide the default
+>    transparency, so user should be able to see what is running in the background?
+> 7. Also, can we change the accent color automatically using the background color? For example,
+>    if a YouTube video is running and the clokrix is open just above it the clokrix should change
+>    the accent automatically by syncing it with the video.
+> 8. In the settings, when any of the six is clicked the content is opened by the zoomed-in, which
+>    is okay, but the content inside doesn't look user-friendly. I have attached a screenshot as
+>    an example.
+> 9. In the gaming tab, all the sessions are shown which makes the tab too scrollable. And it is
+>    not user-friendly. I have attached the screenshot for the same.
+> 10. In the benchmark section to check the history, if I click on the previous run builds, there
+>     should be a pop-up animation, and all the data regarding that should appear in a separate
+>     pop-up window. This screenshot: how it currently looks.
+> 11. In the Insights section the performance score is shown, but there is no suggestion on how
+>     to increase the performance score of your computer.
+> 12. In the Insights tab and health tab, the data provided is okay, but how the data is provided
+>     doesn't look too good, and it is not looking user-friendly.
+> 13. In the Settings Phones and Remote section, the horizontal selection section should also be
+>     glass stretchy like an iPhone so it looks user-friendly.
+>
+> I have these suggestions for now, and you can also share what else we can provide in the
+> clokrix 3.0
+
+Their answers (2026-12-20): Windows first, the Mac next ("Windows first, Mac next
+(Recommended)"); "I have a MacBook, but the developer account is not needed."; the Mac a
+separate purchase ("Separate Mac purchase (Recommended)"), its price before 3.1; "Frosted, Clear
+as a choice (Recommended)". On the extras: "These are fine. What else should be there? You
+suggest more. clokrix should be able to do everything, so a user should not go into the Settings
+app, Everything should be available in clokrix .,Battery health,Windows accent colour,Tour of the
+new look,Weekly report".
+
+The approved plan, in six phases on `claude/vyro-3.0`: the liquid glass look (1), the views (2),
+everything in Clokrix with battery health (3), the weekly report and the tour (4), the website
+(5), then the Mac as 3.1 (6).
+
+### Phase 1: the liquid glass look
+
+- [x] **Glass always on** (point 2): 2.5's Glass effects switch is gone; a settings file that
+      turned it off reads like any other. Only Windows' own Transparency effects off, or the
+      system asking for less transparency, makes the surfaces solid. The window is see-through on
+      Windows 11 22H2 and later (build 22523); on Windows 10 the glass is inside the window.
+- [x] **Themes: Dark, Light and Auto** (point 3): Auto follows Windows' app mode as it changes
+      (the page and the title bar). 2.x's themes read as the nearest: Daylight as Light, the
+      others as Dark (`themes.ts`, `look.rs`, both tested).
+- [x] **The colour circle always shown** (point 3), with the ready-made accents under it, and the
+      accent following "Your pick", "Windows" (its accent colour, read again when the window gets
+      focus) or "The window behind" (1e).
+- [x] **Background transparency** (point 6): a slider from 0 to 80%, 50% by default, and the glass
+      behind the window Frosted (Windows' Acrylic, the default) or Clear (the apps behind sharp).
+      Clear's cards, bars and windows are each made just opaque enough for AA contrast over pure
+      black and pure white (85% on Dark, 90% on Light); text on the bare page sits on a plate of
+      the same tint wherever the page is too thin to carry it (Clear past 15% on Dark and 5% on
+      Light, Frosted past 70% and 60%). `themes.test.ts` checks every colour text takes on every
+      surface, both kinds at 0, 50 and 80%.
+- [x] **The accent following the window behind** (point 7): the window right under Clokrix's
+      covering a quarter of it or more (else the one covering most) is captured with Windows
+      Graphics Capture, which leaves Clokrix out (Desktop Duplication would take Clokrix too, and
+      the accent would chase its own colour); the part Clokrix covers is made small and goes
+      through the lights' own picker, at full brightness. Twice a second while Clokrix's window
+      shows; back to the picked accent after 10 s with nothing glowing behind; off by default.
+      `clokrix_core::accent` (tested), `screen::behind` (Windows), `src-tauri/src/accent.rs`.
+- [x] **The stretchy lens** (points 4 and 13): `lens.ts` puts each end of the chosen item's lens on
+      a spring of its own, the one in front quicker, so the lens stretches the way it travels (at
+      most 2.4 times its length), thins across as it does, pulls in and settles with a little
+      overshoot (tested). `lens-action.ts` puts it under the chosen item of the sidebar, Phone and
+      remote's tabs, and every segmented control; it can be dragged, and lands on the nearest
+      item. One transform a frame while it moves, nothing while it rests; no stretch with the
+      profile's calmer animation, none at all with animation off.
+- [x] **Refraction** (point 2): along the rim of the lens and of floating layers (toasts, the
+      Dashboard's editing bar), what is behind bends, from a displacement map made once per size
+      (`glass.ts`); Chromium (WebView2) draws it, Safari's engine shows the blur alone.
+- [x] **Views cross-fade**, the view alone captured, so the sidebar's lens keeps moving.
+- [x] **The preview**: `?behind=bright|dark|video` puts a constructed picture behind the page,
+      blurred under Frosted and sharp under Clear.
+- [x] Fixed on the way: the sidebar's group names were squeezed to nothing whenever the list of
+      views was taller than the window (they now never shrink; the list scrolls).
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

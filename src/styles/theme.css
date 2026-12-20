@@ -212,6 +212,18 @@ body {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-line));
 }
 
+/* Text on the bare page (3.0): where the see-through page is too thin to carry text at the
+   transparency set (always under Clear, past 60-70 % under Frosted), it sits on a plate of
+   the cards' tint (themes.ts `glassTints`). The plate is drawn outside the box, so moving the
+   slider never moves anything. */
+:root[data-glass='on'][data-window='see-through'] .on-page {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 0.4rem;
+  background: var(--glass-plate);
+  box-shadow: 0 0 0 0.35rem var(--glass-plate);
+}
+
 /* Scrollbars that sit back. */
 * {
   scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;

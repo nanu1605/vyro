@@ -3,6 +3,7 @@
   // with its state in a line. A tile opens its group in a window over the page; search finds any
   // one setting and opens its window there. What each setting does is said in a line, the rest
   // behind "More"; the less used ones are under "Advanced".
+  import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { untrack, type Component } from 'svelte';
   import Gamepad from '@lucide/svelte/icons/gamepad-2';
@@ -33,7 +34,8 @@
   import type { GameAutomation, OverlayMetric, Profile } from '../types';
   import { checkNow, install, update } from '../updates.svelte';
   import { fmtDateTime } from '../format';
-  import { ACCENTS as ACCENT_LIST, THEMES, accentPair, accentFills, applyLook, theme as themeOf } from '../themes';
+  import { ACCENTS as ACCENT_LIST, THEME_CHOICES, TRANSPARENCY_MAX, accentPair, accentFills, applyLook, theme as themeOf, themeChoice, type AccentFrom, type GlassKind, type Look } from '../themes';
+  import { liveFor } from '../accent-live.svelte';
   import { isHex } from '../color';
   import ColorWheel from './ColorWheel.svelte';
   import type { BackendStatus, SensorSnapshot, SensorTree, TempUnit } from '../types';
@@ -49,16 +51,53 @@
 
   let autostart = $state<boolean | null>(null);
   const look = $derived(themeOf(prefs.theme));
-  const glassOn = $derived(prefs.glass !== false && windowLook.transparency);
-  /** A custom accent (1.3): the colour in use, or where the wheel starts from. */
+  /** The colour circle (3.0, always shown) starts from the accent in use: picked, named or the
+   * theme's own. */
   const custom = $derived(isHex(prefs.accent));
-  let lastCustom = $state<string | null>(null);
-  $effect(() => {
-    if (isHex(prefs.accent)) lastCustom = prefs.accent;
+  const wheelColour = $derived(accentFills(look, prefs.accent)[0]);
+  /** The look as saved, with changes shown on the page while a control is dragged. */
+  const lookNow = (patch: Partial<Look>): Look => ({
+    theme: prefs.theme,
+    accent: prefs.accent,
+    openOn: prefs.openOn,
+    accentFrom: prefs.accentFrom,
+    glassKind: prefs.glassKind,
+    backgroundTransparency: prefs.backgroundTransparency,
+    live: liveFor(prefs.accentFrom),
+    glass: windowLook.transparency,
+    ...patch,
   });
-  const customColour = $derived(custom ? prefs.accent : (lastCustom ?? accentFills(look, prefs.accent)[0]));
-  const previewAccent = (hex: string) => applyLook({ theme: prefs.theme, accent: hex as `#${string}`, openOn: prefs.openOn, glass: glassOn });
-  const saveAccent = (hex: string) => void save('Accent', () => savePrefs({ accent: hex as `#${string}` }));
+  // Picking a colour shows it, even while the accent follows Windows or the window behind.
+  const previewAccent = (hex: string) => applyLook(lookNow({ accent: hex as `#${string}`, live: null }));
+  const saveAccent = (hex: string) => void save('Accent', () => savePrefs({ accent: hex as `#${string}`, accentFrom: 'pick' }));
+  const ACCENT_FROM: Array<{ id: AccentFrom; label: string; line: string }> = [
+    { id: 'pick', label: 'Your pick', line: 'Always the colour picked above.' },
+    { id: 'windows', label: 'Windows', line: 'Windows’ own accent colour, changing when you change it in Windows.' },
+    { id: 'behind', label: 'The window behind', line: 'The colour glowing most in the app behind Clokrix, such as a video.' },
+  ];
+  const GLASS_KINDS: Array<{ id: GlassKind; label: string; line: string }> = [
+    { id: 'frosted', label: 'Frosted', line: 'The apps behind blurred, like frosted glass. Text stays readable over anything.' },
+    { id: 'clear', label: 'Clear', line: 'The apps behind sharp. Cards and text keep a tint of their own.' },
+  ];
+  /** The slider while dragged, shown on the page before it is saved. */
+  let dragged = $state<number | null>(null);
+  const shownTransparency = $derived(dragged ?? prefs.backgroundTransparency);
+  function previewTransparency(v: number): void {
+    dragged = v;
+    applyLook(lookNow({ backgroundTransparency: v }));
+  }
+  function saveTransparency(v: number): void {
+    dragged = null;
+    void save('Background transparency', () => savePrefs({ backgroundTransparency: v }));
+  }
+  /** Why the window is not see-through, when it is not. */
+  const glassNote = $derived(
+    !windowLook.transparency
+      ? 'Windows’ Transparency effects are off, so Clokrix’s surfaces are solid. They are in Windows Settings → Personalisation → Colours.'
+      : !windowLook.seeThrough
+        ? 'The window itself becomes see-through on Windows 11 (version 22H2 or later). Here the glass is inside the window.'
+        : null,
+  );
   let tree = $state.raw<SensorTree | null>(null);
   let error = $state<string | null>(null);
 
@@ -152,10 +191,21 @@
   /** A group locked on Free: every part of it is Pro's. */
   const locked = (id: GroupId) => groupOf(id).parts.every((p) => lockedSection(p));
   const accentName = $derived(
-    prefs.accent === 'theme' ? null : isHex(prefs.accent) ? 'custom accent' : `${ACCENT_LIST.find((a) => a.id === prefs.accent)?.name ?? prefs.accent} accent`,
+    prefs.accentFrom === 'windows'
+      ? 'Windows accent'
+      : prefs.accentFrom === 'behind'
+        ? 'accent follows the window behind'
+        : prefs.accent === 'theme'
+          ? null
+          : isHex(prefs.accent)
+            ? 'custom accent'
+            : `${ACCENT_LIST.find((a) => a.id === prefs.accent)?.name ?? prefs.accent} accent`,
   );
+  const themeName = $derived(THEME_CHOICES.find((t) => t.id === themeChoice(prefs.theme))?.name ?? look.name);
   const lines = $derived<Record<GroupId, string>>({
-    appearance: [look.name, accentName, glassOn ? 'glass on' : 'glass off'].filter(Boolean).join(' · '),
+    appearance: [themeName, accentName, `${prefs.glassKind === 'clear' ? 'clear' : 'frosted'} glass ${prefs.backgroundTransparency}%`]
+      .filter(Boolean)
+      .join(' · '),
     gaming: locked('gaming')
       ? 'Part of Clokrix Pro'
       : `${nameOf(activeProfile())} profile · overlay ${prefs.overlay.enabled ? (MODES.find((m) => m.id === prefs.overlay.mode)?.label ?? 'on') : 'off'}`,
@@ -228,60 +278,100 @@
       <Card title="Remote" id="remote" {level}><p class="note">Loading…</p></Card>
     {/if}
   {:else if id === 'appearance'}
-    <Card title={partTitle('appearance')} id="appearance" subtitle={look.name} {level}>
+    <Card title={partTitle('appearance')} id="appearance" subtitle={themeName} {level}>
       <fieldset id="set-theme">
         <legend>Theme</legend>
         <div class="themes">
-          {#each THEMES as t (t.id)}
-            {@const [main, second] = accentPair(t, prefs.accent)}
+          {#each THEME_CHOICES as c (c.id)}
+            {@const shown = themeOf(c.id === 'auto' ? look.id : c.id)}
+            {@const [main, second] = accentPair(shown, prefs.accent)}
             <label class="check theme">
-              <input type="radio" name="theme" checked={prefs.theme === t.id} onchange={() => void save('Theme', () => savePrefs({ theme: t.id }))} />
-              <span class="swatch" aria-hidden="true" style:background={t.palette.bg} style:border-color={t.palette.line}>
-                <i style:background={t.palette.panelEdge}></i><i style:background={main}></i><i style:background={second}></i>
-              </span>
-              <span>{t.name}<small>{t.description}</small></span>
+              <input type="radio" name="theme" checked={themeChoice(prefs.theme) === c.id} onchange={() => void save('Theme', () => savePrefs({ theme: c.id }))} />
+              {#if c.id === 'auto'}
+                <span class="swatch auto" aria-hidden="true">
+                  <span class="half" style:background={themeOf('dark').palette.bg}></span><span class="half" style:background={themeOf('light').palette.bg}></span>
+                  <i style:background={main}></i>
+                </span>
+              {:else}
+                <span class="swatch" aria-hidden="true" style:background={shown.palette.bg} style:border-color={shown.palette.line}>
+                  <i style:background={shown.palette.panelEdge}></i><i style:background={main}></i><i style:background={second}></i>
+                </span>
+              {/if}
+              <span>{c.name}<small>{c.description}</small></span>
             </label>
           {/each}
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Glass</legend>
-        {@render toggle(
-          'set-glass',
-          'Glass effects',
-          windowLook.transparency
-            ? 'See-through cards, bars and windows.'
-            : 'Off in Windows (Transparency effects): turn it on in Windows Settings → Personalisation → Colours.',
-          glassOn,
-          (on) => void save('Glass effects', () => savePrefs({ glass: on })),
-          windowLook.transparency ? 'On Windows 11 the desktop shows frosted behind Clokrix’s window too. Off is the solid look.' : undefined,
-          !windowLook.transparency,
-        )}
-      </fieldset>
       <fieldset id="set-accent">
         <legend>Accent</legend>
-        <div class="accents">
+        <ColorWheel value={wheelColour} theme={look} onpreview={previewAccent} oncommit={saveAccent} />
+        <div class="accents" role="group" aria-label="Ready-made accents">
           <label class="check">
-            <input type="radio" name="accent" checked={prefs.accent === 'theme'} onchange={() => void save('Accent', () => savePrefs({ accent: 'theme' }))} />
+            <input type="radio" name="accent" checked={prefs.accent === 'theme'} onchange={() => void save('Accent', () => savePrefs({ accent: 'theme', accentFrom: 'pick' }))} />
             <span class="dot" aria-hidden="true" style:background={look.accent[0]}></span>
             <span>{look.name}'s own</span>
           </label>
           {#each ACCENT_LIST as a (a.id)}
             <label class="check">
-              <input type="radio" name="accent" checked={prefs.accent === a.id} onchange={() => void save('Accent', () => savePrefs({ accent: a.id }))} />
+              <input type="radio" name="accent" checked={prefs.accent === a.id} onchange={() => void save('Accent', () => savePrefs({ accent: a.id, accentFrom: 'pick' }))} />
               <span class="dot" aria-hidden="true" style:background={look.light ? a.light[0] : a.dark[0]}></span>
               <span>{a.name}</span>
             </label>
           {/each}
-          <label class="check">
-            <input type="radio" name="accent" checked={custom} onchange={() => saveAccent(customColour)} />
-            <span class="dot custom" aria-hidden="true" style:background={customColour}></span>
-            <span>Custom</span>
-          </label>
+          {#if custom}
+            <label class="check">
+              <input type="radio" name="accent" checked onchange={() => {}} />
+              <span class="dot custom" aria-hidden="true" style:background={prefs.accent}></span>
+              <span>Your colour</span>
+            </label>
+          {/if}
         </div>
-        {#if custom}
-          <ColorWheel value={prefs.accent} theme={look} onpreview={previewAccent} oncommit={saveAccent} />
+      </fieldset>
+      <fieldset id="set-accent-from">
+        <legend id="accent-from-label">The accent follows</legend>
+        <div class="segmented" role="group" aria-labelledby="accent-from-label" use:lens>
+          {#each ACCENT_FROM as f (f.id)}
+            <button type="button" aria-pressed={prefs.accentFrom === f.id} onclick={() => void save('Accent', () => savePrefs({ accentFrom: f.id }))}>{f.label}</button>
+          {/each}
+        </div>
+        <p class="note">{ACCENT_FROM.find((f) => f.id === prefs.accentFrom)?.line}</p>
+        {#if prefs.accentFrom === 'behind'}
+          <p class="note">
+            Clokrix looks at the window right behind it twice a second, only to pick a colour. Nothing is kept or sent. With no strong colour
+            behind, it goes back to the colour above.
+          </p>
         {/if}
+      </fieldset>
+      <fieldset id="set-glass">
+        <legend>Glass</legend>
+        <label class="field slider" for="set-transparency">
+          <span>Background transparency <b>{shownTransparency}%</b></span>
+          <input
+            id="set-transparency"
+            type="range"
+            min="0"
+            max={TRANSPARENCY_MAX}
+            step="5"
+            value={shownTransparency}
+            disabled={!windowLook.seeThrough}
+            oninput={(e) => previewTransparency(Number((e.currentTarget as HTMLInputElement).value))}
+            onchange={(e) => saveTransparency(Number((e.currentTarget as HTMLInputElement).value))}
+          />
+          <small>How much of the apps behind shows through the window. 50% is the default.</small>
+        </label>
+        <span class="sub-label" id="glass-kind-label">Behind the window</span>
+        <div class="segmented" role="group" aria-labelledby="glass-kind-label" use:lens>
+          {#each GLASS_KINDS as k (k.id)}
+            <button
+              type="button"
+              aria-pressed={prefs.glassKind === k.id}
+              disabled={!windowLook.seeThrough}
+              onclick={() => void save('Glass', () => savePrefs({ glassKind: k.id }))}>{k.label}</button
+            >
+          {/each}
+        </div>
+        <p class="note">{GLASS_KINDS.find((k) => k.id === prefs.glassKind)?.line}</p>
+        {#if glassNote}<p class="note">{glassNote}</p>{/if}
       </fieldset>
       <details class="adv">
         <summary>Advanced</summary>
@@ -387,7 +477,7 @@
           )}
           <div class="field" id="set-overlay-mode">
             <span class="label" id="overlay-mode-label">Mode</span>
-            <div class="segmented" role="group" aria-labelledby="overlay-mode-label">
+            <div class="segmented" role="group" aria-labelledby="overlay-mode-label" use:lens>
               {#each MODES as m (m.id)}
                 <button type="button" aria-pressed={prefs.overlay.mode === m.id} onclick={() => void setOverlay({ mode: m.id, metrics: [] })}>{m.label}</button>
               {/each}
@@ -497,7 +587,7 @@
     <Card title={partTitle('units')} id="units" {level}>
       <div class="field" id="set-units">
         <span class="label" id="unit-label">Temperature</span>
-        <div class="segmented" role="group" aria-labelledby="unit-label">
+        <div class="segmented" role="group" aria-labelledby="unit-label" use:lens>
           {#each UNITS as u (u.id)}
             <button type="button" aria-pressed={prefs.temperatureUnit === u.id} onclick={() => void save('Units', () => savePrefs({ temperatureUnit: u.id }))}>{u.label}</button>
           {/each}
@@ -1002,6 +1092,52 @@
     flex: 1;
     height: 100%;
     border-radius: 2px;
+  }
+  /* Auto: half Dark, half Light, with the accent. */
+  .swatch.auto {
+    position: relative;
+    overflow: hidden;
+    border-color: var(--line);
+  }
+  .swatch.auto .half {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+  }
+  .swatch.auto .half + .half {
+    left: 50%;
+  }
+  .swatch.auto i {
+    position: relative;
+    flex: 0 0 40%;
+    height: 45%;
+    margin-left: 30%;
+  }
+  .slider {
+    display: grid;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+    font-size: 0.85rem;
+  }
+  .slider b {
+    margin-left: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .slider small {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .slider input {
+    width: 100%;
+  }
+  .sub-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+  }
+  fieldset .segmented + .note {
+    margin-top: 0.4rem;
   }
   .swatch i + i {
     height: 45%;

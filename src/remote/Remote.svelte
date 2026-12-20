@@ -3,7 +3,7 @@
   // same network. Read-only: it shows the PC's readings and can only sign itself out.
   import { onMount } from 'svelte';
   import { fmtDate } from '../format';
-  import { applyLook, type AccentChoice, type ThemeId } from '../themes';
+  import { applyLook, themeChoice, type AccentChoice } from '../themes';
   import type { RemoteInfo, RemoteView } from '../types';
   import { getInfo, getView, NotPaired, pair, signOut, stream } from './api';
   import { canonCode, codeFromHash, deviceName, pageTitle, showCode, STALE_SECS } from './companion';
@@ -73,7 +73,7 @@
   async function start(): Promise<void> {
     try {
       info = await getInfo();
-      applyLook({ theme: info.theme as ThemeId, accent: info.accent as AccentChoice, openOn: 'dashboard', glass: info.glass !== false });
+      applyLook({ theme: themeChoice(info.theme), accent: info.accent as AccentChoice, openOn: 'dashboard', glass: info.glass !== false });
       stage = 'live';
       void getView()
         .then(onView)

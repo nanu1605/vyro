@@ -2,6 +2,7 @@
   // My PC (P23): this PC as a stylized model with live temperatures, the GPU on its own, and the
   // thermal map. 3-D (Three.js, loaded with this tab) or a flat plan. The WebGL context exists
   // only while the tab shows.
+  import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { onMount, untrack } from 'svelte';
   import Card from './Card.svelte';
@@ -400,7 +401,7 @@
   <LoadState what="this PC's parts" error={null} loading />
 {:else}
   <div class="bar">
-    <div class="views" role="radiogroup" aria-label="View">
+    <div class="views" role="radiogroup" aria-label="View" use:lens>
       {#each views as v (v.id)}
         <button type="button" role="radio" aria-checked={view === v.id} onclick={() => setView(v.id)}>{v.label}</button>
       {/each}

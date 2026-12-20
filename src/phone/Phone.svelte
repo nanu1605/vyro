@@ -13,7 +13,7 @@
   import List from '@lucide/svelte/icons/list';
   import Monitor from '@lucide/svelte/icons/monitor';
   import { fmtDate } from '../format';
-  import { applyLook, type AccentChoice, type ThemeId } from '../themes';
+  import { applyLook, themeChoice, type AccentChoice } from '../themes';
   import type { RemoteView } from '../types';
   import { deviceName, pageTitle, STALE_SECS } from '../remote/companion';
   import LiveView from '../remote/LiveView.svelte';
@@ -231,7 +231,7 @@
           save(updatePc(pcs, room, { name: i.pc || (pcs.find((p) => p.room === room)?.name ?? ''), wake: i.wake?.mac }));
           if (link !== l) return;
           info = i;
-          applyLook({ theme: i.theme as ThemeId, accent: i.accent as AccentChoice, openOn: 'dashboard', glass: i.glass !== false });
+          applyLook({ theme: themeChoice(i.theme), accent: i.accent as AccentChoice, openOn: 'dashboard', glass: i.glass !== false });
         },
         onView: (v) => {
           if (link !== l) return;

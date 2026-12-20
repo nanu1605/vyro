@@ -35,7 +35,7 @@
 
   // The settings file corrects the first look (theme, accent) once loaded; the profile in force
   // sets the motion, as in the main window.
-  $effect(() => applyLook({ theme: prefs.theme, accent: prefs.accent, openOn: prefs.openOn, glass: prefs.glass !== false }));
+  $effect(() => applyLook({ theme: prefs.theme, accent: prefs.accent, openOn: prefs.openOn, accentFrom: prefs.accentFrom, glassKind: prefs.glassKind, backgroundTransparency: prefs.backgroundTransparency }));
   $effect(() => {
     document.documentElement.dataset.motion = profileSpec().motion;
   });

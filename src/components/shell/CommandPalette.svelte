@@ -9,7 +9,7 @@
   import { VIEWS, type Tab } from '../../nav';
   import { prefs, savePrefs } from '../../prefs.svelte';
   import { GROUPS, SETTINGS, whereOf } from '../../settings-map';
-  import { ACCENTS, THEMES } from '../../themes';
+  import { ACCENTS, THEME_CHOICES, themeChoice } from '../../themes';
   import type { SensorSnapshot } from '../../types';
 
   interface Props {
@@ -90,20 +90,34 @@
         also: SETTINGS.find((s) => s.id === id)?.keys,
         run: () => onsection(t, id),
       })),
-      ...THEMES.map((t) => ({
+      ...THEME_CHOICES.map((t) => ({
         key: `theme:${t.id}`,
         label: `Theme: ${t.name}`,
-        hint: prefs.theme === t.id ? 'in use' : t.description,
+        hint: themeChoice(prefs.theme) === t.id ? 'in use' : t.description,
         kind: 'Look',
         run: () => void savePrefs({ theme: t.id }).catch(() => {}),
       })),
       ...[{ id: 'theme' as const, name: 'Theme’s own' }, ...ACCENTS].map((a) => ({
         key: `accent:${a.id}`,
         label: `Accent: ${a.name}`,
-        hint: prefs.accent === a.id ? 'in use' : 'colour of highlights and gauges',
+        hint: prefs.accent === a.id && prefs.accentFrom === 'pick' ? 'in use' : 'colour of highlights and gauges',
         kind: 'Look',
-        run: () => void savePrefs({ accent: a.id }).catch(() => {}),
+        run: () => void savePrefs({ accent: a.id, accentFrom: 'pick' }).catch(() => {}),
       })),
+      {
+        key: 'accent:windows',
+        label: 'Accent: Windows accent colour',
+        hint: prefs.accentFrom === 'windows' ? 'in use' : 'follows the colour set in Windows',
+        kind: 'Look',
+        run: () => void savePrefs({ accentFrom: 'windows' }).catch(() => {}),
+      },
+      {
+        key: 'accent:behind',
+        label: 'Accent: follow the window behind',
+        hint: prefs.accentFrom === 'behind' ? 'in use' : 'the colour glowing most behind Clokrix',
+        kind: 'Look',
+        run: () => void savePrefs({ accentFrom: 'behind' }).catch(() => {}),
+      },
       {
         key: 'accent:custom',
         label: 'Accent: Custom…',

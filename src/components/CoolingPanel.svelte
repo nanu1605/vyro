@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
@@ -462,7 +463,7 @@
                   </p>
                 {/if}
                 <fieldset class="plain" disabled={!editable}>
-                <div class="modes" role="radiogroup" aria-label="{labelOf(cfg, h)} mode">
+                <div class="modes" role="radiogroup" aria-label="{labelOf(cfg, h)} mode" use:lens>
                   {#each [['bios', 'BIOS'], ['fixed', 'Fixed'], ['curve', 'Curve']] as const as [kind, text] (kind)}
                     <button
                       type="button"

@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event';
 import { evaluate } from './curve';
 import { DEFAULT_GAMES, effectiveFor } from './games';
 import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, type OverlaySettings } from './overlay';
-import { savedLook, type AccentChoice, type OpenOn, type ThemeId } from './themes';
+import { savedLook, type AccentChoice, type AccentFrom, type GlassKind, type OpenOn, type ThemeChoice } from './themes';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
 import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
 
@@ -382,13 +382,17 @@ export interface AppSettings {
   checkUpdates: boolean;
   /** Automatic game profiles and each saved game's own settings. */
   games: GameAutomation;
-  /** Colours (P25). */
-  theme: ThemeId;
+  /** Colours (P25): Dark, Light or Auto from 3.0. `accent` is the colour picked, and the
+   * fallback while `accentFrom` is the system's accent or the window behind. */
+  theme: ThemeChoice;
   accent: AccentChoice;
+  accentFrom: AccentFrom;
   /** Which tab the window opens on, at launch and from the tray. */
   openOn: OpenOn;
-  /** Glass effects (2.5): see-through surfaces, and on Windows 11 the window too. */
-  glass: boolean;
+  /** The glass (3.0, always on): frosted or clear behind a see-through window, and how
+   * see-through its background is, in % (0 to 80). */
+  glassKind: GlassKind;
+  backgroundTransparency: number;
   /** My PC (P23): 3-D or the flat plan, and the owner's GPU shapes by card key. */
   myPc: MyPcSettings;
 }
@@ -1184,29 +1188,55 @@ export async function onEdition(cb: (e: Edition) => void): Promise<() => void> {
   return listen<Edition>('edition-changed', (e) => cb(e.payload));
 }
 
-/** The window's glass (2.5): Windows' Acrylic behind a see-through window, and Windows' own
- * Transparency effects, which turn Clokrix's glass off when off. */
+/** The window's glass (2.5): the window is see-through (Windows' Acrylic or the desktop behind
+ * it), and Windows' own Transparency effects, which make Clokrix's surfaces solid when off. */
 export interface WindowLook {
   seeThrough: boolean;
   transparency: boolean;
 }
 
 /** In the browser preview, `?window=see-through` plays a see-through window over a made-up
- * wallpaper, and `?transparency=off` Windows' switch turned off. */
+ * wallpaper, `?behind=bright|dark|video` (3.0) over a bright page, a dark scene or a moving
+ * picture like a video (blurred under Frosted glass, sharp under Clear), and
+ * `?transparency=off` Windows' switch turned off. */
 function simWindowLook(): WindowLook {
   const q = new URLSearchParams(location.search);
   const transparency = q.get('transparency') !== 'off';
-  const seeThrough = transparency && q.get('window') === 'see-through';
-  // A made-up wallpaper under a dark Acrylic, where the app has the real desktop.
-  if (seeThrough && !document.getElementById('sim-wallpaper')) {
+  const behind = q.get('behind');
+  const seeThrough = transparency && (q.get('window') === 'see-through' || behind != null);
+  if (seeThrough && !document.getElementById('sim-behind')) {
+    const pictures: Record<string, string> = {
+      // A wallpaper of soft colour.
+      wallpaper: `radial-gradient(40rem 30rem at 15% 20%, #ff8a3d, transparent 70%),
+        radial-gradient(40rem 30rem at 85% 30%, #3d7bff, transparent 70%),
+        radial-gradient(50rem 30rem at 50% 90%, #d43dff, transparent 70%), #1a2a40`,
+      // A web page: white, with dark lines of text and a blue banner.
+      bright: `linear-gradient(#1f6feb, #1f6feb) 8% 6% / 84% 9% no-repeat,
+        repeating-linear-gradient(180deg, #24292f 0 0.55rem, transparent 0.55rem 1.6rem) 8% 24% / 60% 50% no-repeat,
+        linear-gradient(#ffd33d, #ffd33d) 74% 28% / 18% 30% no-repeat, #ffffff`,
+      // A dark film scene with a lit window.
+      dark: `radial-gradient(18rem 12rem at 70% 35%, #ffb347, transparent 70%),
+        radial-gradient(30rem 20rem at 20% 80%, #123a5a, transparent 70%), #05070a`,
+      // A video: bright colours moving across.
+      video: `linear-gradient(120deg, #ff3b30, #ff9500, #34c759, #0a84ff, #bf5af2, #ff3b30) 0 0 / 300% 300%`,
+    };
     const style = document.createElement('style');
-    style.id = 'sim-wallpaper';
-    style.textContent = `:root[data-window='see-through'] { background:
-      linear-gradient(rgb(36 36 40 / 70%), rgb(36 36 40 / 70%)),
-      radial-gradient(40rem 30rem at 15% 20%, #ff8a3d, transparent 70%),
-      radial-gradient(40rem 30rem at 85% 30%, #3d7bff, transparent 70%),
-      radial-gradient(50rem 30rem at 50% 90%, #d43dff, transparent 70%), #1a2a40 fixed !important; }`;
+    style.id = 'sim-behind-style';
+    style.textContent = `:root[data-window='see-through'] { background: #000 !important; }
+      #sim-behind { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+        background: ${pictures[behind ?? 'wallpaper'] ?? pictures.wallpaper}; }
+      #sim-behind.video { animation: sim-video 9s linear infinite; }
+      @keyframes sim-video { to { background-position: 300% 300%; } }
+      /* Frosted: Windows' Acrylic, a blur with a dark or light tint over it. */
+      :root[data-glass-kind='frosted'] #sim-behind { filter: blur(30px) saturate(130%); transform: scale(1.1); }
+      :root[data-glass-kind='frosted'] #sim-behind::after { content: ''; position: absolute; inset: 0; background: rgb(44 44 44 / 60%); }
+      :root[data-glass-kind='frosted'][data-theme='light'] #sim-behind::after { background: rgb(252 252 252 / 60%); }`;
     document.head.append(style);
+    const el = document.createElement('div');
+    el.id = 'sim-behind';
+    if (behind === 'video') el.className = 'video';
+    el.setAttribute('aria-hidden', 'true');
+    document.body.prepend(el);
   }
   return { seeThrough, transparency };
 }
@@ -1219,6 +1249,32 @@ export async function getWindowLook(): Promise<WindowLook> {
 export async function onWindowLook(cb: (l: WindowLook) => void): Promise<() => void> {
   if (!inTauri) return () => {};
   return listen<WindowLook>('window-look', (e) => cb(e.payload));
+}
+
+/** Windows' accent colour (Settings → Personalisation → Colours) as `#rrggbb` (3.0), or `null`
+ * where it cannot be read. In the browser preview, a made-up blue. */
+export async function getWindowsAccent(): Promise<string | null> {
+  if (!inTauri) return '#3a8ee6';
+  return invoke<string | null>('windows_accent').catch(() => null);
+}
+
+/** Windows' accent colour after it changes (the app reads it again when the window gets focus). */
+export async function onWindowsAccent(cb: (c: string | null) => void): Promise<() => void> {
+  if (!inTauri) return () => {};
+  return listen<string | null>('windows-accent', (e) => cb(e.payload));
+}
+
+/** The colour glowing most in the window behind Clokrix (3.0), while the accent follows it;
+ * `null` when nothing behind has a strong colour. In the browser preview, a few made-up colours
+ * in turn, as a video would give. */
+export async function onAccentBehind(cb: (c: string | null) => void): Promise<() => void> {
+  if (!inTauri) {
+    const colours = ['#e8543a', '#3a8ee6', '#2fbf71', '#b05ce6', null];
+    let i = 0;
+    const t = setInterval(() => cb(colours[i++ % colours.length] ?? null), 4000);
+    return () => clearInterval(t);
+  }
+  return listen<string | null>('accent-behind', (e) => cb(e.payload));
 }
 
 /** Ambient lighting (2.6): its settings, how it is now, and how many monitors it can follow. */

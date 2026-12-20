@@ -20,7 +20,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent, Wry};
 
 use crate::engine::{notify, Engine};
-use crate::look::{Accent, MyPc, OpenOn, Theme};
+use crate::look::{Accent, AccentFrom, GlassKind, MyPc, OpenOn, Theme};
 use crate::overlay::OverlaySettings;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,14 +42,18 @@ pub struct Settings {
     pub check_updates: bool,
     /// Automatic game profiles and each saved game's own settings.
     pub games: GameAutomation,
-    /// Colours (P25).
+    /// Colours (P25; Dark, Light or Auto from 3.0). `accent` is the colour picked, and the
+    /// fallback when `accent_from` is Windows' accent or the window behind (3.0).
     pub theme: Theme,
     pub accent: Accent,
+    pub accent_from: AccentFrom,
     /// Which tab the window opens on.
     pub open_on: OpenOn,
-    /// Glass effects (2.5): see-through surfaces, and on Windows 11 the window too. Off is 2.4's
-    /// look; on by default, so a settings file from before has it on.
-    pub glass: bool,
+    /// The glass (3.0, always on; 2.5's switch is gone, and a file's `glass` is ignored): frosted
+    /// or clear behind a see-through window, and how see-through its background is, in %.
+    pub glass_kind: GlassKind,
+    #[serde(deserialize_with = "crate::look::transparency")]
+    pub background_transparency: u8,
     /// My PC (P23).
     #[serde(deserialize_with = "crate::look::lenient")]
     pub my_pc: MyPc,
@@ -71,8 +75,10 @@ impl Default for Settings {
             games: GameAutomation::default(),
             theme: Theme::default(),
             accent: Accent::default(),
+            accent_from: AccentFrom::default(),
             open_on: OpenOn::default(),
-            glass: true,
+            glass_kind: GlassKind::default(),
+            background_transparency: crate::look::TRANSPARENCY_DEFAULT,
             my_pc: MyPc::default(),
         }
     }
@@ -411,7 +417,8 @@ pub fn apply(app: &AppHandle, mut settings: Settings) -> Result<(), String> {
         None => Ok(()),
     };
     crate::gaming::apply_effective(app);
-    crate::look::paint(app, settings.theme, settings.glass);
+    crate::look::paint(app, settings.theme, settings.glass_kind);
+    crate::accent::follow(app);
     if let Some(item) = app.try_state::<OverlayItem>() {
         let _ = item.0.set_checked(settings.overlay.enabled);
     }
@@ -582,8 +589,12 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 
 /// Close button: hide to the tray instead of exiting, when the setting is on.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    // Windows' Transparency effects may have changed while the window was away (2.5).
-    if let WindowEvent::Focused(true) = event {
+    // Windows' Transparency effects may have changed while the window was away (2.5), and its
+    // app mode, which Auto follows (3.0).
+    if matches!(
+        event,
+        WindowEvent::Focused(true) | WindowEvent::ThemeChanged(_)
+    ) {
         if window.label() == "main" {
             crate::look::refresh(window.app_handle());
         }
@@ -684,27 +695,35 @@ mod tests {
         assert!(s.games.rules.is_empty());
     }
 
-    /// 2.5: a settings file from 2.4 or before has Glass effects on; one that turned it off keeps
-    /// it off.
+    /// 3.0: the glass is always on. A file that turned 2.5's Glass effects off reads like any
+    /// other, with Frosted glass at the default transparency, and its theme as the nearest.
     #[test]
-    fn settings_from_2_4_have_glass_on() {
-        let s: Settings =
-            serde_json::from_str(r#"{"profile":"gaming","theme":"daylight"}"#).unwrap();
-        assert!(s.glass);
-        assert_eq!(s.theme, Theme::Daylight);
-        let s: Settings = serde_json::from_str(r#"{"glass":false}"#).unwrap();
-        assert!(!s.glass);
-        assert!(serde_json::to_string(&Settings::default())
-            .unwrap()
-            .contains(r#""glass":true"#));
+    fn settings_before_3_0_get_the_glass() {
+        let (s, reset) = parse(r#"{"profile":"gaming","theme":"daylight","glass":false}"#).unwrap();
+        assert!(reset.is_empty(), "{reset:?}");
+        assert_eq!(s.theme, Theme::Light);
+        assert_eq!(s.glass_kind, GlassKind::Frosted);
+        assert_eq!(s.background_transparency, 50);
+        assert_eq!(s.accent_from, AccentFrom::Pick);
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains(r#""glass":"#), "{json}");
+        assert!(json.contains(r#""glassKind":"frosted""#), "{json}");
+        assert!(json.contains(r#""backgroundTransparency":50"#), "{json}");
+        let (s, reset) =
+            parse(r#"{"glassKind":"clear","backgroundTransparency":95,"accentFrom":"behind"}"#)
+                .unwrap();
+        assert!(reset.is_empty(), "{reset:?}");
+        assert_eq!(s.glass_kind, GlassKind::Clear);
+        assert_eq!(s.background_transparency, 80);
+        assert_eq!(s.accent_from, AccentFrom::Behind);
     }
 
     #[test]
-    fn settings_from_0_3_open_on_the_dashboard_in_midnight() {
+    fn settings_from_0_3_open_on_the_dashboard_in_dark() {
         let s: Settings =
             serde_json::from_str(r#"{"profile":"gaming","temperatureUnit":"f"}"#).unwrap();
         assert_eq!(s.profile, Profile::Gaming);
-        assert_eq!(s.theme, Theme::Midnight);
+        assert_eq!(s.theme, Theme::Dark);
         assert_eq!(s.accent, Accent::Theme);
         assert_eq!(s.open_on, OpenOn::Dashboard);
         // A theme from a newer version keeps the rest of the file.
@@ -713,7 +732,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.profile, Profile::Work);
-        assert_eq!(s.theme, Theme::Midnight);
+        assert_eq!(s.theme, Theme::Dark);
         assert_eq!(s.accent, Accent::Blue);
         assert_eq!(s.open_on, OpenOn::Last);
         // 1.3: a custom accent is kept, and written back as it was read.
@@ -759,7 +778,7 @@ mod tests {
                 clokrix_core::gaming::overlay::OverlayMode::Minimal
             );
             assert_eq!(s.games, GameAutomation::default());
-            assert_eq!(s.theme, Theme::Midnight);
+            assert_eq!(s.theme, Theme::Dark);
             assert_eq!(s.open_on, OpenOn::Dashboard);
         }
         let s = release("0.3.0");

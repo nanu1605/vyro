@@ -90,6 +90,23 @@ pub fn transparency_effects() -> bool {
     true
 }
 
+/// Windows' accent colour (Settings → Personalisation → Colours) as `#rrggbb` (3.0: one of the
+/// accent's choices), through Windows' own `UISettings`; `None` off Windows or where it cannot
+/// be read.
+pub fn accent_colour() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use windows::UI::ViewManagement::{UIColorType, UISettings};
+        let c = UISettings::new()
+            .and_then(|s| s.GetColorValue(UIColorType::Accent))
+            .map_err(|e| log::debug!("accent colour: {e}"))
+            .ok()?;
+        Some(format!("#{:02x}{:02x}{:02x}", c.R, c.G, c.B))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 /// The active power plan's name, e.g. "Balanced" (a benchmark run's setup); `None` where it
 /// cannot be read.
 pub fn power_plan() -> Option<String> {

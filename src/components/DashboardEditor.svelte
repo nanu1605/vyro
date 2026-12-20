@@ -2,6 +2,7 @@
   // Dashboard editor (P24): the shown layout's widgets with a bar each, a palette, drag to move,
   // drag a corner to resize. Every move is also a button, for the keyboard. Changes stay here
   // until "Done".
+  import { refract } from '../glass';
   import Dropdown from './Dropdown.svelte';
   import { untrack } from 'svelte';
   import DashWidget from './DashWidget.svelte';
@@ -180,7 +181,7 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (menu = null)} />
 
-<div class="editbar glass-float" role="toolbar" aria-label="Edit layout">
+<div class="editbar glass-float" role="toolbar" aria-label="Edit layout" use:refract={{ radius: 10 }}>
   <label class="name">
     <span>Name</span>
     <input

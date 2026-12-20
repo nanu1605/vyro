@@ -10,7 +10,7 @@
   let { app, uiFps, source }: Props = $props();
 </script>
 
-<footer class="status" aria-label="Engine status">
+<footer class="status on-page" aria-label="Engine status">
   <span class="pill {app?.engine ?? 'starting'}">{app?.engine ?? 'starting'}</span>
   <span>source <b>{source}</b></span>
   <span>poll <b>{fmt(app?.pollHz, 1)}</b> Hz</span>

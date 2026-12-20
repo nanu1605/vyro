@@ -4,7 +4,8 @@
   // and wrap, Home/End jump to the ends, ids stay `tab-<id>`. It folds to a rail of icons,
   // on request (remembered) or by itself in a narrow window; the names stay for screen
   // readers and show as tooltips.
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
+  import { lens } from '../../lens-action';
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
   import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
   import Laptop from '@lucide/svelte/icons/laptop';
@@ -78,29 +79,9 @@
     }
   }
 
-  // The highlight slides to the selected view. It is measured again whenever the list changes
-  // size (the fold's width animation, a window resize), so it ends on the view, not where the
-  // view was when the fold began.
-  let list = $state<HTMLDivElement | undefined>();
-  let mark = $state({ y: 0, h: 0 });
-  function measure(): void {
-    const b = list?.querySelector<HTMLElement>(`#tab-${tab}`);
-    if (!list || !b) return;
-    const r = b.getBoundingClientRect();
-    const y = r.top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop;
-    if (Math.abs(y - mark.y) > 0.1 || Math.abs(r.height - mark.h) > 0.1) mark = { y, h: r.height };
-  }
-  $effect(() => {
-    void tab;
-    void rail;
-    void tick().then(measure);
-  });
-  onMount(() => {
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(list);
-    return () => ro.disconnect();
-  });
+  // The highlight is a lens of glass (3.0): it stretches down or up the list to the view chosen
+  // and settles there, and it can be dragged to another view (lens-action.ts). It follows the
+  // list's size too (the fold's width animation, a window resize).
 
   const groups = GROUPS.map((g) => ({ ...g, views: VIEWS.filter((v) => v.group === g.id) }));
 </script>
@@ -115,8 +96,7 @@
     </div>
   </div>
 
-  <div class="tabs" role="tablist" aria-label="Views" aria-orientation="vertical" tabindex="-1" onkeydown={onKey} bind:this={list}>
-    <span class="mark" aria-hidden="true" style:transform="translateY({mark.y}px)" style:height="{mark.h}px"></span>
+  <div class="tabs" role="tablist" aria-label="Views" aria-orientation="vertical" tabindex="-1" onkeydown={onKey} use:lens={{ axis: 'y', radius: 12 }}>
     {#each groups as g (g.id)}
       <div class="group" aria-hidden="true">{g.label}</div>
       {#each g.views as v (v.id)}
@@ -250,7 +230,9 @@
     scrollbar-width: thin;
   }
   .group {
-    /* One line at every width: the views below keep their place while the sidebar unfolds. */
+    /* One line at every width: the views below keep their place while the sidebar unfolds. Never
+       squeezed to nothing when the list is taller than the window (it scrolls instead). */
+    flex: none;
     overflow: hidden;
     margin: 0.85rem 0 0.3rem 0.65rem;
     color: var(--muted);
@@ -262,19 +244,6 @@
   }
   .group:first-of-type {
     margin-top: 0;
-  }
-  .mark {
-    position: absolute;
-    top: 0;
-    right: 0.25rem;
-    left: 0.25rem;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    box-shadow: inset 3px 0 0 var(--accent);
-    transition:
-      transform var(--dur-3) var(--ease-out),
-      height var(--dur-3) var(--ease-out);
-    pointer-events: none;
   }
   button[role='tab'] {
     position: relative;

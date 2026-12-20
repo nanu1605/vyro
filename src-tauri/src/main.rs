@@ -1,6 +1,7 @@
 // Release builds are GUI-only on Windows (no console window).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accent;
 mod bench;
 mod changes;
 mod commands;
@@ -231,6 +232,7 @@ fn main() {
             whats_new::whats_new_seen,
             edition::get_edition,
             look::window_look,
+            accent::windows_accent,
             edition::buy_pro,
             edition::enter_key,
             edition::release_pro,

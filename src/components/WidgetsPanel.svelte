@@ -2,6 +2,7 @@
   // Desktop widgets (P30): add widgets from a gallery, pick their readings and look, and show
   // or hide them all. Each widget is a small window of its own (src-tauri/src/widgets.rs);
   // this page only edits widgets.json and shows live previews.
+  import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
@@ -230,9 +231,9 @@
     {#if full}<p class="note">That's {MAX_WIDGETS} widgets, the most there can be. Remove one to add another.</p>{/if}
   </section>
 
-  <h2 class="section">On the desktop</h2>
+  <h2 class="section on-page">On the desktop</h2>
   {#if loaded && cfg.widgets.length === 0}
-    <p class="empty">No widgets yet. Add one from the gallery above.</p>
+    <p class="empty on-page">No widgets yet. Add one from the gallery above.</p>
   {/if}
   <div class="mine">
     {#each cfg.widgets as w (w.id)}
@@ -270,7 +271,7 @@
           {:else if k.picks === 'rank'}
             <div class="row">
               <span class="name" id="rank-{w.id}">Busiest by</span>
-              <div class="segmented" role="group" aria-labelledby="rank-{w.id}">
+              <div class="segmented" role="group" aria-labelledby="rank-{w.id}" use:lens>
                 {#each PROC_SORTS as r (r.id)}
                   <button type="button" aria-pressed={sortOf(w) === r.id} onclick={() => change(w.id, { sources: [r.id] })}>{r.name}</button>
                 {/each}
@@ -309,7 +310,7 @@
 
           <div class="row">
             <span class="name" id="style-{w.id}">Style</span>
-            <div class="segmented" role="group" aria-labelledby="style-{w.id}">
+            <div class="segmented" role="group" aria-labelledby="style-{w.id}" use:lens>
               {#each STYLES as s (s.id)}
                 <button type="button" aria-pressed={w.style === s.id} onclick={() => change(w.id, { style: s.id })}>{s.name}</button>
               {/each}
@@ -317,7 +318,7 @@
           </div>
           <div class="row">
             <span class="name" id="layer-{w.id}">Sits</span>
-            <div class="segmented" role="group" aria-labelledby="layer-{w.id}">
+            <div class="segmented" role="group" aria-labelledby="layer-{w.id}" use:lens>
               {#each LAYERS as l (l.id)}
                 <button type="button" aria-pressed={w.layer === l.id} onclick={() => change(w.id, { layer: l.id })}>{l.name}</button>
               {/each}
@@ -354,7 +355,7 @@
     {/each}
   </div>
 
-  <p class="note foot">
+  <p class="note foot on-page">
     Widgets behind windows stay under your windows, and stay in view when you use Show desktop (Win+D); "On top" keeps a
     widget over everything. Widgets read the same sensors as the app, at the profile's rate, also while the window is in
     the tray.
