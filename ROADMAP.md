@@ -7241,6 +7241,17 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       (Recommended)"), so the site never shows what the download does not have yet: the release
       first, then the checkout deployed from `main`. Until then the current site stays.
 
+### Release 3.0
+
+The owner (2026-12-20): "release 3.0".
+- [x] **Version 3.0.0** (`scripts/set-version.py --check`). The README's status and its 3.0
+      parts: the themes, the accent and the glass, how to raise the score, the weekly report, and
+      Windows settings from Clokrix. [`docs/field-check-3.0.md`](docs/field-check-3.0.md), and
+      the docs table naming it and 2.6's.
+- [ ] **Released**: `main` fast-forwarded to the commit CI finds green, then Release from `main`.
+- [ ] **The website deployed** from `main` after it.
+- [ ] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)).
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

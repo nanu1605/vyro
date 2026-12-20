@@ -12,7 +12,15 @@ third-party monitoring app or library).
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 2.6.6. New in 2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
+**Status:** 3.0.0. New in 3.0: [a new look made of glass](#looks-layouts-and-your-pc), always
+on, with the apps behind showing through as much as you choose and any accent colour on a
+circle, Windows' own or the one glowing in the window behind; a selection that slides and
+stretches like glass; Settings' windows a part at a time, a card per game, a past benchmark run
+in its own window, Health a part at a time, and [how to raise your Performance
+Score](#insights-performance-score-and-alerts-10); [Windows settings from
+Clokrix](#windows-settings-from-clokrix-30), each change with an Undo; battery health and why
+the PC restarted; [a weekly report](#weekly-report-30); and a tour of the new look. New in 2.6
+(Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
 mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
 sets up for you, from 2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge
 RK61 by Clokrix itself, with smoother fades; 2.6.5 also draws its own dropdown lists, as
@@ -273,6 +281,13 @@ or actions, 0.3 moves `alerts.json` aside (to `alerts.json.bad`) and uses its de
   Each input shows its sub-score, its weight and the values behind it. The score appears
   after about a day of history, is recorded daily, and shows a year's trend. The formula is
   fixed and versioned: [`docs/performance-score.md`](docs/performance-score.md).
+- **How to raise your score (3.0).** Under the score, ranked by the points each would add:
+  for every input under 100, the reading now, the reading that would give 100, and what the
+  whole score would gain, worked out from the score's own breakpoints and weights. The words
+  come from the readings (free space on C:, sustained clocks with what held them back, network
+  loss, the programs using memory, the restarts), each with what helps: emptying the Recycle
+  Bin or clearing temporary files, Windows' power mode, Cooling, Processes, or why the PC
+  restarted. The score uses the past week, so it rises over days after a fix.
 - **Alerts.** A rule (Health tab) can combine up to five conditions, all of them or any one:
   - above or below a limit;
   - rising or falling by an amount within a set time;
@@ -290,6 +305,15 @@ or actions, 0.3 moves `alerts.json` aside (to `alerts.json.bad`) and uses its de
   pick meanwhile wins. Fans are raised only while fan control is on, never on a header left
   to the BIOS, and the safety full-speed rules still come first. Two alerts about the same
   part within a minute notify once; a hardware problem always notifies.
+
+### Weekly report (3.0)
+
+Every Monday at 10:00 local time, or at the first open after: the Performance Score then and
+now, time in games and the games played most with their frame rates against the week before,
+the hottest moment (and the game running then), and what was worth a look. It comes as one
+Windows notification, as a phone push for phones that chose **Weekly report** in their
+Notifications (Pro, like the alerts' notifications), and in Insights → Weekly reports, which
+keeps the last 8. Settings → Startup and units → Weekly report turns it off.
 
 ## Benchmark and diagnostics (1.0)
 
@@ -319,6 +343,40 @@ or actions, 0.3 moves `alerts.json` aside (to `alerts.json.bad`) and uses its de
 
   More in [`docs/diagnostics.md`](docs/diagnostics.md).
 
+## Windows settings from Clokrix (3.0)
+
+The owner (2026-12-20): "clokrix should be able to do everything, so a user should not go into
+the Settings app, Everything should be available in clokrix". Each setting is changed where it
+is read:
+
+- **System:** Windows' power mode (Best power efficiency, Balanced, Best performance) and power
+  plans; screen-off and sleep times, plugged in and on battery; a laptop's lid and power
+  button; startup apps on or off, as Task Manager does it.
+- **Gaming:** Game Mode; hardware-accelerated GPU scheduling (from the next restart); and in a
+  game's window, its graphics card, variable refresh rate and windowed optimisations.
+- **Displays:** resolution and refresh rate, put back after 15 s unless kept; HDR; brightness,
+  a laptop's screen or a monitor over DDC/CI; the main display.
+- **Storage:** the Recycle Bin's size, with Empty (asked first); temporary files older than 7
+  days; the biggest folders on a drive, a scan you can stop.
+- **Network:** Wi-Fi networks, joining a saved one; Wi-Fi and Bluetooth on or off; DNS
+  (Automatic, Cloudflare, Google or your own); flushing Windows' DNS cache.
+- **Devices:** volume and mute for each speaker and microphone; on a laptop, **battery
+  health**: what it holds now against new, charge cycles, the charge or drain rate and time
+  left, and its capacity week by week.
+- **Health:** why the PC restarted (stop codes from the event log, in plain words), what woke
+  it, Windows Update waiting for a restart, and the graphics driver's version and age.
+
+Every change is checked first, read back from Windows (a value Windows did not keep is said
+so, never called done), and listed in System → **Changes Clokrix made** with what it was
+before and an Undo. Changes that need administrator rights (GPU scheduling, DNS, startup
+entries for every user, Windows' own temporary files) go through the Clokrix Sensor Service,
+which allows only those, after a restore point the first time each day when System Protection
+is on. None of it is offered on the phone. What Windows lets no other program change (display
+scale, Night light, Airplane mode and the like) has a button to that page of Windows Settings.
+How each is done, and the tests: [`docs/control-safety.md`][windows-settings].
+
+[windows-settings]: docs/control-safety.md#windows-settings-from-clokrix-30
+
 ## Looks, layouts and your PC
 
 - **The frame (1.1).** A sidebar groups the views (Overview, Performance, This PC, Clokrix) and
@@ -328,22 +386,34 @@ or actions, 0.3 moves `alerts.json` aside (to `alerts.json.bad`) and uses its de
   Health (it can be folded away). Cards lift a little under the mouse, views rise in, and the
   profile's animation level ("calmer" or off) and Windows' reduced-motion setting turn that
   down.
-- **Themes.** Settings → Appearance offers Midnight, AMOLED, Cyber, Glass, Minimal and
-  Daylight, each with its own accent or one of five more; the accent colours the sidebar,
-  buttons, switches and the 3-D model. **Custom** (1.4) takes any colour from a colour wheel
-  (or typed as `#rrggbb`): gauges, graphs and the 3-D model show it as picked, and text in the
-  accent takes a lighter or darker shade of it where the colour alone would be hard to read.
+- **Themes (3.0).** Settings → Appearance → Theme: Dark, Light, or Auto, which follows
+  Windows' app mode as it changes. Earlier themes move over: Midnight, AMOLED, Cyber, Glass and
+  Minimal become Dark, Daylight becomes Light. The accent colours the sidebar, buttons,
+  switches and the 3-D model, and eases from one colour to the next. Appearance → Accent always
+  shows a colour circle (1.4's Custom; or typed as `#rrggbb`), the preset dots, **Windows
+  accent colour** (read again when you come back to the window), and **Follow what's behind
+  the window**: the colour glowing most in the window under Clokrix's, from a small picture of
+  it taken twice a second while Clokrix shows, through the ambient lighting's colour picker.
+  It is off until chosen, the pictures are never kept or sent, and with nothing vivid behind,
+  the accent keeps its colour 10 s, then goes back to the one picked. Gauges, graphs and the
+  3-D model show the accent as it is, and text in it takes a lighter or darker shade where the
+  colour alone would be hard to read.
   OK, warning and problem colours keep their meaning in every theme, and every theme and
   accent meets WCAG AA contrast. A thin line along the top bar shows the
   PC's state: idle, gaming, warning or critical. Critical pulses four times, then holds; it
   does not pulse with reduced motion. Clokrix opens on the Dashboard, or on the last view if you
   choose.
-- **Glass (2.5).** Every theme is glass: see-through cards over a more colourful wash, lit along
-  their top edge, with menus, toasts and the top bar frosting what is under them. On
-  Windows 11 the window itself is see-through, with Windows' Acrylic frosting the desktop behind
-  it (not on AMOLED, whose black stays black). Desktop widgets, the game overlay, the phone app
-  and the checkout page take it too. Settings → Appearance → Glass effects turns it off, and so
-  does Windows' Transparency effects switch; off is the solid look of 2.4.
+- **Glass (2.5; always on from 3.0).** Cards are glass lit along their rim; the top bar,
+  windows, menus, Ctrl+K and toasts float above them, bending what is under their edges. On
+  Windows 11 (build 22523 or later) the window itself is see-through: Appearance → Glass sets
+  **Background transparency**, 0 to 80 % (50 % at first), and **Frosted** (Windows' Acrylic
+  blur) or **Clear**, where text keeps a tint under it that the tests prove readable over black
+  and white alike. Before that build the window stays opaque, and the slider says why. Only
+  Windows' Transparency effects switch, or its reduced transparency, makes surfaces solid.
+  The selection in the sidebar and in the tab groups is a lens: moving, it stretches over both
+  places and settles with a little overshoot; it can be dragged and snaps to the nearest one;
+  with reduced motion it moves without stretching. Desktop widgets, the game overlay, the
+  phone app and the website take the glass too.
 - **Dashboard builder.** "Edit layout" on the Dashboard adds, moves, resizes, duplicates and
   removes widgets, with the mouse or the keyboard. Widgets:
   - gauges, and any of about 35 readings;
@@ -617,6 +687,8 @@ Nothing on it changes the PC.
 | [`docs/field-check-2.4.md`](docs/field-check-2.4.md) | The field check of 2.4: Gigabyte boards' second ITE chip, a Gigabyte board's fan control tried, Tiger Lake's memory timings |
 | [`docs/pro.md`](docs/pro.md) | Clokrix Free and Pro (2.5): the trial, buying, one PC, what is sent, and the checkout's set-up |
 | [`docs/field-check-2.5.md`](docs/field-check-2.5.md) | The field check of 2.5: Settings' sections in a window, the shorter lists, Pro bought in Razorpay's Test mode on one PC |
+| [`docs/field-check-2.6.md`](docs/field-check-2.6.md) | The field check of 2.6: ambient lighting through OpenRGB, MSI Center and a Royal Kludge RK61, the phone wheel in driving games |
+| [`docs/field-check-3.0.md`](docs/field-check-3.0.md) | The field check of 3.0: the glass over a video, the accent following it, the stretchy selection, the new views, each Windows setting and its Undo, the weekly report and the tour |
 | [`docs/signing.md`](docs/signing.md) | Code signing (2.0): what the release does once SignPath is set up, and what only the owner can do |
 
 `clokrix-remote.exe` in the same artifact checks the service from the outside (state, connection,
