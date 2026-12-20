@@ -7,7 +7,6 @@
   import { fmt, NA } from '../format';
   import { getDisplays, onDisplaysChanged } from '../ipc';
   import type { DisplayInfo } from '../types';
-  import DisplaySettingsCard from './windows/DisplaySettingsCard.svelte';
 
   let displays = $state.raw<DisplayInfo[] | null>(null);
   let error = $state<string | null>(null);
@@ -107,7 +106,9 @@
   <CardGrid view="displays" items={cards} min="20rem">
     {#snippet card(id)}
       {#if id === 'disp-settings'}
-        <DisplaySettingsCard names={Object.fromEntries(shown.filter((d) => d.gdiName).map((d) => [d.gdiName!, d.name]))} />
+        {#await import('./windows/DisplaySettingsCard.svelte') then { default: DisplaySettingsCard }}
+          <DisplaySettingsCard names={Object.fromEntries(shown.filter((d) => d.gdiName).map((d) => [d.gdiName!, d.name]))} />
+        {/await}
       {:else if id === 'disp-arrangement'}
         <Card title="Arrangement" id="disp-arrangement" subtitle="{shown.length} display{shown.length === 1 ? '' : 's'}">
           <div class="toolbar">

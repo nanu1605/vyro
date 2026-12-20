@@ -59,7 +59,7 @@ describe('keeping a PC up to date', () => {
     expect(lost.asked.map((a) => a[0])).toEqual(['push.state', 'push.set']);
     expect(lost.asked[1]![1]).toEqual({ endpoint: sub.endpoint, p256dh: 'AQI', auth: 'Aw', kinds: DEFAULT_KINDS });
 
-    const mine = { alerts: true, batteries: false, games: true, offline: false };
+    const mine = { alerts: true, batteries: false, games: true, offline: false, reports: false };
     const old = pc({ on: true, kinds: mine, endpoint: 'https://fcm.googleapis.com/fcm/send/old', relay: true });
     await keepUp(old.ask);
     expect(old.asked[1]![1]).toMatchObject({ endpoint: sub.endpoint, kinds: mine });

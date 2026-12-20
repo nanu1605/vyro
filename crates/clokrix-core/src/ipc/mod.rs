@@ -245,6 +245,8 @@ pub enum Request {
         clear: bool,
     },
     BatteryHistory,
+    MakeWeeklyReport,
+    WeeklyReports,
 }
 
 /// The answer to a [`Request`]: the method's result as JSON, or an error message.

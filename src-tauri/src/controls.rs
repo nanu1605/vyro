@@ -4,6 +4,7 @@
 //! rights go to the service, which takes no others. Every change is kept in "Changes Clokrix
 //! made" (`windows-changes.json`, in the app's data folder) with what undoes it.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,8 +16,8 @@ use clokrix_core::control::restarts::Restart;
 use clokrix_core::control::storage::{FolderSize, Tally};
 use clokrix_core::control::words::describe;
 use clokrix_core::control::{
-    Cleanup, ControlError, DisplayControls, DnsAdapter, RadioState, Setting, SoundDevice,
-    WifiNetwork, WindowsGaming,
+    Cleanup, ControlError, DisplayControls, DnsAdapter, GpuChoice, RadioState, Setting,
+    SoundDevice, WifiNetwork, WindowsGaming,
 };
 use clokrix_core::engine::EngineApi;
 use clokrix_core::{files, lock, unix_now};
@@ -48,6 +49,10 @@ pub struct Controls {
     log: Mutex<Log>,
     /// Set to stop a folder scan.
     stop: Arc<AtomicBool>,
+    /// Games' full paths by file name (lower case), as found: Windows keeps graphics settings
+    /// by path, and a game's is found only while it runs or once Windows has it listed.
+    paths_file: Option<PathBuf>,
+    paths: Mutex<HashMap<String, String>>,
 }
 
 impl Controls {
@@ -70,11 +75,48 @@ impl Controls {
                 }
             })
             .unwrap_or_default();
+        let paths_file = app
+            .path()
+            .app_data_dir()
+            .ok()
+            .map(|d| d.join("game-paths.json"));
+        let paths = paths_file
+            .as_deref()
+            .and_then(|p| {
+                files::read_json::<HashMap<String, String>>(p, |_| Ok(()))
+                    .ok()
+                    .flatten()
+            })
+            .unwrap_or_default();
         Self {
             path,
             log: Mutex::new(log),
             stop: Arc::new(AtomicBool::new(false)),
+            paths_file,
+            paths: Mutex::new(paths),
         }
+    }
+
+    /// A game's full path: remembered, or found now (and then remembered).
+    fn game_path(&self, exe: &str) -> Option<String> {
+        let key = exe.trim().to_lowercase();
+        if let Some(p) = lock(&self.paths).get(&key) {
+            return Some(p.clone());
+        }
+        #[cfg(windows)]
+        {
+            let found = win::gaming::find_exe(exe)?;
+            let mut paths = lock(&self.paths);
+            paths.insert(key, found.clone());
+            if let Some(f) = &self.paths_file {
+                if let Err(e) = files::write_json(f, &*paths) {
+                    log::warn!("controls: {}: {e}", f.display());
+                }
+            }
+            Some(found)
+        }
+        #[cfg(not(windows))]
+        None
     }
 
     fn save(&self, log: &Log) {
@@ -479,6 +521,53 @@ pub async fn flush_dns(controls: State<'_, Controls>) -> Result<(), ControlError
 #[tauri::command]
 pub async fn connect_wifi(profile: String) -> Result<(), ControlError> {
     blocking(move || state::connect(&profile)).await
+}
+
+/// A game's graphics settings as Windows keeps them, by its full path once found.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameGraphics {
+    /// `None` until the game has been found: it is found while it runs.
+    pub path: Option<String>,
+    pub gpu: GpuChoice,
+    pub windowed: Option<bool>,
+    pub vrr: Option<bool>,
+}
+
+#[tauri::command]
+pub async fn game_graphics(
+    controls: State<'_, Controls>,
+    exe: String,
+) -> Result<GameGraphics, ControlError> {
+    let path = controls.game_path(&exe);
+    blocking(move || {
+        let Some(path) = path else {
+            return Ok(GameGraphics {
+                path: None,
+                gpu: GpuChoice::Auto,
+                windowed: None,
+                vrr: None,
+            });
+        };
+        let like = Setting::GameGraphics {
+            exe: path.clone(),
+            gpu: GpuChoice::Auto,
+            windowed: None,
+            vrr: None,
+        };
+        match read(&like)? {
+            Setting::GameGraphics {
+                gpu, windowed, vrr, ..
+            } => Ok(GameGraphics {
+                path: Some(path),
+                gpu,
+                windowed,
+                vrr,
+            }),
+            _ => Err(ControlError::Failed("graphics settings".into())),
+        }
+    })
+    .await
 }
 
 /// Bytes in words for the list: "1.2 GB".

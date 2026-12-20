@@ -24,8 +24,10 @@
     /** Every version's notes, not only those since `from`. */
     all: boolean;
     onclose: () => void;
+    /** Opens the tour of the new look (3.0). */
+    ontour?: () => void;
   }
-  let { current, from, all, onclose }: Props = $props();
+  let { current, from, all, onclose, ontour }: Props = $props();
 
   const ICONS: Record<NoteIcon, Component> = {
     phone: Smartphone,
@@ -99,6 +101,7 @@
   {/each}
 
   <div class="actions">
+    {#if ontour}<button type="button" onclick={() => ontour?.()}>Take the tour</button>{/if}
     <!-- svelte-ignore a11y_autofocus -->
     <button type="button" class="primary" autofocus onclick={() => dialog?.close()}>Got it</button>
   </div>
@@ -202,7 +205,9 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 0.5rem;
   }
   .primary {
     padding: 0.5rem 1.2rem;

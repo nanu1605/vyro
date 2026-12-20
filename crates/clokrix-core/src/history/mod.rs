@@ -14,6 +14,7 @@ mod changes;
 mod diag;
 mod digest;
 mod games;
+mod report;
 mod schema;
 mod score;
 

@@ -552,13 +552,27 @@ async function sweepDialogs(browser, theme, width) {
   await page.waitForTimeout(1200);
   const at = (what) => `${what} · ${theme} ${width}px`;
 
-  // What's new (1.5), as after an update from 1.4.1: once, and gone after Got it.
+  // What's new (1.5), as after an update from 1.4.1: once, and gone after Got it. From before
+  // 3.0, the tour of the new look comes first (3.0): three cards, then What's new.
   await page.goto(`${BASE}/?whatsnew=1.4.1`);
+  const tourDialog = page.locator('dialog.tour[open]');
+  checks++;
+  if (!(await tourDialog.waitFor({ timeout: 5000 }).then(() => true, () => false))) problem(at('Tour'), 'does not show after an update from before 3.0');
+  else {
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(300);
+      await axe(page, at(`Tour, card ${i + 1}`));
+      await noSidewaysScroll(page, at(`Tour, card ${i + 1}`));
+      await tourDialog.getByRole('button', { name: i < 2 ? 'Next' : 'Done' }).click();
+    }
+  }
   const news = page.getByRole('dialog', { name: /^What’s new in Clokrix/ });
   await news.waitFor({ timeout: 5000 }).catch(() => problem(at("What's new"), 'does not show after an update'));
   await page.waitForTimeout(500);
   await axe(page, at("What's new"));
   await noSidewaysScroll(page, at("What's new"));
+  checks++;
+  if (!(await news.getByRole('button', { name: 'Take the tour' }).count())) problem(at("What's new"), 'no way back to the tour');
   await news.getByRole('button', { name: 'Got it' }).click();
   if (await news.isVisible()) problem(at("What's new"), 'still shows after Got it');
   await page.goto(`${BASE}/`);
@@ -1270,7 +1284,10 @@ async function sweepSettingsWindow(browser, theme) {
         .locator('.more-text:popover-open')
         .waitFor({ timeout: 1500 })
         .then(() => true, () => false);
-      if ((await more.getAttribute('aria-expanded')) !== 'true' || !shown) {
+      const said = await page
+        .waitForFunction((b) => b.getAttribute('aria-expanded') === 'true', await more.elementHandle(), { timeout: 1500 })
+        .then(() => true, () => false);
+      if (!said || !shown) {
         // What it saw, for a failure only CI shows (2026-12-20: Updates, twice, never here).
         const seen = await page.evaluate(() => ({
           toggles: [...document.querySelectorAll('dialog.section[open] .more-toggle')].map((b) => `${b.getAttribute('aria-label')}=${b.getAttribute('aria-expanded')}`),
@@ -1280,6 +1297,12 @@ async function sweepSettingsWindow(browser, theme) {
         problem(where, `"More" did not open (${JSON.stringify(seen)})`);
       }
       await axe(page, `${where}, More`);
+      // Escape closes the bubble first, and leaves the window open.
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      checks++;
+      if (await win.locator('.more-text:popover-open').count()) problem(where, 'Escape did not close "More"');
+      else if (!(await page.locator('dialog.section[open]').count())) problem(where, 'Escape closed the window along with "More"');
     }
     for (const adv of await win.locator('details.adv > summary').all()) await adv.click();
     if (await win.locator('details.adv[open]').count()) await axe(page, `${where}, Advanced`);

@@ -285,3 +285,7 @@ export type { Times } from './bindings/Times';
 export type { Why } from './bindings/Why';
 export type { WifiNetwork } from './bindings/WifiNetwork';
 export type { WindowsGaming } from './bindings/WindowsGaming';
+// The weekly report (3.0).
+export type { GameWeek } from './bindings/GameWeek';
+export type { Hottest } from './bindings/Hottest';
+export type { WeeklyReport } from './bindings/WeeklyReport';

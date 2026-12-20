@@ -7177,6 +7177,33 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       Windows, CI's `control::win::tests` read every setting and change none. The accessibility
       sweep, now also as a laptop, with a change and its Undo, a display mode gone back, and the
       Recycle Bin asking first: 1,970 checks clean.
+- [x] **CI**: run 50677396730 on beb4c32. The core job's front-end size budget failed: the views
+      loaded at start had grown to 204.2 kB gzipped, over 200 kB; the new cards and the game
+      windows now load when first shown (193.4 kB with phase 4). The accessibility sweep's report
+      said why Updates' (i) failed: its bubble was open but the button still said closed, because
+      `toggle` comes a task later and the busy window had not run it yet. The button now follows
+      `beforetoggle`, which comes at once, and the check waits for it.
+
+### Phase 4: the weekly report and the tour
+
+- [x] **The weekly report** (`clokrix_core::report`, tested): the Performance Score then and now,
+      time in games and the games played most with their frame rates against the week before,
+      the hottest moment (and the game running then), and what was worth a look. Made by the
+      service from the history it keeps; the last 8 kept.
+- [x] **Every Monday at 10:00**, local time, or at the first open after (the app looks every 15
+      minutes; the slot from the local clock, tested): one Windows notification, temperatures in
+      your unit, and one phone push of a new kind, **Weekly report**, on for phones that chose
+      before 3.0 too, and a choice in the phone's Notifications. A Pro feature, like the alerts'
+      notifications.
+- [x] **Insights → Weekly reports**: the newest open, the others a click away. **Settings →
+      Startup and units → Weekly report** turns it off.
+- [x] **The tour** of the new look: three cards of glass after updating from a version before
+      3.0, before What's new; Skip ends it; What's new's **Take the tour** opens it again.
+- [x] **What's new in 3.0**, five notes, the weekly report's also on the phone.
+- [x] **Locally**: core tests (1,081), clippy for Windows (core, service and app) and Linux, the
+      front end's types and tests (343), the start bundle 193.4 kB of 200. The accessibility sweep,
+      now through the tour's three cards first, What's new's way back to it, and Escape closing an
+      (i) before its window: 2,029 checks clean.
 
 ## Risks
 

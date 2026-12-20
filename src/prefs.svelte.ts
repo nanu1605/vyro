@@ -9,7 +9,7 @@ import { savedLook } from './themes';
 import { fromUnit, tempSymbol, tempsIn, toUnit } from './units';
 
 export const prefs = $state<AppSettings>({
-  closeToTray: true, temperatureUnit: 'c', hiddenSensors: [], profile: 'desktop', gameCapture: true, overlay: { ...DEFAULT_OVERLAY }, checkUpdates: true,
+  closeToTray: true, temperatureUnit: 'c', hiddenSensors: [], profile: 'desktop', gameCapture: true, overlay: { ...DEFAULT_OVERLAY }, checkUpdates: true, weeklyReport: true,
   games: { ...DEFAULT_GAMES }, ...savedLook(), myPc: { ...DEFAULT_MY_PC },
 });
 

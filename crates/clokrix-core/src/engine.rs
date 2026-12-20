@@ -195,6 +195,10 @@ pub trait EngineApi: Send + Sync {
     fn windows_temp(&self, clear: bool) -> Result<crate::control::storage::Tally, String>;
     /// The battery's weekly capacity, oldest first.
     fn battery_history(&self) -> Result<Vec<crate::control::battery::CapacityPoint>, String>;
+    /// Makes this week's report from the history (3.0) and keeps it.
+    fn make_weekly_report(&self) -> Result<crate::report::WeeklyReport, String>;
+    /// The reports kept, newest first.
+    fn weekly_reports(&self) -> Result<Vec<crate::report::WeeklyReport>, String>;
     /// Stops polling and flushes history. Safe to call more than once.
     fn shutdown(&self);
 }
@@ -909,6 +913,43 @@ impl EngineApi for LocalEngine {
     fn battery_history(&self) -> Result<Vec<crate::control::battery::CapacityPoint>, String> {
         let history = self.history.as_ref().ok_or("history store unavailable")?;
         lock(history).capacities().map_err(|e| e.to_string())
+    }
+
+    fn make_weekly_report(&self) -> Result<crate::report::WeeklyReport, String> {
+        let history = self.history.as_ref().ok_or("history store unavailable")?;
+        let now = unix_now();
+        let from = now - 7 * 86_400;
+        let worth = self
+            .intel
+            .insights(now)
+            .map(|i| {
+                i.findings
+                    .into_iter()
+                    .filter(|f| f.status == crate::snapshot::Status::Warn)
+                    .map(|f| f.title)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let sessions = self.gaming.sessions();
+        let mut h = lock(history);
+        let scores = h.scores(now - 15 * 86_400).map_err(|e| e.to_string())?;
+        let cpu = h.minutes("cpu.temp.package", from, now).unwrap_or_default();
+        let gpu = h.minutes("gpu.0.temp.edge", from, now).unwrap_or_default();
+        let r = crate::report::build(crate::report::Inputs {
+            now,
+            scores: &scores,
+            sessions: &sessions,
+            cpu: &cpu,
+            gpu: &gpu,
+            worth,
+        });
+        h.add_report(&r).map_err(|e| e.to_string())?;
+        Ok(r)
+    }
+
+    fn weekly_reports(&self) -> Result<Vec<crate::report::WeeklyReport>, String> {
+        let history = self.history.as_ref().ok_or("history store unavailable")?;
+        lock(history).reports().map_err(|e| e.to_string())
     }
 
     fn shutdown(&self) {

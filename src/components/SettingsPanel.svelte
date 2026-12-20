@@ -599,6 +599,14 @@
         (on) => void save('Tray', () => savePrefs({ closeToTray: on })),
       )}
       {@render toggle('set-autostart', 'Start with Windows', 'Opens in the tray when you sign in.', autostart ?? false, (on) => void setStart(on), undefined, autostart == null)}
+      {@render toggle(
+        'set-weekly-report',
+        'Weekly report',
+        'On Monday mornings, a notification and a phone push.',
+        prefs.weeklyReport,
+        (on) => void save('Weekly report', () => savePrefs({ weeklyReport: on })),
+        'The week in a few lines: the Performance Score then and now, the games played with their frame rates, the hottest moment and what is worth a look. Insights keeps the last 8.',
+      )}
     </Card>
   {:else if id === 'units'}
     <Card title={partTitle('units')} id="units" {level}>

@@ -438,3 +438,22 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
       throw new Error(`no preview for ${cmd}`);
   }
 }
+
+/** Three weeks of constructed reports, newest first. */
+export function simReports(): import('./types').WeeklyReport[] {
+  const t = now();
+  const week = 7 * 86_400;
+  return [0, 1, 2].map((i) => ({
+    ts: t - 2 * 86_400 - i * week,
+    from: t - 2 * 86_400 - (i + 1) * week,
+    score: [86, 80, 82][i]!,
+    scoreBefore: [80, 82, 81][i]!,
+    playSecs: [12_600, 9_000, 14_400][i]!,
+    games: [
+      { app: 'Cyberpunk2077.exe', sessions: 3, secs: 7_200, fps: 112.9, fpsBefore: 118.4 },
+      { app: 'cs2.exe', sessions: 2, secs: 5_400, fps: 310, fpsBefore: 298.5 },
+    ].slice(0, i === 1 ? 1 : 2),
+    hottest: { part: 'CPU', tempC: [88, 84, 91][i]!, at: t - 3 * 86_400 - i * week, game: 'cs2.exe' },
+    worth: i === 0 ? ['Cyberpunk2077.exe runs slower than usual'] : [],
+  }));
+}

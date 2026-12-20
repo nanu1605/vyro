@@ -182,9 +182,13 @@
       </ol>
     {/if}
   {/if}
+  <div class="reports">{#await import('./WeeklyReportsCard.svelte') then { default: WeeklyReportsCard }}<WeeklyReportsCard />{/await}</div>
 </section>
 
 <style>
+  .reports {
+    margin-top: 1rem;
+  }
   .tone-ok {
     --tone: var(--ok);
   }

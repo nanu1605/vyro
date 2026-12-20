@@ -21,6 +21,37 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.0.0',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'A new look, made of glass',
+        text: 'The apps behind Clokrix show through its window: choose how much, Frosted or Clear, in Settings → Appearance. Pick any accent colour on the circle, or let it follow Windows’ accent or the video playing behind the window. The selection slides and stretches like glass.',
+      },
+      {
+        icon: 'gauge',
+        title: 'Easier to find your way',
+        text: 'Settings’ windows show one part at a time, a row per setting. Gaming has a card per game with its own window, and all sessions a click away. A past benchmark run opens in its own window. Health shows one part at a time, and Insights says how to raise your Performance Score.',
+      },
+      {
+        icon: 'power',
+        title: 'Windows settings, from Clokrix',
+        text: 'Power mode and plans, screen and sleep times, displays, startup apps, Game Mode and each game’s graphics card, sound, Wi-Fi, DNS and clean-up: change them where you read them. Every change is listed in System, under Changes Clokrix made, with an Undo.',
+      },
+      {
+        icon: 'wake',
+        title: 'Battery health, and why the PC restarted',
+        text: 'On a laptop, Devices shows what the battery still holds of its first capacity, week by week. Health → Restarts and updates explains each restart Windows did not plan, in plain words.',
+      },
+      {
+        icon: 'phone',
+        title: 'A weekly report',
+        text: 'On Monday mornings: the Performance Score then and now, the games you played and their frame rates, the hottest moment, and what is worth a look. As a notification, on your phone if you like, and in Insights.',
+        phone: true,
+      },
+    ],
+  },
+  {
     version: '2.6.6',
     items: [
       {

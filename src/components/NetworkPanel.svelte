@@ -8,7 +8,6 @@
   import { fmt, NA } from '../format';
   import { getNetwork, setPingHost } from '../ipc';
   import type { NetAdapterInfo, NetworkSnapshot, PingSnapshot } from '../types';
-  import NetworkControlsCard from './windows/NetworkControlsCard.svelte';
 
   interface Props {
     ts: number;
@@ -116,7 +115,7 @@
 <CardGrid view="network" items={cards} min="20rem">
   {#snippet card(id)}
     {#if id === 'net-controls'}
-      <NetworkControlsCard />
+      {#await import('./windows/NetworkControlsCard.svelte') then { default: NetworkControlsCard }}<NetworkControlsCard />{/await}
     {:else if id === 'net-ping'}
       <Card title="Ping" id="net-ping" subtitle={ping ? `${ping.host}` : NA}>
         <form class="host" onsubmit={applyHost}>

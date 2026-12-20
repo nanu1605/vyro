@@ -25,7 +25,7 @@ export interface Subscription {
   auth: string;
 }
 
-export const DEFAULT_KINDS: PushKinds = { alerts: true, batteries: true, games: false, offline: true };
+export const DEFAULT_KINDS: PushKinds = { alerts: true, batteries: true, games: false, offline: true, reports: true };
 
 export type Support = 'ok' | 'homeScreen' | 'no';
 

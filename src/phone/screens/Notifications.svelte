@@ -48,6 +48,7 @@
     { id: 'batteries', label: 'Low batteries', hint: 'A mouse, headset or controller needs charging.' },
     { id: 'games', label: 'Game summaries', hint: 'When a game ends: how long, frame rates, temperatures.' },
     { id: 'offline', label: 'Stopped answering', hint: 'Its connection ended without it shutting down or sleeping, and when it is back.' },
+    { id: 'reports', label: 'Weekly report', hint: 'On Monday mornings: the score, games and frame rates, the hottest moment, what is worth a look.' },
   ];
 
   async function change(work: () => Promise<PushState>, wish: boolean, said?: string): Promise<void> {

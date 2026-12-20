@@ -9,8 +9,6 @@
   import { getBackendStatus, getSystemInfo } from '../ipc';
   import type { BackendStatus, PowerEvent, StartupSource, SystemInfo } from '../types';
   import { scrollable } from '../scrollable';
-  import PowerCard from './windows/PowerCard.svelte';
-  import ChangesMadeCard from './windows/ChangesMadeCard.svelte';
   import Outcome from './windows/Outcome.svelte';
   import { change, outcome } from '../windows-change.svelte';
 
@@ -171,9 +169,9 @@
           {/if}
         </Card>
       {:else if id === 'sys-power-settings'}
-        <PowerCard />
+        {#await import('./windows/PowerCard.svelte') then { default: PowerCard }}<PowerCard />{/await}
       {:else if id === 'sys-changes'}
-        <ChangesMadeCard />
+        {#await import('./windows/ChangesMadeCard.svelte') then { default: ChangesMadeCard }}<ChangesMadeCard />{/await}
       {:else if id === 'sys-power'}
         <Card title="Power history" id="sys-power" subtitle={info.powerEvents.length ? `last ${info.powerEvents.length} events` : null}>
           {#if info.powerEvents.length === 0}

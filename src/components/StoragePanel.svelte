@@ -9,7 +9,6 @@
   import { getDrives } from '../ipc';
   import type { DriveInfo, Status, StorageSnapshot } from '../types';
   import { scrollable } from '../scrollable';
-  import CleanupCard from './windows/CleanupCard.svelte';
 
   interface Props {
     /** Live readings from the `sensors` event, matched to drives by id. */
@@ -118,7 +117,9 @@
     {#snippet card(id)}
       {@const d = all.find((x) => `drive:${x.id}` === id)}
       {#if id === 'stor-cleanup'}
-        <CleanupCard roots={roots.length ? roots : undefined} />
+        {#await import('./windows/CleanupCard.svelte') then { default: CleanupCard }}
+          <CleanupCard roots={roots.length ? roots : undefined} />
+        {/await}
       {:else if d}
         {@const s = byId.get(d.id)}
         {@const t = s?.tempC ?? d.tempC}

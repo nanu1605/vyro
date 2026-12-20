@@ -31,6 +31,12 @@
     pane.style.top = `${top}px`;
   }
 
+  // `beforetoggle` comes at once, so aria-expanded follows the click without waiting for
+  // `toggle`, which comes a task later (on a busy page, after a check reads it: CI, 2026-12-20).
+  function toggling(e: Event): void {
+    open = (e as ToggleEvent).newState === 'open';
+  }
+  /** Placed once it shows, when it has a size. */
   function toggled(e: Event): void {
     open = (e as ToggleEvent).newState === 'open';
     if (open) place();
@@ -49,7 +55,7 @@
 >
   <Info size={15} aria-hidden="true" />
 </button>
-<div {id} class="more-text glass-float" popover="auto" bind:this={pane} ontoggle={toggled}>{@render children()}</div>
+<div {id} class="more-text glass-float" popover="auto" bind:this={pane} onbeforetoggle={toggling} ontoggle={toggled}>{@render children()}</div>
 
 <style>
   .more-toggle {

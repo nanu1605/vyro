@@ -283,6 +283,11 @@
     whatsNew = null;
     if (shown && !shown.all) void whatsNewSeen().catch(() => {});
   }
+  // The tour of the new look (3.0): first, after an update from a version before 3.0; again from
+  // What's new.
+  let tour = $state(false);
+  // Its major version alone (the notes stay out of the start bundle).
+  const beforeThree = (v: string | null) => !!v && Number(v.split('.')[0]) < 3;
 
   // Command palette (P28): Ctrl+K from anywhere; loaded the first time it opens.
   let palette = $state(false);
@@ -349,7 +354,10 @@
     void loadUpdates().catch(() => {});
     getWhatsNew()
       .then((a) => {
-        if (a) whatsNew = { ...a, all: false };
+        if (a) {
+          whatsNew = { ...a, all: false };
+          tour = beforeThree(a.from);
+        }
       })
       .catch(() => {});
     let stop: (() => void) | undefined;
@@ -730,9 +738,13 @@
   <TrialEnded onkey={() => openSection('settings', 'pro')} />
 {/if}
 
-{#if whatsNew}
+{#if tour}
+  {#await import('./components/Tour.svelte') then { default: Tour }}
+    <Tour onclose={() => (tour = false)} />
+  {/await}
+{:else if whatsNew}
   {#await import('./components/WhatsNew.svelte') then { default: WhatsNew }}
-    <WhatsNew current={whatsNew.current} from={whatsNew.from} all={whatsNew.all} onclose={closeWhatsNew} />
+    <WhatsNew current={whatsNew.current} from={whatsNew.from} all={whatsNew.all} onclose={closeWhatsNew} ontour={() => (tour = true)} />
   {/await}
 {/if}
 

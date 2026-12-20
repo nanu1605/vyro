@@ -135,3 +135,9 @@ export function minutesWords(m: number): string {
 
 /** The times Windows Settings offers (control::power::MINUTES), with Never first. */
 export const MINUTE_CHOICES = [0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 120, 180, 300];
+
+/** The weekly reports kept (3.0), newest first. */
+export async function weeklyReports(): Promise<import('./types').WeeklyReport[]> {
+  if (!inTauri) return (await import('./sim-controls')).simReports();
+  return invoke('weekly_reports');
+}

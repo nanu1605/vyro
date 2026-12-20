@@ -19,7 +19,6 @@
   import CircleDashed from '@lucide/svelte/icons/circle-dashed';
   import { lens } from '../lens-action';
   import { healthPart, type HealthPart } from '../health-part.svelte';
-  import RestartsCard from './windows/RestartsCard.svelte';
   import { getHealthEvents } from '../ipc';
   import { eventCategories, moreLabel, newestEvents, preview } from '../listing';
   import { fmtTemp, tempText } from '../prefs.svelte';
@@ -192,7 +191,7 @@
     {:else if healthPart.shown === 'alerts'}
       <div class="panel"><AlertsPanel {snap} {active} /></div>
     {:else if healthPart.shown === 'windows'}
-      <div class="panel"><RestartsCard /></div>
+      <div class="panel">{#await import('./windows/RestartsCard.svelte') then { default: RestartsCard }}<RestartsCard />{/await}</div>
     {:else}
       <div class="panel events-card">
         <h2 class="events-title" id="events-title">Recent events</h2>

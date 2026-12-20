@@ -380,6 +380,8 @@ export interface AppSettings {
   overlay: OverlaySettings;
   /** Look for a new release daily (release builds only). */
   checkUpdates: boolean;
+  /** The weekly report (3.0): a notification and a phone push on Monday mornings. */
+  weeklyReport: boolean;
   /** Automatic game profiles and each saved game's own settings. */
   games: GameAutomation;
   /** Colours (P25): Dark, Light or Auto from 3.0. `accent` is the colour picked, and the
@@ -407,7 +409,7 @@ export const DEFAULT_MY_PC: MyPcSettings = { threeD: true, gpuShapes: {}, form: 
 export { DEFAULT_OVERLAY };
 export type { OverlayCorner, OverlayData, OverlaySettings };
 let browserSettings: AppSettings = {
-  closeToTray: true, temperatureUnit: 'c', hiddenSensors: [], profile: 'desktop', gameCapture: true, overlay: { ...DEFAULT_OVERLAY }, checkUpdates: true,
+  closeToTray: true, temperatureUnit: 'c', hiddenSensors: [], profile: 'desktop', gameCapture: true, overlay: { ...DEFAULT_OVERLAY }, checkUpdates: true, weeklyReport: true,
   games: { ...DEFAULT_GAMES }, ...savedLook(), myPc: { ...DEFAULT_MY_PC },
 };
 

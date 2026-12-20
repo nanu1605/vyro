@@ -20,6 +20,7 @@ mod overlay;
 mod pin;
 mod remote;
 mod remote_api;
+mod report;
 mod screen;
 mod share;
 mod smoke;
@@ -93,6 +94,7 @@ fn main() {
             app.manage(tray::SettingsStore::load(app.handle()));
             app.manage(dashboard::DashboardStore::load(app.handle()));
             app.manage(controls::Controls::load(app.handle()));
+            report::start(app.handle());
             app.manage(remote::Remote::load(app.handle()));
             app.manage(widgets::WidgetStore::load(app.handle()));
             app.manage(device_watch::DeviceWatch::default());
@@ -156,6 +158,8 @@ fn main() {
             controls::stop_folder_scan,
             controls::flush_dns,
             controls::connect_wifi,
+            controls::game_graphics,
+            report::weekly_reports,
             commands::set_ui_visible,
             commands::get_backend_status,
             commands::query_history,

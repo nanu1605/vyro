@@ -521,6 +521,14 @@ impl EngineApi for RemoteEngine {
         self.call(&Request::BatteryHistory)
     }
 
+    fn make_weekly_report(&self) -> Result<crate::report::WeeklyReport, String> {
+        self.call(&Request::MakeWeeklyReport)
+    }
+
+    fn weekly_reports(&self) -> Result<Vec<crate::report::WeeklyReport>, String> {
+        self.call(&Request::WeeklyReports)
+    }
+
     /// Stops reconnecting; the service keeps running.
     fn shutdown(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);

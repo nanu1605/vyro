@@ -6,9 +6,6 @@
   import Meter from './Meter.svelte';
   import FrameTimeGraph from './FrameTimeGraph.svelte';
   import LoadState from './LoadState.svelte';
-  import GameSheet from './gaming/GameSheet.svelte';
-  import SessionsSheet from './gaming/SessionsSheet.svelte';
-  import WindowsGamingCard from './windows/WindowsGamingCard.svelte';
   import SessionTable from './gaming/SessionTable.svelte';
   import Dropdown from './Dropdown.svelte';
   import { fmt, fmtDate, fmtDuration, NA } from '../format';
@@ -351,7 +348,7 @@
       {/if}
     </Card>
 
-    <WindowsGamingCard />
+    {#await import('./windows/WindowsGamingCard.svelte') then { default: WindowsGamingCard }}<WindowsGamingCard />{/await}
 
     <Card title="Recent sessions" subtitle={sessions.length ? null : 'None yet'} id="game-sessions">
       {#if sessions.length === 0}
@@ -372,6 +369,7 @@
 {/if}
 
 {#if opened && sessions}
+  {#await import('./gaming/GameSheet.svelte') then { default: GameSheet }}
   <GameSheet
     row={games.find((g) => g.row.exe === opened?.row.exe)?.row ?? opened.row}
     stats={stats.find((g) => g.exe === opened?.row.exe) ?? null}
@@ -381,9 +379,12 @@
     onreplay={replayFrom}
     onclosed={() => (opened = null)}
   />
+  {/await}
 {/if}
 {#if allFrom && sessions}
-  <SessionsSheet {sessions} from={allFrom} onreplay={replayFrom} onclosed={() => (allFrom = null)} />
+  {#await import('./gaming/SessionsSheet.svelte') then { default: SessionsSheet }}
+    <SessionsSheet {sessions} from={allFrom} onreplay={replayFrom} onclosed={() => (allFrom = null)} />
+  {/await}
 {/if}
 
 

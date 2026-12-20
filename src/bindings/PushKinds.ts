@@ -19,4 +19,8 @@ games: boolean,
 /**
  * The PC stopped answering without shutting down or going to sleep, and when it is back.
  */
-offline: boolean, };
+offline: boolean, 
+/**
+ * The weekly report (3.0), on Monday mornings.
+ */
+reports: boolean, };

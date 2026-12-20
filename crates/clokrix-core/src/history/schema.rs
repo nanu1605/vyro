@@ -133,6 +133,10 @@ CREATE TABLE IF NOT EXISTS diagnostic_findings (
     summary  TEXT    NOT NULL,
     PRIMARY KEY (run_id, check_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS weekly_report (
+    ts   INTEGER PRIMARY KEY,
+    json TEXT    NOT NULL
+);
 CREATE TABLE IF NOT EXISTS battery_capacity (
     ts       INTEGER PRIMARY KEY,
     designed INTEGER NOT NULL,

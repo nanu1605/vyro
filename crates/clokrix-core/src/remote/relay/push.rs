@@ -53,6 +53,8 @@ pub struct PushKinds {
     pub games: bool,
     /// The PC stopped answering without shutting down or going to sleep, and when it is back.
     pub offline: bool,
+    /// The weekly report (3.0), on Monday mornings.
+    pub reports: bool,
 }
 
 impl Default for PushKinds {
@@ -62,6 +64,7 @@ impl Default for PushKinds {
             batteries: true,
             games: false,
             offline: true,
+            reports: true,
         }
     }
 }
@@ -185,6 +188,8 @@ pub enum Kind {
     Back,
     /// The phone asked for one, to see that notifications work.
     Test,
+    /// The weekly report (3.0).
+    Report,
 }
 
 impl Kind {
@@ -194,6 +199,7 @@ impl Kind {
             Self::Battery => k.batteries,
             Self::Game => k.games,
             Self::Offline | Self::Back => k.offline,
+            Self::Report => k.reports,
             Self::Test => true,
         }
     }
@@ -380,6 +386,7 @@ pub fn ttl(kind: Kind) -> u32 {
     match kind {
         Kind::Alert | Kind::Offline | Kind::Back => 12 * 3600,
         Kind::Battery | Kind::Game => 6 * 3600,
+        Kind::Report => 48 * 3600,
         Kind::Test => 600,
     }
 }
@@ -388,7 +395,7 @@ pub fn ttl(kind: Kind) -> u32 {
 pub fn urgency(kind: Kind) -> &'static str {
     match kind {
         Kind::Alert | Kind::Offline | Kind::Test => "high",
-        Kind::Battery | Kind::Game | Kind::Back => "normal",
+        Kind::Battery | Kind::Game | Kind::Back | Kind::Report => "normal",
     }
 }
 
@@ -668,8 +675,17 @@ pub(crate) mod tests {
             batteries: false,
             games: false,
             offline: false,
+            reports: false,
         };
-        assert!(Kind::Test.wanted(&none) && !Kind::Back.wanted(&none));
+        assert!(
+            Kind::Test.wanted(&none) && !Kind::Back.wanted(&none) && !Kind::Report.wanted(&none)
+        );
+        // A phone that chose before 3.0 gets the weekly report.
+        let older: PushKinds = serde_json::from_str(
+            r#"{"alerts":true,"batteries":false,"games":true,"offline":true}"#,
+        )
+        .unwrap();
+        assert!(Kind::Report.wanted(&older) && !Kind::Battery.wanted(&older));
         assert_eq!(Note::offline("DESK").title, "DESK stopped answering");
         assert_eq!(
             Note::back("DESK", 40, 9).body,

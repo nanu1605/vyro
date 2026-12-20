@@ -350,6 +350,8 @@ impl Server {
             Request::ApplySetting { setting } => json(e.apply_setting(setting)),
             Request::WindowsTemp { clear } => json(e.windows_temp(clear)),
             Request::BatteryHistory => json(e.battery_history()),
+            Request::MakeWeeklyReport => json(e.make_weekly_report()),
+            Request::WeeklyReports => json(e.weekly_reports()),
         }
     }
 }

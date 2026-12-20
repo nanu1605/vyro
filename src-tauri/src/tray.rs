@@ -40,6 +40,8 @@ pub struct Settings {
     pub overlay: OverlaySettings,
     /// Look for a new release daily (release builds only).
     pub check_updates: bool,
+    /// The weekly report (3.0): a notification and a phone push on Monday mornings.
+    pub weekly_report: bool,
     /// Automatic game profiles and each saved game's own settings.
     pub games: GameAutomation,
     /// Colours (P25; Dark, Light or Auto from 3.0). `accent` is the colour picked, and the
@@ -72,6 +74,7 @@ impl Default for Settings {
             game_capture: true,
             overlay: OverlaySettings::default(),
             check_updates: true,
+            weekly_report: true,
             games: GameAutomation::default(),
             theme: Theme::default(),
             accent: Accent::default(),
