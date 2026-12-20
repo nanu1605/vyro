@@ -7122,6 +7122,61 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       past run (each closed by Escape, the focus back where it was), Health's parts and the parts
       of Settings' windows: 1,898 checks clean. Fixed on the way: the recent sessions table
       scrolled sideways in a narrow window (its cells now wrap).
+- [x] **CI**: run 50671125085 on 3abbc0f: every job green but the accessibility sweep, which
+      found Updates' (i) not open after its click, in both themes (2 of 1,898 checks), never seen
+      here in Chromium or its headless shell; the sweep now says what it saw when that happens.
+
+### Phase 3: everything in Clokrix, so Windows Settings isn't needed; battery health
+
+- [x] **One way to change Windows** (`clokrix_core::control`): every change is a `Setting`,
+      checked before anything is written, written with a documented call, Windows' own command or
+      the value Windows Settings writes, then read back; a value Windows did not keep is reported,
+      never called done. `docs/control-safety.md` names the call for each, and the tests.
+- [x] **Changes Clokrix made** (System): each change with what it was before and an Undo on the
+      latest of each setting; a slider dragged is one change; what cannot be undone (emptying the
+      Recycle Bin, clearing temporary files, flushing DNS) is on record too. Kept in
+      `windows-changes.json`.
+- [x] **Administrator rights through the service only**, for GPU scheduling, DNS, every user's
+      startup entries and Windows' own temporary files, and nothing else; a restore point before
+      the first such change each day, when System Protection is on. None of it on the phone.
+- [x] **Power** (System): Windows 11's power mode (the one call Windows Settings uses that is not
+      documented, read back, with Windows Settings offered where it is missing), the power plan,
+      screen-off and sleep times, and the lid and power button, plugged in and on battery.
+- [x] **Startup apps** (System): each one on or off the way Task Manager does it.
+- [x] **Gaming**: Game Mode, hardware-accelerated GPU scheduling (where a card supports it, with
+      the restart note), the graphics defaults (windowed games, variable refresh rate), and per
+      game in its window: its graphics card and its own two overrides. Windows keeps these by the
+      game's full path, which Clokrix finds while the game runs or from Windows' own list, and
+      remembers.
+- [x] **Displays**: resolution and refresh rate (the old mode back after 15 s unless kept), HDR,
+      brightness (DDC/CI, or a laptop's screen) and the main display.
+- [x] **Storage**: the Recycle Bin (asks first), temporary files a week old or more (yours, and
+      Windows' through the service; files in use left, links never followed), and the biggest
+      folders on a drive, a scan that can be stopped.
+- [x] **Network**: Wi-Fi and Bluetooth on and off, Wi-Fi networks in range (a saved one joined
+      from here, a new one from Windows' list, where its password goes), each adapter's DNS
+      (Automatic, Cloudflare, Google or your own), and Flush DNS.
+- [x] **Sound** (Devices): each speaker's and microphone's volume and mute.
+- [x] **Health → Restarts and updates**: why the PC restarted, from the event log, in plain words
+      (a stop code's name and what usually causes it; power lost; who asked for it), what woke it,
+      Windows Update waiting for a restart, and how old the graphics driver is, with its maker's
+      driver page.
+- [x] **Battery health** (Devices, on a PC with a battery: the tab already says "Peripherals and
+      batteries", so it is a card there rather than a view of its own): what it still holds of its
+      first capacity, charge cycles, the rate, the time left, and its capacity week by week (kept by
+      the service in the history database).
+- [x] **Only in Windows Settings**, one button each to that exact page: display scale, Night
+      light, the default sound device, Do not disturb and Airplane mode. The app opens no other.
+- [x] **The preview** answers like the app, with a constructed PC (as a laptop with `?battery=1`),
+      and keeps its changes and Undo by the app's rules.
+- [x] Not done, left for later: the startup impact measured by Clokrix (CPU and disk in the first
+      2 minutes after signing in).
+- [x] **Locally**: core tests (1,074, among them the change log, the graphics strings, the
+      clean-up on real folders with links, restarts, battery and the words for each change), clippy
+      for Windows (core, service and app) and Linux, the front end's types and tests (343). On
+      Windows, CI's `control::win::tests` read every setting and change none. The accessibility
+      sweep, now also as a laptop, with a change and its Undo, a display mode gone back, and the
+      Recycle Bin asking first: 1,970 checks clean.
 
 ## Risks
 

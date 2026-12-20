@@ -5,7 +5,7 @@
 pub mod edid;
 mod pnp;
 #[cfg(windows)]
-mod win;
+pub(crate) mod win;
 
 #[cfg(windows)]
 pub use win::{collect, sdr_white_level, watch};

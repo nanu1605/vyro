@@ -133,6 +133,12 @@ CREATE TABLE IF NOT EXISTS diagnostic_findings (
     summary  TEXT    NOT NULL,
     PRIMARY KEY (run_id, check_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS battery_capacity (
+    ts       INTEGER PRIMARY KEY,
+    designed INTEGER NOT NULL,
+    full     INTEGER NOT NULL,
+    cycles   INTEGER
+);
 CREATE TABLE IF NOT EXISTS benchmark_metrics (
     run_id INTEGER NOT NULL,
     key    TEXT    NOT NULL,

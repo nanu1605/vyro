@@ -841,7 +841,7 @@ impl Drop for Com {
 
 /// Sound devices; their containers as their property stores give them (see
 /// [`endpoint_containers`]).
-fn endpoints() -> Vec<RawEndpoint> {
+pub(crate) fn endpoints() -> Vec<RawEndpoint> {
     let _com = Com::new();
     // SAFETY: standard Core Audio entry point.
     let Ok(en) = (unsafe {

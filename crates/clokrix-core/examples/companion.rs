@@ -78,6 +78,7 @@ fn engine(
             fan_control: false,
             gpu_tune: false,
             mystic: false,
+            windows_settings: false,
         },
         vec![Box::new(SimProvider::new())],
         ClientPids::default(),

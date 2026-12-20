@@ -5,8 +5,8 @@ use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
     RegCloseKey, RegDeleteKeyValueW, RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW,
-    RegOpenKeyExW, RegSetKeyValueW, HKEY, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ, REG_SZ,
-    REG_VALUE_TYPE, RRF_RT_ANY,
+    RegOpenKeyExW, RegSetKeyValueW, HKEY, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ,
+    REG_MULTI_SZ, REG_SZ, REG_VALUE_TYPE, RRF_RT_ANY,
 };
 
 pub use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -70,6 +70,40 @@ pub fn set_string(root: HKEY, path: &str, name: &str, value: &str) -> windows::c
             &HSTRING::from(path),
             &HSTRING::from(name),
             REG_SZ.0,
+            Some(data.as_ptr().cast()),
+            len,
+        )
+    }
+    .ok()
+}
+
+/// Writes a `REG_DWORD` value, creating the key if needed.
+pub fn set_dword(root: HKEY, path: &str, name: &str, value: u32) -> windows::core::Result<()> {
+    let data = value.to_le_bytes();
+    // SAFETY: path and name are NUL-terminated HSTRINGs; `data` is 4 bytes and outlives the call.
+    unsafe {
+        RegSetKeyValueW(
+            root,
+            &HSTRING::from(path),
+            &HSTRING::from(name),
+            REG_DWORD.0,
+            Some(data.as_ptr().cast()),
+            4,
+        )
+    }
+    .ok()
+}
+
+/// Writes a `REG_BINARY` value, creating the key if needed.
+pub fn set_binary(root: HKEY, path: &str, name: &str, data: &[u8]) -> windows::core::Result<()> {
+    let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
+    // SAFETY: path and name are NUL-terminated HSTRINGs; `data` outlives the call.
+    unsafe {
+        RegSetKeyValueW(
+            root,
+            &HSTRING::from(path),
+            &HSTRING::from(name),
+            REG_BINARY.0,
             Some(data.as_ptr().cast()),
             len,
         )

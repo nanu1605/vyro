@@ -9,6 +9,7 @@
   import { getDrives } from '../ipc';
   import type { DriveInfo, Status, StorageSnapshot } from '../types';
   import { scrollable } from '../scrollable';
+  import CleanupCard from './windows/CleanupCard.svelte';
 
   interface Props {
     /** Live readings from the `sensors` event, matched to drives by id. */
@@ -47,7 +48,18 @@
 
   const byId = $derived(new Map(live.map((s) => [s.id, s])));
   // One card per drive, in Clokrix's order or the owner's (2.0.2); a drive plugged in again goes back to its place.
-  const cards = $derived<CardItem[]>((drives ?? []).map((d) => ({ id: `drive:${d.id}`, title: `Disk ${d.index}: ${d.model}` })));
+  const cards = $derived<CardItem[]>([
+    { id: 'stor-cleanup', title: 'Clean up', w: 'full' },
+    ...(drives ?? []).map((d) => ({ id: `drive:${d.id}`, title: `Disk ${d.index}: ${d.model}` })),
+  ]);
+  /** The drive letters, the system drive first, for "Biggest folders". */
+  const roots = $derived(
+    [...(drives ?? [])]
+      .sort((a, b) => Number(b.system) - Number(a.system))
+      .flatMap((d) => d.volumes.map((v) => v.letter))
+      .filter((l): l is string => !!l)
+      .map((l) => `${l.replace(/[:\\]+$/, '')}:\\`),
+  );
   const needsAdmin = $derived(drives?.some((d) => d.smartError?.startsWith('SMART / health data needs')) ?? false);
 
   const HEALTH: Record<Status, string> = { ok: 'Good', warn: 'Caution', fail: 'Bad', unknown: 'Unknown' };
@@ -105,7 +117,9 @@
   <CardGrid view="storage" items={cards} min="20rem">
     {#snippet card(id)}
       {@const d = all.find((x) => `drive:${x.id}` === id)}
-      {#if d}
+      {#if id === 'stor-cleanup'}
+        <CleanupCard roots={roots.length ? roots : undefined} />
+      {:else if d}
         {@const s = byId.get(d.id)}
         {@const t = s?.tempC ?? d.tempC}
         <Card title="Disk {d.index}{d.system ? ' · System' : ''}{d.removable ? ' · Removable' : ''}" {id} subtitle={d.model}>

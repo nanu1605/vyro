@@ -168,3 +168,59 @@ plugged back in, it came back in its own rainbow, so it keeps none. Paths are un
 
 The keyboards and mice Windows lists that nothing lights are named in the Lighting view, with
 their USB ids (from Device Manager's hardware ids); nothing is written to them.
+
+## Windows settings from Clokrix (3.0)
+
+The owner (2026-12-20): "clokrix should be able to do everything, so a user should not go into
+the Settings app, Everything should be available in clokrix". Every change is a `Setting`
+(`crates/clokrix-core/src/control/`):
+
+- **Checked first** (`Setting::check`): out-of-range values, a path that is not a program's, an
+  id that is not a startup entry, DNS servers that are not one or two IP addresses, are refused
+  before anything is written.
+- **Read back** (`control::win::apply`): after the write, Windows is asked again; a value it did
+  not keep is reported as not kept, never as done.
+- **Kept with its undo** (`control::log`, the app's `windows-changes.json`): the setting as it
+  was before. Changes to one setting within a minute are one change (a slider dragged). Only the
+  latest change to a setting can be undone, so nothing is skipped over. What cannot be undone
+  (emptying the Recycle Bin, clearing temporary files, flushing DNS) is kept as a record.
+- **Administrator rights only through the service**, and only for the kinds in
+  `Setting::needs_admin`: GPU scheduling, DNS, startup entries for every user, and Windows' own
+  temporary files. The service refuses every other kind (`LocalEngine::apply_setting`), and the
+  app's own engine (no service) changes none of them.
+- **A restore point** before the first such change each day (`control::win::restore`,
+  `SRSetRestorePointW`), when System Protection is on. Windows makes at most one a day by
+  default; without System Protection the change goes ahead.
+- **Nothing on the phone**: none of this is offered to a phone.
+
+| Setting | How | Administrator | Read back |
+|---|---|---|---|
+| Power mode (Windows 11) | `PowerSetActiveOverlayScheme`, the call Windows Settings uses; **not documented**, looked up at run time; without it the button opens Windows Settings | No | `PowerGetEffectiveOverlayScheme` |
+| Power plan | `PowerSetActiveScheme` (only a plan `PowerEnumerate` lists) | No | `PowerGetActiveScheme` |
+| Screen off and sleep times | `PowerWriteAC/DCValueIndex` on the active plan, then `PowerSetActiveScheme` | No | `PowerReadAC/DCValueIndex` |
+| Lid and power button | as above, `GUID_LIDCLOSE_ACTION` / `GUID_POWERBUTTON_ACTION` (the lid only where `GetPwrCapabilities` finds one) | No | as above |
+| Game Mode | `HKCU\Software\Microsoft\GameBar` `AutoGameModeEnabled`, as Windows Settings writes it | No | the same value |
+| GPU scheduling | `HKLM\…\GraphicsDrivers` `HwSchMode` 2 or 1, as Windows Settings writes it; shown only where a card supports it (`D3DKMTQueryAdapterInfo`, WDDM 2.7 caps); used from the next restart | Yes | the same value; the caps say what runs now |
+| A game's graphics card, windowed optimisations, variable refresh rate | `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, the program's full path, `GpuPreference=…;` as Windows Settings writes it; other keys kept (`control::gpu_pref`) | No | the same value |
+| Display mode | `ChangeDisplaySettingsExW`, tested with `CDS_TEST` first; only a mode `EnumDisplaySettingsExW` lists; the page puts the old mode back after 15 s unless kept | No | `ENUM_CURRENT_SETTINGS` |
+| HDR | `DisplayConfigSetDeviceInfo` (24H2's HDR state where it has it, else the advanced colour state) | No | the advanced colour info |
+| Brightness | DDC/CI `SetMonitorBrightness`; a laptop's screen through WMI `WmiSetBrightness` | No | `GetMonitorBrightness` / `WmiMonitorBrightness` |
+| Main display | `ChangeDisplaySettingsExW` with `CDS_SET_PRIMARY`, every display moved with it, stored then applied together | No | `MONITORINFOF_PRIMARY` |
+| Startup apps | the `StartupApproved` value Task Manager writes (2 on, 3 off with the time); the program's own entry never touched; only an entry that is there | Yours: no. Every user's: yes | the same value |
+| Volume and mute | `IAudioEndpointVolume` | No | the same interface |
+| Wi-Fi and Bluetooth radios | `Windows.Devices.Radios` (after `RequestAccessAsync`) | No | `Radio.State` |
+| Wi-Fi network | `WlanConnect` with a saved profile only; others are joined from Windows' list | No | the network list |
+| DNS | `SetInterfaceDnsSettings` (Windows 10 2004 and later), an adapter that is up only | Yes | `GetInterfaceDnsSettings` |
+| Flush DNS | Windows' own `ipconfig /flushdns` | No | its exit code |
+| Recycle Bin | `SHQueryRecycleBinW`, `SHEmptyRecycleBinW` (the page asks first) | No | the query again |
+| Temporary files | files a week old or more in `%TEMP%`, or `%SystemRoot%\Temp` by the service; files in use skipped; links and junctions never followed (`control::storage`) | Windows': yes | a count again |
+
+What Windows lets no other program change has one button each, to that exact Windows Settings
+page (`SETTINGS_PAGES` in `src-tauri/src/controls.rs`, the only pages it opens): display scale,
+Night light, the default sound device, Do not disturb and Airplane mode.
+
+**Tests**: `control::tests` (refused values, admin kinds, Task Manager's value), `control::log`
+(merging, undo order, records kept), `control::gpu_pref` (Windows' strings, unknown keys kept),
+`control::storage` (only week-old files, links not followed, sizes), `control::restarts`,
+`control::battery`, `control::words`; on Windows in CI, `control::win::tests` read every
+setting and change none.

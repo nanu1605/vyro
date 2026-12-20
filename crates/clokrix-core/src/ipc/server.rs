@@ -347,6 +347,9 @@ impl Server {
             Request::SetUpMystic => json(e.set_up_mystic()),
             Request::MysticColour { areas } => json(e.mystic_colour(areas)),
             Request::MysticRelease => json(e.mystic_release()),
+            Request::ApplySetting { setting } => json(e.apply_setting(setting)),
+            Request::WindowsTemp { clear } => json(e.windows_temp(clear)),
+            Request::BatteryHistory => json(e.battery_history()),
         }
     }
 }

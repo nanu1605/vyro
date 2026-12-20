@@ -11,6 +11,7 @@ pub mod autostart;
 mod background;
 pub mod bench;
 pub mod changes;
+pub mod control;
 pub mod cpu_msr;
 pub mod dashboard;
 pub mod devices;

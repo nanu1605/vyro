@@ -10,7 +10,10 @@
   import { newRule, pageOf, pickSessions, pollLabel, POLL_CHOICES, withRule, type GameRow, type GameStats } from '../../games';
   import { MODES } from '../../overlay';
   import { prefs, profiles, savePrefs } from '../../prefs.svelte';
-  import type { GameRule, GameSession, OverlayMode, Profile } from '../../types';
+  import type { GameRule, GameSession, GpuChoice, OverlayMode, Profile } from '../../types';
+  import Outcome from '../windows/Outcome.svelte';
+  import { gameGraphics, GPU_LABEL, type GameGraphics } from '../../controls';
+  import { change as changeSetting, outcome } from '../../windows-change.svelte';
 
   interface Props {
     row: GameRow;
@@ -52,6 +55,29 @@
     else if (v === 'on') void change({ overlay: true, overlayMode: null });
     else void change({ overlay: true, overlayMode: v as OverlayMode });
   }
+  // Its graphics settings, as Windows keeps them (3.0): by the game's full path, found while it
+  // runs or once Windows has it listed.
+  let graphics = $state.raw<GameGraphics | null>(null);
+  const gfx = $state(outcome());
+  async function loadGraphics(): Promise<void> {
+    graphics = await gameGraphics(row.exe).catch(() => null);
+  }
+  $effect(() => {
+    void row.exe;
+    void loadGraphics();
+  });
+  const TRI = [
+    { value: null, label: 'As the default' },
+    { value: true, label: 'On' },
+    { value: false, label: 'Off' },
+  ];
+  async function setGraphics(patch: Partial<Pick<GameGraphics, 'gpu' | 'windowed' | 'vrr'>>): Promise<void> {
+    if (!graphics?.path) return;
+    const g = { ...graphics, ...patch };
+    await changeSetting(gfx, { kind: 'gameGraphics', exe: graphics.path, gpu: g.gpu, windowed: g.windowed, vrr: g.vrr }, row.name);
+    await loadGraphics();
+  }
+
   const line = $derived(
     [playing ? 'Playing now' : stats ? `Last played ${fmtDateTime(stats.last)}` : 'Not played yet', row.rule.ignore ? 'not a game' : null]
       .filter(Boolean)
@@ -136,6 +162,38 @@
       </div>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    {#if !row.rule.ignore}
+      <h3 class="group-title">Graphics</h3>
+      {#if !graphics}
+        <p class="note">Loading…</p>
+      {:else if !graphics.path}
+        <p class="note">Windows keeps graphics settings by the game's file. Start {row.name} once while Clokrix is open and they show here.</p>
+      {:else}
+        {@const g = graphics}
+        <div class="rows">
+          <div class="row">
+            <span class="what">Graphics card<small>Which card the game runs on, on a PC with two</small></span>
+            <Dropdown
+              label="Graphics card for {row.name}"
+              value={g.gpu}
+              options={(['auto', 'saving', 'performance'] as GpuChoice[]).map((v) => ({ value: v, label: GPU_LABEL[v] }))}
+              onchange={(gpu) => void setGraphics({ gpu })}
+              disabled={gfx.busy}
+            />
+          </div>
+          <div class="row">
+            <span class="what">Optimisations for windowed games</span>
+            <Dropdown label="Optimisations for windowed games, {row.name}" value={g.windowed} options={TRI} onchange={(windowed) => void setGraphics({ windowed })} disabled={gfx.busy} />
+          </div>
+          <div class="row">
+            <span class="what">Variable refresh rate</span>
+            <Dropdown label="Variable refresh rate, {row.name}" value={g.vrr} options={TRI} onchange={(vrr) => void setGraphics({ vrr })} disabled={gfx.busy} />
+          </div>
+        </div>
+        <Outcome o={gfx} />
+      {/if}
+    {/if}
 
     <h3 class="group-title">Sessions</h3>
     {#if !mine.items.length}

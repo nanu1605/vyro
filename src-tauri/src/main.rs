@@ -5,6 +5,7 @@ mod accent;
 mod bench;
 mod changes;
 mod commands;
+mod controls;
 mod dashboard;
 mod device_watch;
 mod diag;
@@ -91,6 +92,7 @@ fn main() {
             app.manage(engine);
             app.manage(tray::SettingsStore::load(app.handle()));
             app.manage(dashboard::DashboardStore::load(app.handle()));
+            app.manage(controls::Controls::load(app.handle()));
             app.manage(remote::Remote::load(app.handle()));
             app.manage(widgets::WidgetStore::load(app.handle()));
             app.manage(device_watch::DeviceWatch::default());
@@ -131,6 +133,29 @@ fn main() {
         .on_page_load(smoke::on_page_load)
         .invoke_handler(tauri::generate_handler![
             commands::get_latest,
+            controls::read_setting,
+            controls::apply_setting,
+            controls::undo_change,
+            controls::changes_made,
+            controls::open_windows_settings,
+            controls::power_state,
+            controls::windows_gaming,
+            controls::display_controls,
+            controls::sound_devices,
+            controls::radio_states,
+            controls::wifi_networks,
+            controls::dns_adapters,
+            controls::battery_info,
+            controls::battery_history,
+            controls::restarts,
+            controls::update_restart,
+            controls::cleanup_state,
+            controls::empty_recycle_bin,
+            controls::clear_temp_files,
+            controls::biggest_folders,
+            controls::stop_folder_scan,
+            controls::flush_dns,
+            controls::connect_wifi,
             commands::set_ui_visible,
             commands::get_backend_status,
             commands::query_history,

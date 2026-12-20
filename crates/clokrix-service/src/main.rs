@@ -144,6 +144,7 @@ pub fn run(
                 fan_control: true,
                 gpu_tune: true,
                 mystic: true,
+                windows_settings: true,
             },
             providers,
             clients,

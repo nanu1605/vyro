@@ -235,6 +235,16 @@ pub enum Request {
         areas: Vec<AreaColour>,
     },
     MysticRelease,
+    /// A Windows setting that needs administrator rights (3.0).
+    #[serde(rename_all = "camelCase")]
+    ApplySetting {
+        setting: crate::control::Setting,
+    },
+    #[serde(rename_all = "camelCase")]
+    WindowsTemp {
+        clear: bool,
+    },
+    BatteryHistory,
 }
 
 /// The answer to a [`Request`]: the method's result as JSON, or an error message.

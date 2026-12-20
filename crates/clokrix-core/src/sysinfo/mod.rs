@@ -5,7 +5,7 @@ pub mod events;
 pub mod os;
 pub mod startup;
 #[cfg(windows)]
-mod win;
+pub(crate) mod win;
 
 use crate::info::SystemInfo;
 

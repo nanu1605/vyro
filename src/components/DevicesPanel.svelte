@@ -1,6 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
+  import VolumeCard from './windows/VolumeCard.svelte';
+  import BatteryCard from './windows/BatteryCard.svelte';
+  import { batteryInfo } from '../controls';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
   import LoadState from './LoadState.svelte';
   import {
@@ -111,10 +114,19 @@
     return d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   }
   // Two cards across the view (2.0.2: in the owner's order).
-  const CARDS: CardItem[] = [
+  // Battery health (3.0) on a PC with a battery of its own.
+  let hasBattery = $state(false);
+  $effect(() => {
+    batteryInfo()
+      .then((b) => (hasBattery = b.length > 0))
+      .catch(() => {});
+  });
+  const CARDS = $derived<CardItem[]>([
     { id: 'dev-devices', title: 'Devices', w: 'full' },
     { id: 'dev-sound', title: 'Sound', w: 'full' },
-  ];
+    { id: 'dev-volume', title: 'Volume', w: 'full' },
+    ...(hasBattery ? [{ id: 'dev-battery', title: 'Battery health', w: 'full' as const }] : []),
+  ]);
 </script>
 
 {#if error || !data}
@@ -123,7 +135,11 @@
   {@const info = data}
   <CardGrid view="devices" items={CARDS}>
     {#snippet card(id)}
-      {#if id === 'dev-devices'}
+      {#if id === 'dev-volume'}
+        <VolumeCard />
+      {:else if id === 'dev-battery'}
+        <BatteryCard />
+      {:else if id === 'dev-devices'}
         <Card title="Devices" id="dev-devices" subtitle={summary(info)}>
           <div class="toolbar">
             <button type="button" onclick={load} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>

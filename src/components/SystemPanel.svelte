@@ -9,6 +9,10 @@
   import { getBackendStatus, getSystemInfo } from '../ipc';
   import type { BackendStatus, PowerEvent, StartupSource, SystemInfo } from '../types';
   import { scrollable } from '../scrollable';
+  import PowerCard from './windows/PowerCard.svelte';
+  import ChangesMadeCard from './windows/ChangesMadeCard.svelte';
+  import Outcome from './windows/Outcome.svelte';
+  import { change, outcome } from '../windows-change.svelte';
 
   let sys = $state.raw<SystemInfo | null>(null);
   let backend = $state.raw<BackendStatus | null>(null);
@@ -34,6 +38,16 @@
     return () => clearInterval(id);
   });
 
+  // Startup apps on and off (3.0), the way Task Manager does; every user's through the service.
+  const startupOutcome = $state(outcome());
+  async function setStartup(id: string, name: string, on: boolean): Promise<void> {
+    const done = await change(startupOutcome, { kind: 'startupApp', id, on }, name);
+    if (done && sys && done.now.kind === 'startupApp') {
+      const now = done.now;
+      sys = { ...sys, startupApps: sys.startupApps.map((a) => (a.id === id ? { ...a, enabled: now.on } : a)) };
+    }
+  }
+
   const uptime = $derived(sys?.bootTime != null ? now - sys.bootTime : null);
   const sec = $derived(sys?.security ?? null);
 
@@ -57,7 +71,9 @@
     { id: 'sys-os', title: 'Operating system' },
     { id: 'sys-uptime', title: 'Uptime' },
     { id: 'sys-security', title: 'Security' },
+    { id: 'sys-power-settings', title: 'Power', w: 2 },
     { id: 'sys-startup', title: 'Startup apps', w: 2 },
+    { id: 'sys-changes', title: 'Changes Clokrix made', w: 2 },
     { id: 'sys-power', title: 'Power history', w: 2 },
   ];
 </script>
@@ -122,13 +138,27 @@
             <div class="table-wrap" use:scrollable role="region" aria-label="Startup apps">
               <table>
                 <thead>
-                  <tr><th>Name</th><th class="status">Status</th><th class="source">Source</th><th>Command</th></tr>
+                  <tr><th>Name</th><th class="status">Starts</th><th class="source">Source</th><th>Command</th></tr>
                 </thead>
                 <tbody>
                   {#each info.startupApps as app, i (i)}
                     <tr class:disabled={!app.enabled}>
                       <td>{app.name}<small class="from">{SOURCE[app.source]}</small></td>
-                      <td><Pill value={app.enabled} /></td>
+                      <td>
+                        {#if app.id}
+                          <input
+                            type="checkbox"
+                            class="switch"
+                            role="switch"
+                            checked={app.enabled}
+                            disabled={startupOutcome.busy}
+                            aria-label="Start {app.name} when you sign in"
+                            onchange={(e) => void setStartup(app.id!, app.name, (e.currentTarget as HTMLInputElement).checked)}
+                          />
+                        {:else}
+                          <Pill value={app.enabled} />
+                        {/if}
+                      </td>
                       <td class="muted source">{SOURCE[app.source]}</td>
                       <td class="cmd" title={app.command}>{app.command || NA}</td>
                     </tr>
@@ -136,9 +166,14 @@
                 </tbody>
               </table>
             </div>
-            <p class="muted note">Startup impact is not shown: Windows does not expose it publicly.</p>
+            <Outcome o={startupOutcome} />
+            <p class="muted note">Turned off here as Task Manager does: the program stays installed and its own entry is kept. Scheduled tasks are switched in Task Scheduler.</p>
           {/if}
         </Card>
+      {:else if id === 'sys-power-settings'}
+        <PowerCard />
+      {:else if id === 'sys-changes'}
+        <ChangesMadeCard />
       {:else if id === 'sys-power'}
         <Card title="Power history" id="sys-power" subtitle={info.powerEvents.length ? `last ${info.powerEvents.length} events` : null}>
           {#if info.powerEvents.length === 0}

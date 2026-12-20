@@ -197,7 +197,8 @@ pub fn processes() -> ProcessOverview {
 // Startup apps
 // ---------------------------------------------------------------------------------------------
 
-const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+pub(crate) const APPROVED: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
 pub fn startup_apps() -> Vec<StartupApp> {
     let mut out = Vec::new();
@@ -207,21 +208,24 @@ pub fn startup_apps() -> Vec<StartupApp> {
             r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
             "Run",
             StartupSource::RegistryMachine,
+            "hklm-run",
         ),
         (
             HKEY_LOCAL_MACHINE,
             r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run",
             "Run32",
             StartupSource::RegistryMachine,
+            "hklm-run32",
         ),
         (
             HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Run",
             "Run",
             StartupSource::RegistryUser,
+            "hkcu-run",
         ),
     ];
-    for (root, path, approved_sub, source) in run_keys {
+    for (root, path, approved_sub, source, place) in run_keys {
         let Some(key) = Key::open(root, path) else {
             continue;
         };
@@ -239,6 +243,7 @@ pub fn startup_apps() -> Vec<StartupApp> {
                 .map(|v| v.data);
             out.push(StartupApp {
                 enabled: startup::approved_enabled(flag.as_deref()),
+                id: Some(format!("{place}:{name}")),
                 name,
                 command,
                 source,
@@ -251,14 +256,16 @@ pub fn startup_apps() -> Vec<StartupApp> {
             std::env::var("APPDATA").ok(),
             HKEY_CURRENT_USER,
             StartupSource::FolderUser,
+            "user-folder",
         ),
         (
             std::env::var("ProgramData").ok(),
             HKEY_LOCAL_MACHINE,
             StartupSource::FolderMachine,
+            "common-folder",
         ),
     ];
-    for (base, root, source) in folders {
+    for (base, root, source, place) in folders {
         let Some(base) = base else { continue };
         let dir = Path::new(&base).join(r"Microsoft\Windows\Start Menu\Programs\Startup");
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -279,6 +286,7 @@ pub fn startup_apps() -> Vec<StartupApp> {
                 command: entry.path().display().to_string(),
                 source,
                 enabled: startup::approved_enabled(flag.as_deref()),
+                id: Some(format!("{place}:{file}")),
             });
         }
     }
@@ -374,6 +382,7 @@ unsafe fn startup_task(task: &IRegisteredTask) -> Option<StartupApp> {
             command,
             source: StartupSource::ScheduledTask,
             enabled: task.Enabled().ok()?.as_bool(),
+            id: None,
         })
     }
 }
@@ -467,7 +476,7 @@ pub fn gpu_crashes(since: i64) -> Vec<(i64, crate::gpu_tune::CrashKind)> {
 
 /// Renders up to `limit` events of the System log matching `xpath`, newest first. False when
 /// the log cannot be queried.
-fn system_log(xpath: &str, limit: usize, each: impl FnMut(&str)) -> bool {
+pub(crate) fn system_log(xpath: &str, limit: usize, each: impl FnMut(&str)) -> bool {
     event_log("System", xpath, limit, each)
 }
 

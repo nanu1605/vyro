@@ -7,6 +7,7 @@
   import { fmt, NA } from '../format';
   import { getDisplays, onDisplaysChanged } from '../ipc';
   import type { DisplayInfo } from '../types';
+  import DisplaySettingsCard from './windows/DisplaySettingsCard.svelte';
 
   let displays = $state.raw<DisplayInfo[] | null>(null);
   let error = $state<string | null>(null);
@@ -94,6 +95,7 @@
   // The arrangement across the top, then one card per display, in Clokrix's order or the owner's (2.0.2).
   const cards = $derived<CardItem[]>([
     { id: 'disp-arrangement', title: 'Arrangement', w: 'full' },
+    { id: 'disp-settings', title: 'Display settings', w: 'full' },
     ...(displays ?? []).map((d, i) => ({ id: `disp:${d.id}`, title: `Display ${i + 1}: ${d.name}` })),
   ]);
 </script>
@@ -104,7 +106,9 @@
   {@const shown = displays}
   <CardGrid view="displays" items={cards} min="20rem">
     {#snippet card(id)}
-      {#if id === 'disp-arrangement'}
+      {#if id === 'disp-settings'}
+        <DisplaySettingsCard names={Object.fromEntries(shown.filter((d) => d.gdiName).map((d) => [d.gdiName!, d.name]))} />
+      {:else if id === 'disp-arrangement'}
         <Card title="Arrangement" id="disp-arrangement" subtitle="{shown.length} display{shown.length === 1 ? '' : 's'}">
           <div class="toolbar">
             <button type="button" onclick={load} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>

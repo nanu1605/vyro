@@ -176,6 +176,7 @@ fn the_engine_starts_on_each_releases_data_folder() {
             fan_control: false,
             gpu_tune: false,
             mystic: false,
+            windows_settings: false,
         };
         let engine = LocalEngine::start(
             cfg,

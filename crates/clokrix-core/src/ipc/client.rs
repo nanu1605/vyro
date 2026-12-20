@@ -506,6 +506,21 @@ impl EngineApi for RemoteEngine {
         self.call(&Request::MysticRelease)
     }
 
+    fn apply_setting(
+        &self,
+        setting: crate::control::Setting,
+    ) -> Result<Result<crate::control::Setting, crate::control::ControlError>, String> {
+        self.call(&Request::ApplySetting { setting })
+    }
+
+    fn windows_temp(&self, clear: bool) -> Result<crate::control::storage::Tally, String> {
+        self.call(&Request::WindowsTemp { clear })
+    }
+
+    fn battery_history(&self) -> Result<Vec<crate::control::battery::CapacityPoint>, String> {
+        self.call(&Request::BatteryHistory)
+    }
+
     /// Stops reconnecting; the service keeps running.
     fn shutdown(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);
@@ -554,6 +569,7 @@ mod tests {
                     fan_control: false,
                     gpu_tune: false,
                     mystic: false,
+                    windows_settings: false,
                 },
                 vec![Box::new(SimProvider::with_seed(9))],
                 ClientPids::default(),

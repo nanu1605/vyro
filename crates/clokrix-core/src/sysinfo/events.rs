@@ -12,7 +12,7 @@ pub const QUERY: &str = "*[System[\
 (Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1)]]";
 
 /// Value of `attr` on the first `<tag …>` element.
-fn attr<'a>(xml: &'a str, tag: &str, attr: &str) -> Option<&'a str> {
+pub(crate) fn attr<'a>(xml: &'a str, tag: &str, attr: &str) -> Option<&'a str> {
     let start = xml.find(&format!("<{tag} "))?;
     let end = start + xml[start..].find('>')?;
     let el = &xml[start..end];
@@ -24,7 +24,7 @@ fn attr<'a>(xml: &'a str, tag: &str, attr: &str) -> Option<&'a str> {
 }
 
 /// Text of the first `<tag>…</tag>` (attributes allowed on the open tag).
-fn text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+pub(crate) fn text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     let open = xml.find(&format!("<{tag}")).map(|i| i + 1 + tag.len())?;
     let body = open + xml[open..].find('>')? + 1;
     let end = body + xml[body..].find(&format!("</{tag}>"))?;
@@ -32,7 +32,7 @@ fn text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
 }
 
 /// Text of `<Data Name='name'>…</Data>`.
-fn data<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn data<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
     for quote in ['\'', '"'] {
         let open = format!("<Data Name={quote}{name}{quote}>");
         if let Some(i) = xml.find(&open) {

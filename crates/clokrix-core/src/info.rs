@@ -100,6 +100,10 @@ pub struct StartupApp {
     pub command: String,
     pub source: StartupSource,
     pub enabled: bool,
+    /// What turns it on or off (`control::startup`): `None` for a scheduled task, which Task
+    /// Manager does not switch either.
+    #[serde(default)]
+    pub id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

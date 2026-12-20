@@ -364,7 +364,44 @@ impl Intel {
         }
         *lock(&self.brief) = i.brief();
         self.keep_score(&i);
+        self.keep_capacity(i.ts);
         *lock(&self.latest) = Some(i);
+    }
+
+    /// Keeps the battery's capacity once a week (3.0), on a PC that has one; a PC without one
+    /// is looked at again an hour later at most.
+    fn keep_capacity(&self, now: i64) {
+        #[cfg(windows)]
+        {
+            use std::sync::atomic::{AtomicI64, Ordering};
+            static TRIED: AtomicI64 = AtomicI64::new(i64::MIN / 2);
+            let Some(history) = &self.history else {
+                return;
+            };
+            if now - TRIED.load(Ordering::Relaxed) < 3_600 {
+                return;
+            }
+            TRIED.store(now, Ordering::Relaxed);
+            if !crate::control::battery::due(lock(history).last_capacity_ts().ok().flatten(), now) {
+                return;
+            }
+            let Some(b) = crate::control::win::battery::batteries().into_iter().next() else {
+                return;
+            };
+            if let (Some(designed), Some(full)) = (b.designed, b.full) {
+                let p = crate::control::battery::CapacityPoint {
+                    ts: now,
+                    designed,
+                    full,
+                    cycles: b.cycles,
+                };
+                if let Err(e) = lock(history).add_capacity(&p) {
+                    log::warn!("battery: {e}");
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = now;
     }
 
     /// Reads what the analysis needs from the history store (a lock per step, so ticks are

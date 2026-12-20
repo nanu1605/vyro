@@ -115,11 +115,11 @@ export const sampleSystem: SystemInfo = {
   },
   processes: { processes: 287, threads: 3915, handles: 131702 },
   startupApps: [
-    { name: 'Discord', command: '"C:\\Users\\me\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe', source: 'registryUser', enabled: false },
-    { name: 'OneDrive', command: '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background', source: 'registryUser', enabled: true },
-    { name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', source: 'registryMachine', enabled: true },
-    { name: 'Steam', command: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', source: 'registryUser', enabled: true },
-    { name: 'Clokrix updater', command: 'C:\\Program Files\\Clokrix\\clokrix.exe --check-update', source: 'scheduledTask', enabled: true },
+    { name: 'Discord', command: '"C:\\Users\\me\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe', source: 'registryUser', enabled: false, id: 'hkcu-run:Discord' },
+    { name: 'OneDrive', command: '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background', source: 'registryUser', enabled: true, id: 'hkcu-run:OneDrive' },
+    { name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', source: 'registryMachine', enabled: true, id: 'hklm-run:SecurityHealth' },
+    { name: 'Steam', command: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', source: 'registryUser', enabled: true, id: 'hkcu-run:Steam' },
+    { name: 'Clokrix updater', command: 'C:\\Program Files\\Clokrix\\clokrix.exe --check-update', source: 'scheduledTask', enabled: true, id: null },
   ],
   powerEvents: [
     { ts: boot + 2 * 86400 + 3600, kind: 'wake', detail: 'wake source: USB Composite Device' },

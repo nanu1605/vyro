@@ -121,7 +121,11 @@ pub fn collect() -> Vec<DisplayInfo> {
 // DisplayConfig
 // ---------------------------------------------------------------------------------------------
 
-fn device_info<T>(kind: DISPLAYCONFIG_DEVICE_INFO_TYPE, adapter: LUID, id: u32) -> Option<T> {
+pub(crate) fn device_info<T>(
+    kind: DISPLAYCONFIG_DEVICE_INFO_TYPE,
+    adapter: LUID,
+    id: u32,
+) -> Option<T> {
     let mut buf = std::mem::MaybeUninit::<T>::zeroed();
     let header = buf.as_mut_ptr().cast::<DISPLAYCONFIG_DEVICE_INFO_HEADER>();
     // SAFETY: every DISPLAYCONFIG_* request struct starts with the header; `T` is one of them.
@@ -146,7 +150,7 @@ struct AdvancedColorInfo2 {
 const GET_ADVANCED_COLOR_INFO_2: DISPLAYCONFIG_DEVICE_INFO_TYPE =
     DISPLAYCONFIG_DEVICE_INFO_TYPE(15);
 
-fn advanced_color(adapter: LUID, id: u32) -> Option<AdvancedColor> {
+pub(crate) fn advanced_color(adapter: LUID, id: u32) -> Option<AdvancedColor> {
     if let Some(c) = device_info::<AdvancedColorInfo2>(GET_ADVANCED_COLOR_INFO_2, adapter, id) {
         let v = c.value;
         return Some(AdvancedColor {

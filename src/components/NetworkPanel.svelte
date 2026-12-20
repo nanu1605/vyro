@@ -8,6 +8,7 @@
   import { fmt, NA } from '../format';
   import { getNetwork, setPingHost } from '../ipc';
   import type { NetAdapterInfo, NetworkSnapshot, PingSnapshot } from '../types';
+  import NetworkControlsCard from './windows/NetworkControlsCard.svelte';
 
   interface Props {
     ts: number;
@@ -107,13 +108,16 @@
   // Ping, then one card per adapter, in Clokrix's order or the owner's (2.0.2).
   const cards = $derived<CardItem[]>([
     { id: 'net-ping', title: 'Ping' },
+    { id: 'net-controls', title: 'Wi-Fi, Bluetooth and DNS' },
     ...(adapters ?? []).map((a) => ({ id: `net:${a.id}`, title: `${KIND[a.type] ?? a.type}: ${a.name}` })),
   ]);
 </script>
 
 <CardGrid view="network" items={cards} min="20rem">
   {#snippet card(id)}
-    {#if id === 'net-ping'}
+    {#if id === 'net-controls'}
+      <NetworkControlsCard />
+    {:else if id === 'net-ping'}
       <Card title="Ping" id="net-ping" subtitle={ping ? `${ping.host}` : NA}>
         <form class="host" onsubmit={applyHost}>
           <label for="ping-host" class="muted small">Target</label>

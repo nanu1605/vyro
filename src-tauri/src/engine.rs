@@ -347,6 +347,7 @@ fn start_local(app: &AppHandle, shown: &Arc<AtomicBool>) -> std::io::Result<Loca
             fan_control: false,
             gpu_tune: false,
             mystic: false,
+            windows_settings: false,
         },
         providers,
         clients,

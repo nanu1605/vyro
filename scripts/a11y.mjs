@@ -1270,7 +1270,15 @@ async function sweepSettingsWindow(browser, theme) {
         .locator('.more-text:popover-open')
         .waitFor({ timeout: 1500 })
         .then(() => true, () => false);
-      if ((await more.getAttribute('aria-expanded')) !== 'true' || !shown) problem(where, '"More" did not open');
+      if ((await more.getAttribute('aria-expanded')) !== 'true' || !shown) {
+        // What it saw, for a failure only CI shows (2026-12-20: Updates, twice, never here).
+        const seen = await page.evaluate(() => ({
+          toggles: [...document.querySelectorAll('dialog.section[open] .more-toggle')].map((b) => `${b.getAttribute('aria-label')}=${b.getAttribute('aria-expanded')}`),
+          open: [...document.querySelectorAll('.more-text:popover-open')].map((p) => p.closest('dialog')?.className ?? 'outside a window'),
+          windows: document.querySelectorAll('dialog[open]').length,
+        }));
+        problem(where, `"More" did not open (${JSON.stringify(seen)})`);
+      }
       await axe(page, `${where}, More`);
     }
     for (const adv of await win.locator('details.adv > summary').all()) await adv.click();
@@ -1413,6 +1421,74 @@ async function sweepSheets(browser, theme, width) {
     else await tabChecks(page, `Settings window · ${id}'s parts · ${at}`, list);
     await closeGroup(page);
   }
+  await ctx.close();
+}
+
+// --- Windows settings from Clokrix (3.0). ---------------------------------------------------
+// As a laptop (`?battery=1`): System's Power card with the lid and on-battery times, Devices'
+// battery health. A change shows in "Changes Clokrix made" and Undo puts it back; a new display
+// mode asks to be kept, and goes back unless it is; emptying the Recycle Bin asks first.
+
+async function sweepWindows(browser, theme, width) {
+  const { ctx, page } = await open(browser, BASE, { width, theme });
+  await page.goto(`${BASE}/?battery=1`);
+  await page.waitForTimeout(1200);
+  const at = (what) => `${what} · ${theme} ${width}px`;
+  for (const t of ['System', 'Devices']) {
+    await tab(page, t);
+    await page.waitForTimeout(400);
+    await axe(page, at(`${t}, as a laptop`));
+    await noSidewaysScroll(page, at(`${t}, as a laptop`));
+  }
+  checks++;
+  if (!(await page.locator('#dev-battery').count())) problem(at('Devices, as a laptop'), 'no battery health');
+  // A change, then its Undo.
+  await tab(page, 'System');
+  const power = page.locator('#sys-power-settings');
+  await power.getByRole('button', { name: 'Best performance' }).click();
+  await page.waitForTimeout(400);
+  checks++;
+  if ((await power.getByRole('button', { name: 'Best performance' }).getAttribute('aria-pressed')) !== 'true') problem(at('Power mode'), 'not shown as changed');
+  const changes = page.locator('#sys-changes');
+  const undo = changes.getByRole('button', { name: /^Undo: Power mode/ });
+  checks++;
+  if (!(await undo.count())) problem(at('Changes Clokrix made'), 'the change is not listed with its Undo');
+  else {
+    await undo.click();
+    await page.waitForTimeout(400);
+    checks++;
+    if (!(await changes.getByText(/^Undone: Power mode/).count())) problem(at('Changes Clokrix made'), 'Undo did not say it was done');
+    await axe(page, at('Changes Clokrix made, after Undo'));
+  }
+  // A display mode on trial.
+  await tab(page, 'Displays');
+  const ds = page.locator('#disp-settings');
+  await ds.getByRole('combobox', { name: /^Resolution and refresh rate/ }).first().click();
+  await ds.getByRole('option', { name: /1920 × 1080, 60 Hz/ }).first().click();
+  await ds.getByRole('button', { name: 'Apply' }).click();
+  const keep = page.getByRole('dialog', { name: 'Keep this display mode?' });
+  checks++;
+  if (!(await keep.waitFor({ timeout: 2000 }).then(() => true, () => false))) problem(at('Display mode'), 'no window asks to keep it');
+  else {
+    await axe(page, at('Keep this display mode?'));
+    await keep.getByRole('button', { name: 'Go back' }).click();
+    await page.waitForTimeout(500);
+    checks++;
+    const shown = await ds.getByRole('combobox', { name: /^Resolution and refresh rate/ }).first().textContent();
+    if (!shown?.includes('2560 × 1440, 144 Hz')) problem(at('Display mode'), `after Go back it shows ${shown?.trim()}`);
+  }
+  // The Recycle Bin asks first.
+  await tab(page, 'Storage');
+  const clean = page.locator('#stor-cleanup');
+  await clean.getByRole('button', { name: 'Empty…' }).click();
+  checks++;
+  if (!(await clean.getByRole('group', { name: 'Empty the Recycle Bin' }).count())) problem(at('Recycle Bin'), 'emptied without asking');
+  await axe(page, at('Empty the Recycle Bin?'));
+  await clean.getByRole('button', { name: 'Cancel' }).click();
+  await clean.getByRole('button', { name: /^Look through/ }).click();
+  await clean.locator('.folders').waitFor({ timeout: 3000 }).catch(() => problem(at('Biggest folders'), 'none listed'));
+  await axe(page, at('Biggest folders'));
+  await noSidewaysScroll(page, at('Biggest folders'));
   await ctx.close();
 }
 
@@ -1795,6 +1871,7 @@ try {
     for (const theme of THEMES) await sweepSettingsWindow(browser, theme);
     await sweepSettingsSearch(browser);
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepSheets(browser, theme, w)));
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepWindows(browser, theme, w)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);

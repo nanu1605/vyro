@@ -184,6 +184,17 @@ pub trait EngineApi: Send + Sync {
     fn mystic_colour(&self, areas: Vec<AreaColour>) -> Result<(), String>;
     /// Every area back in its own style and colour.
     fn mystic_release(&self) -> Result<(), String>;
+    /// A Windows setting that needs administrator rights (3.0; `Setting::needs_admin`, and no
+    /// other kind): written, read back, after a restore point once a day. The service only.
+    fn apply_setting(
+        &self,
+        setting: crate::control::Setting,
+    ) -> Result<Result<crate::control::Setting, crate::control::ControlError>, String>;
+    /// Windows' own temporary files a week old or more: what clearing them frees, or with
+    /// `clear`, clears them. The service only.
+    fn windows_temp(&self, clear: bool) -> Result<crate::control::storage::Tally, String>;
+    /// The battery's weekly capacity, oldest first.
+    fn battery_history(&self) -> Result<Vec<crate::control::battery::CapacityPoint>, String>;
     /// Stops polling and flushes history. Safe to call more than once.
     fn shutdown(&self);
 }
@@ -201,6 +212,8 @@ pub struct EngineConfig {
     /// Drive lights through MSI Center's Mystic Light (2.6.4; the service only: MSI's kit needs
     /// administrator rights).
     pub mystic: bool,
+    /// Change the Windows settings that need administrator rights (3.0; the service only).
+    pub windows_settings: bool,
 }
 
 /// The engine running in this process.
@@ -216,6 +229,7 @@ pub struct LocalEngine {
     tune: Arc<TuneControl>,
     intel: Arc<Intel>,
     bluetooth: crate::devices::Throttle,
+    windows_settings: bool,
     mystic: Option<Mystic>,
 }
 
@@ -275,6 +289,7 @@ impl LocalEngine {
             tune,
             intel,
             bluetooth: crate::devices::Throttle::default(),
+            windows_settings: cfg.windows_settings,
             mystic: cfg
                 .mystic
                 .then(|| dir.map(|d| Mystic::new(d.to_owned(), mystic::Hooks::real())))
@@ -839,6 +854,63 @@ impl EngineApi for LocalEngine {
         Ok(())
     }
 
+    fn apply_setting(
+        &self,
+        setting: crate::control::Setting,
+    ) -> Result<Result<crate::control::Setting, crate::control::ControlError>, String> {
+        if !setting.needs_admin() {
+            return Err("only settings that need administrator rights come here".into());
+        }
+        if let Err(e) = setting.check() {
+            return Ok(Err(e));
+        }
+        if !self.windows_settings {
+            return Err("only the Clokrix service changes this".into());
+        }
+        if Self::simulated() {
+            return Ok(Ok(setting));
+        }
+        #[cfg(windows)]
+        {
+            crate::control::win::restore::once_a_day(unix_now());
+            Ok(crate::control::win::apply(&setting))
+        }
+        #[cfg(not(windows))]
+        Ok(Err(crate::control::ControlError::NotHere("Windows".into())))
+    }
+
+    fn windows_temp(&self, clear: bool) -> Result<crate::control::storage::Tally, String> {
+        if !self.windows_settings {
+            return Err("only the Clokrix service clears this".into());
+        }
+        if Self::simulated() {
+            return Ok(crate::control::storage::Tally::default());
+        }
+        #[cfg(windows)]
+        {
+            use crate::control::storage;
+            let dir =
+                crate::control::win::storage::windows_temp().ok_or("no Windows Temp folder")?;
+            let now = std::time::SystemTime::now();
+            Ok(if clear {
+                crate::control::win::restore::once_a_day(unix_now());
+                storage::clear(&dir, now)
+            } else {
+                storage::stale(&dir, now)
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = clear;
+            Err("Windows only".into())
+        }
+    }
+
+    fn battery_history(&self) -> Result<Vec<crate::control::battery::CapacityPoint>, String> {
+        let history = self.history.as_ref().ok_or("history store unavailable")?;
+        lock(history).capacities().map_err(|e| e.to_string())
+    }
+
     fn shutdown(&self) {
         // Fans and the GPU first: back to the BIOS and to stock while the sensors still run.
         // Lights through MSI Center back too.
@@ -921,6 +993,7 @@ mod tests {
             fan_control: false,
             gpu_tune: false,
             mystic: false,
+            windows_settings: false,
         };
         let engine = LocalEngine::start(
             cfg,

@@ -8,6 +8,7 @@
   import LoadState from './LoadState.svelte';
   import GameSheet from './gaming/GameSheet.svelte';
   import SessionsSheet from './gaming/SessionsSheet.svelte';
+  import WindowsGamingCard from './windows/WindowsGamingCard.svelte';
   import SessionTable from './gaming/SessionTable.svelte';
   import Dropdown from './Dropdown.svelte';
   import { fmt, fmtDate, fmtDuration, NA } from '../format';
@@ -350,6 +351,8 @@
       {/if}
     </Card>
 
+    <WindowsGamingCard />
+
     <Card title="Recent sessions" subtitle={sessions.length ? null : 'None yet'} id="game-sessions">
       {#if sessions.length === 0}
         <p class="note">Games you play for at least 30 seconds are listed here with their frame rates and temperatures, and a replay of each.</p>
@@ -513,6 +516,7 @@
   }
   /* Your games (3.0): a card per game, its window a click away. */
   :global(#game-library),
+  :global(#game-windows),
   :global(#game-sessions) {
     margin-top: 1rem;
   }
