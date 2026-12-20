@@ -81,6 +81,12 @@
     inset 0 0 0 1px color-mix(in srgb, var(--accent-fill) 35%, transparent),
     0 6px 16px -8px rgb(23 32 43 / 30%);
 }
+/* The system asking for less transparency: a solid lens, nothing behind it bent or blurred. */
+:root[data-glass='off'] .has-lens > .lens {
+  background: var(--accent-soft);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* Pressed and dragged: the drop swells with light. */
 .has-lens.lens-dragging > .lens {
   box-shadow:
