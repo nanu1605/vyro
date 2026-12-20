@@ -6652,8 +6652,8 @@ The checkout (`licence/`) changes; the app does not. docs/pro.md → Tax invoice
       in the log. Sales from now on get their invoice. Whether Resend's key was set first is not
       seen from here: until it is, invoices wait on the dashboard, unsent.
 - [x] **The SAC**: the owner's accountant approved SAC 998313 (the owner, 2026-12-15, as above).
-- [ ] **The owner's accountant**: the treatments (exports with IGST paid, rupees from abroad
-      not an export) and GST for a month's tables, below.
+- [x] **The owner's accountant**: the treatments (exports with IGST paid, rupees from abroad
+      not an export) and GST for a month's tables, below. The owner, 2026-12-20: "Confirmed".
 - Not done: e-invoices (IRN), not needed below ₹5 crore of turnover a year. (Invoices for keys
   sold before: Make invoice, below.)
 
@@ -6734,7 +6734,8 @@ show, and chose "Keep dollars (Recommended)".
       fast-forwarded to 2ddb4ac, then Licence run 49510649810 from `main` passed the checkout's
       checks and 84 tests, and deployed (version 2f4ac603); no key in the log. GST for a month
       is on the dashboard, and the keys CSV dates as the invoices do.
-- [ ] **The owner's accountant**: whether the tables are as they want them.
+- [x] **The owner's accountant**: whether the tables are as they want them. The owner,
+      2026-12-20: "Yes."
 
 **Mail that waited for Resend's key** (on the owner's word that it is set, 2026-12-15): the
 ledger's alarm did nothing without the key and was not set again, so an invoice made before the
@@ -6926,9 +6927,10 @@ never switches off). The checkout (`licence/`) changes; the app does not.
       on the owner's go: "Approve and deploy"): `main` fast-forwarded to 410d4d7, then Licence run
       49986640762 from `main` passed every check and 100 tests, and deployed (version 40ff2c9b)
       at 11:19 am IST; no key in the log.
-- [ ] **The owner**: new keys given from the dashboard; the old one on their PC cancelled and
+- [x] **The owner**: new keys given from the dashboard; the old one on their PC cancelled and
       removed once its new key is in; the three cancelled ones removed. The first given key's
       bill (`GIV/26-27/00001`) arrived by email, as the owner's screenshot of 2026-12-17 shows.
+      The owner, 2026-12-20: the key on their PC swapped, "done"; the three removed, "Done".
 
 ### The bill's email, centred and moving; a key given says so
 
