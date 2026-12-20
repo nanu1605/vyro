@@ -7237,9 +7237,9 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       imported the app's `src/whatsnew.ts`, and the checkout could not load the app's TypeScript
       settings it names. The test now reads that file as text. Run 50683902530 on 873bbc1: every
       job green, the Windows build and the accessibility sweep among them.
-- [ ] **Deploy**: with the 3.0 release (the owner, 2026-12-20: "Deploy with release 3.0
+- [x] **Deploy**: with the 3.0 release (the owner, 2026-12-20: "Deploy with release 3.0
       (Recommended)"), so the site never shows what the download does not have yet: the release
-      first, then the checkout deployed from `main`. Until then the current site stays.
+      first, then the checkout deployed from `main`. Done: see Release 3.0 below.
 
 ### Release 3.0
 
@@ -7248,9 +7248,31 @@ The owner (2026-12-20): "release 3.0".
       parts: the themes, the accent and the glass, how to raise the score, the weekly report, and
       Windows settings from Clokrix. [`docs/field-check-3.0.md`](docs/field-check-3.0.md), and
       the docs table naming it and 2.6's.
-- [ ] **Released**: `main` fast-forwarded to the commit CI finds green, then Release from `main`.
-- [ ] **The website deployed** from `main` after it.
-- [ ] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)).
+- [x] **CI**: run 50687493556 on fb59b86, every job green, the Windows build and the
+      accessibility sweep among them.
+- [x] **3.0.0 released** (2026-12-20). `main` fast-forwarded from c0f18be to fb59b86, then
+      Release run 50689558380 from `main` tagged `v3.0.0` on fb59b86. It fetched PawnIO,
+      PresentMon and ViGEmBus against their pinned hashes, checked that OpenRGB's pinned
+      installer still downloads as pinned, built the relay and Pro's checkout in, and put the
+      20.39 MB (20,385,792 bytes) `Clokrix_3.0.0_x64_en-US.msi`, its checksums and then
+      `latest.json` in the bucket. It then checked that the website's `/download` gives the 3.0.0
+      installer and `/updates/latest.json` offers 3.0.0, and published the same files here and
+      to the copy in `nanu1605/vyro-releases`. GitHub's digests here: MSI `5d17130c…`,
+      `latest.json` `aee7749b…`, `SHA256SUMS.txt` `5048a71a…`. Unsigned, as before (the signing
+      steps skipped). Installed copies of 2.5.2 and later update to it from the website at their
+      next check; the tour shows at the first open after.
+- [x] **The relay deployed** (the owner: "deploy the relay"), for the phone app it serves: the
+      weekly report's choice in Notifications, and the PC's Dark, Light or Auto. Relay run
+      50689560318 from `main` (fb59b86), alongside the release: its types and tests (41), then
+      the deploy, Cloudflare's version `d5c92af4`. The relay's own code is unchanged since 2.6.6,
+      and a 2.6.6 PC ignores the new choice, so phones keep working with PCs not yet updated.
+- [x] **The website deployed** from `main` after the release: Licence run 50691367983 on
+      fb59b86, the checkout's types and tests (105), then the deploy, Cloudflare's version
+      `6be4291a`. No key in the log. The new home page, Features and What's new are served from
+      it; this session cannot reach the website's host, so the pages were not opened here after
+      the deploy (the release's own checks above reached it).
+- [ ] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)), and the
+      new website opened on a PC and a phone, in light and dark.
 
 ## Risks
 
