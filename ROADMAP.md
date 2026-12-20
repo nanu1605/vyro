@@ -7204,6 +7204,9 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       front end's types and tests (343), the start bundle 193.4 kB of 200. The accessibility sweep,
       now through the tour's three cards first, What's new's way back to it, and Escape closing an
       (i) before its window: 2,029 checks clean.
+- [x] **CI**: run 50681599811 on cba75e7: the core, checkout and relay jobs green; the Windows
+      build and the accessibility sweep stopped by the next push, then green with phase 5 in run
+      50683902530.
 
 ### Phase 5: the website
 
@@ -7230,6 +7233,10 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       or address from elsewhere on the new pages). In Chromium against the Worker itself: axe found
       nothing at 1280 and 390 px in both themes, nor sideways scrolling (fixed on the way:
       Features scrolled sideways on a phone).
+- [x] **CI**: run 50682663518 on cd870a2: the checkout's tests failed, because the notes test
+      imported the app's `src/whatsnew.ts`, and the checkout could not load the app's TypeScript
+      settings it names. The test now reads that file as text. Run 50683902530 on 873bbc1: every
+      job green, the Windows build and the accessibility sweep among them.
 - [ ] **Deploy**: on the owner's go.
 
 ## Risks
