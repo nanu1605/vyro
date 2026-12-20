@@ -93,6 +93,7 @@ import mailLogo from './mail-logo.gif';
 import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, publicKey, signed, vouched } from './webauthn';
 import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from './site';
 import { download, isDownload } from './downloads';
+import { shotAt } from './shots';
 import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
 import { base64, MAIL_ART, mailer } from './mail';
@@ -339,6 +340,18 @@ export default {
     const path = url.pathname;
     const n = nonce();
 
+    // The website's screenshots (3.0), kept a year: a new picture comes under a new address.
+    const pic = path.startsWith('/shots/') ? shotAt(path) : null;
+    if (pic && (req.method === 'GET' || req.method === 'HEAD')) {
+      return new Response(req.method === 'HEAD' ? null : pic.bytes, {
+        headers: {
+          'Content-Type': 'image/webp',
+          'Content-Length': String(pic.bytes.byteLength),
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
     // Kept a year by whoever fetches it: a new picture comes under a new name (MAIL_ART).
     if (path === MAIL_ART && (req.method === 'GET' || req.method === 'HEAD')) {
       return new Response(req.method === 'HEAD' ? null : mailLogo, {

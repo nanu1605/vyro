@@ -7205,6 +7205,33 @@ everything in Clokrix with battery health (3), the weekly report and the tour (4
       now through the tour's three cards first, What's new's way back to it, and Escape closing an
       (i) before its window: 2,029 checks clean.
 
+### Phase 5: the website
+
+- [x] **A new home page** (`licence/src/home.ts`), in the app's glass, light or dark as the
+      visitor's system is: the moving logo, what Clokrix is, Download and Buy Pro; six cards with
+      screenshots of what it does; Free and Pro with the visitor's price and both prices; and
+      questions with their answers (Windows versions, no subscription, moving Pro, refunds, that
+      it changes Windows settings only when you do, what it sends: Privacy's words, and the Mac).
+- [x] **Features** (`/features`): everything it does, by area, each with a screenshot.
+- [x] **What's new** (`/whats-new`): the app's own notes, newest first. `scripts/site-notes.mjs`
+      copies them from `src/whatsnew.ts` into `licence/src/notes.ts`; a test fails when the two
+      differ.
+- [x] **Screenshots** (`scripts/site-shots.mjs`): the app's preview, its constructed example PC,
+      in Dark over the preview's constructed picture behind the window, as WebP (about 300 kB for
+      six), bundled with the Worker and served under an address made of their bytes' hash, kept a
+      year.
+- [x] **One bar at the top of every page** (Features, What's new, Download, Buy Pro). The policy
+      pages keep their words, so no new versions. The strict policy stays: no script, font or
+      picture from elsewhere; pictures from the site itself now named in it (`'self'`).
+- [x] Left for 3.1, with the Mac: a download page of its own. `/download` still gives the newest
+      installer.
+- [x] **Locally**: the checkout's types and tests (105, among them every page leading to every
+      other, the screenshots served and refused under another hash, the notes matching, no script
+      or address from elsewhere on the new pages). In Chromium against the Worker itself: axe found
+      nothing at 1280 and 390 px in both themes, nor sideways scrolling (fixed on the way:
+      Features scrolled sideways on a phone).
+- [ ] **Deploy**: on the owner's go.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

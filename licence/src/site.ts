@@ -10,6 +10,7 @@
 
 import { EARLIER, type LegalPath } from './earlier';
 import { esc, page } from './page';
+import { features, home, SITE_STYLE, siteNav, whatsNew } from './home';
 import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
@@ -39,7 +40,7 @@ export const UPDATED: Record<LegalPath, string> = {
 };
 
 /** The website's paths, each with its page. */
-export const SITE_PAGES = ['/', '/terms', '/privacy', '/refunds', '/delivery', '/contact'] as const;
+export const SITE_PAGES = ['/', '/features', '/whats-new', '/terms', '/privacy', '/refunds', '/delivery', '/contact'] as const;
 export type SitePath = (typeof SITE_PAGES)[number];
 
 export function isSitePage(path: string): path is SitePath {
@@ -102,32 +103,6 @@ copy of your complaint as we recorded it.</p>`;
 
 /** Both prices, said once: ₹10,000 in India, including all taxes, and $100 elsewhere. */
 const BOTH = `${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere`;
-
-function home(s: Seller, c: Currency): string {
-  const price = shownPrice(c);
-  return `<h1>Clokrix</h1>
-<p>A light hardware monitor for Windows: CPU and GPU speedometers, every sensor, history, health and alerts,
-fan control, GPU tuning, desktop widgets, a game overlay and a phone app. It reads the hardware directly,
-with no other monitoring app.</p>
-<div class="actions">
-  <a class="button" href="${DOWNLOAD}">Download for Windows</a>
-  <a class="button quiet" href="/buy">Buy Pro, ${price}</a>
-</div>
-<p class="muted">For Windows 10 and 11 (64-bit). Every PC gets Pro free for 7 days from Clokrix's first start; no card
-is needed.</p>
-<h2>Free</h2>
-<p>The Dashboard, with its layouts and editing, and Settings.</p>
-<h2>Pro: ${price}, once, for life</h2>
-<p class="muted">${BOTH}.</p>
-<ul>
-  <li>Everything: Health and alerts, Insights, Gaming, the Benchmark, Cooling (fan control), GPU tuning, History,
-  My PC, every part of this PC, desktop widgets, the game overlay, profiles and the phone app.</li>
-  <li>On one PC at a time. You can move it to another PC once every ${MOVE_DAYS} days.</li>
-  <li>Every update, for good. It is one payment, not a subscription.</li>
-  <li>Buy it in Clokrix (Settings → Clokrix Pro → Buy Pro) or <a href="/buy">here</a>. Razorpay takes the payment.</li>
-</ul>
-<p class="muted">Sold by ${esc(s.name)}. A full refund if you ask within ${REFUND_DAYS} days: see <a href="/refunds">Refunds</a>.</p>`;
-}
 
 function terms(s: Seller): string {
   return policy(
@@ -326,7 +301,9 @@ function contact(s: Seller): string {
 }
 
 const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) => string }> = {
-  '/': { title: 'Clokrix: a hardware monitor for Windows', body: home },
+  '/': { title: 'Clokrix: a hardware monitor for Windows', body: (s, c) => home(s.name, c) },
+  '/features': { title: 'Clokrix: features', body: () => features() },
+  '/whats-new': { title: 'Clokrix: what’s new', body: () => whatsNew() },
   '/terms': { title: 'Clokrix: terms of sale', body: terms },
   '/privacy': { title: 'Clokrix: privacy', body: privacy },
   '/refunds': { title: 'Clokrix: refunds and cancellation', body: refunds },
@@ -337,7 +314,11 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
 /** One of the website's pages, with the price in `c` (the visitor's) where it names one. */
 export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency): string {
   const p = PAGES[path];
-  return page({ title: p.title, body: p.body(s, c), nonce, seller: s.name, wide: true, index: true });
+  // The home page and Features are as wide as the screen allows; each page has the website's bar.
+  const own = path === '/' || path === '/features' || path === '/whats-new';
+  const body = own ? p.body(s, c) : `${siteNav(path)}\n${p.body(s, c)}`;
+  const wide = path === '/' || path === '/features';
+  return page({ title: p.title, body, nonce, seller: s.name, wide: !wide, full: wide, index: true, style: SITE_STYLE });
 }
 
 /** An earlier version's text with the seller's details filled in (earlier.ts names each). */

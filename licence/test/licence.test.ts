@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deviceName } from '../src/rules';
 import { financialYear } from '../src/gst';
 import { KEEP_DAYS } from '../src/complaints';
+import { NOTES as SITE_NOTES } from '../src/notes';
+import { NOTES as APP_NOTES } from '../../src/whatsnew';
 
 const KEY_ID = 'rzp_test_clokrix';
 /** Razorpay's Live keys, as the checkout runs once Razorpay has checked the website. */
@@ -543,7 +545,7 @@ describe('the price: ₹10,000 in India, $100 elsewhere', () => {
 });
 
 describe('the website', () => {
-  const PAGES = ['/', '/terms', '/privacy', '/refunds', '/delivery', '/contact'];
+  const PAGES = ['/', '/features', '/whats-new', '/terms', '/privacy', '/refunds', '/delivery', '/contact'];
 
   it('has every page Razorpay asks for, each naming the seller and leading to the others', async () => {
     const ip = from();
@@ -564,6 +566,45 @@ describe('the website', () => {
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
     expect(refunds).toContain('within 14 days');
     expect(refunds).toContain('help@example.test');
+  });
+
+  it('shows the app in screenshots of its own, each kept a year under an address of its bytes', async () => {
+    const home = await (await fetch(`${base}/`, { headers: from() })).text();
+    const shots = [...new Set([...home.matchAll(/src="(\/shots\/[a-z]+-[0-9a-f]{8}\.webp)"/g)].map((m) => m[1]!))];
+    expect(shots.length).toBeGreaterThanOrEqual(6);
+    // Each with words for whoever cannot see it.
+    expect(home).not.toMatch(/<img(?![^>]*alt=)[^>]*>/);
+    for (const shot of shots) {
+      const res = await fetch(`${base}${shot}`, { headers: from() });
+      expect(res.status, shot).toBe(200);
+      expect(res.headers.get('Content-Type')).toBe('image/webp');
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+      const b = new Uint8Array(await res.arrayBuffer());
+      expect(Number(res.headers.get('Content-Length'))).toBe(b.length);
+      expect([new TextDecoder().decode(b.slice(0, 4)), new TextDecoder().decode(b.slice(8, 12))]).toEqual(['RIFF', 'WEBP']);
+    }
+    // An address with another hash is not one.
+    const wrong = shots[0]!.replace(/-[0-9a-f]{8}\./, '-00000000.');
+    expect((await fetch(`${base}${wrong}`, { headers: from() })).status).toBe(404);
+  });
+
+  it('lists what is new, from the app’s own notes, the newest first', async () => {
+    const page = await (await fetch(`${base}/whats-new`, { headers: from() })).text();
+    expect(page).toContain(`<h2>Clokrix ${APP_NOTES[0]!.version.replace(/\.0$/, '')}</h2>`);
+    for (const item of APP_NOTES[0]!.items) expect(page).toContain(item.title.replace(/'/g, '&#39;'));
+    // The website's copy is the app's, word for word (scripts/site-notes.mjs makes it).
+    expect(SITE_NOTES).toEqual(APP_NOTES.map((r) => ({ version: r.version, items: r.items.map((i) => ({ title: i.title, text: i.text })) })));
+  });
+
+  it('keeps the same strict policy on its new pages: no script, font or picture from elsewhere', async () => {
+    for (const path of ['/', '/features', '/whats-new']) {
+      const res = await fetch(`${base}${path}`, { headers: from() });
+      const csp = res.headers.get('Content-Security-Policy') ?? '';
+      expect(csp, path).toContain("default-src 'none'");
+      const page = await res.text();
+      expect(page, path).not.toMatch(/<script/);
+      expect(page, path).not.toMatch(/(src|href)="https?:\/\//);
+    }
   });
 
   it('shows how to reach the seller, as set, and escaped', async () => {

@@ -106,6 +106,7 @@ export function page(p: Page): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 ${p.index ? '' : '<meta name="robots" content="noindex">\n'}<title>${esc(p.title)}</title>
 <style nonce="${p.nonce}">${STYLE}${p.style ?? ''}</style>
 </head>
@@ -132,7 +133,8 @@ export function pageHeaders(nonce: string): Record<string, string> {
       "style-src 'self' 'unsafe-inline'",
       'frame-src https://api.razorpay.com https://checkout.razorpay.com',
       "connect-src 'self' https://*.razorpay.com",
-      'img-src https: data:',
+      // The website's own pictures (its logo, its screenshots), and Razorpay's.
+      "img-src 'self' https: data:",
       "form-action 'self'",
       "base-uri 'none'",
       "frame-ancestors 'none'",

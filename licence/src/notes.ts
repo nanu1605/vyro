@@ -1,0 +1,575 @@
+// Generated from src/whatsnew.ts by scripts/site-notes.mjs: do not edit; run it again instead.
+
+export interface SiteRelease {
+  version: string;
+  items: Array<{ title: string; text: string }>;
+}
+
+export const NOTES: SiteRelease[] = [
+  {
+    "version": "3.0.0",
+    "items": [
+      {
+        "title": "A new look, made of glass",
+        "text": "The apps behind Clokrix show through its window: choose how much, Frosted or Clear, in Settings → Appearance. Pick any accent colour on the circle, or let it follow Windows’ accent or the video playing behind the window. The selection slides and stretches like glass."
+      },
+      {
+        "title": "Easier to find your way",
+        "text": "Settings’ windows show one part at a time, a row per setting. Gaming has a card per game with its own window, and all sessions a click away. A past benchmark run opens in its own window. Health shows one part at a time, and Insights says how to raise your Performance Score."
+      },
+      {
+        "title": "Windows settings, from Clokrix",
+        "text": "Power mode and plans, screen and sleep times, displays, startup apps, Game Mode and each game’s graphics card, sound, Wi-Fi, DNS and clean-up: change them where you read them. Every change is listed in System, under Changes Clokrix made, with an Undo."
+      },
+      {
+        "title": "Battery health, and why the PC restarted",
+        "text": "On a laptop, Devices shows what the battery still holds of its first capacity, week by week. Health → Restarts and updates explains each restart Windows did not plan, in plain words."
+      },
+      {
+        "title": "A weekly report",
+        "text": "On Monday mornings: the Performance Score then and now, the games you played and their frame rates, the hottest moment, and what is worth a look. As a notification, on your phone if you like, and in Insights."
+      }
+    ]
+  },
+  {
+    "version": "2.6.6",
+    "items": [
+      {
+        "title": "Steer games you started first",
+        "text": "Some games, Euro Truck Simulator 2 among them, may look for controllers only as they start, and miss the phone’s controller when it is plugged in later. Settings → Remote → Wheel → Keep the controller plugged in keeps it there while Clokrix runs, so a game sees it whenever it starts; it does nothing until a phone steers. Or start steering before the game."
+      },
+      {
+        "title": "The wheel sideways on an iPhone",
+        "text": "An iPhone’s browser never turns the page, so the wheel is now drawn sideways for the phone held with its top to the left, clear of the clock and the home bar, and the phone held level is straight on."
+      }
+    ]
+  },
+  {
+    "version": "2.6.5",
+    "items": [
+      {
+        "title": "Your Royal Kludge RK61 follows the screen",
+        "text": "OpenRGB doesn’t know Royal Kludge keyboards, so Clokrix now lights a wired RK61 itself, over its cable: tick it under Devices, “By Clokrix itself”. It takes the screen’s colour each time it settles on a new one, at most once a second, in the keyboard’s own Ambilight effect, so the keys fade from one colour to the next as smoothly as its rainbow. It goes back to its rainbow when lighting is off."
+      },
+      {
+        "title": "Smoother lights",
+        "text": "Lights driven through MSI Center now take up to 30 colours a second, three times as many as before, so they fade with the screen instead of stepping. The Lighting view says how many MSI Center keeps up with on your PC. If MSI Center refuses a colour now and then, or stalls for a moment, they catch up instead of staying on one colour or going back to MSI Center’s own effect until lighting is turned off and on."
+      },
+      {
+        "title": "A colour balance for each light",
+        "text": "Some fans mix white differently from others, so white or pale colours look tinted on them. Under Devices, each ticked light now has a Colour balance: show a white picture full screen and lower the red, green or blue those fans show too much of, until they look like your other lights."
+      },
+      {
+        "title": "Every dropdown opens again",
+        "text": "On some PCs, Windows’ dropdown lists would close as soon as they opened, so nothing could be picked: the monitor lighting follows, a layout, a profile. Clokrix now draws its own lists, which stay open until you pick, and work with the keys as before."
+      },
+      {
+        "title": "Every keyboard and mouse, named",
+        "text": "The Lighting view now also lists the keyboards and mice Windows sees that nothing Clokrix uses can light yet, each with its USB ID, so you know Clokrix saw it and a screenshot says what is needed to add it."
+      }
+    ]
+  },
+  {
+    "version": "2.6.4",
+    "items": [
+      {
+        "title": "Light your fans through MSI Center",
+        "text": "Where OpenRGB’s colours don’t reach your MSI lights but MSI Center’s Mystic Light does, the Lighting view takes you through it in numbered steps. Set up MSI lighting downloads MSI’s own lighting kit once and checks it is the one Clokrix knows; then tick the headers your fans are on, and they follow the screen through MSI Center. They go back to your Mystic Light effect when lighting is off."
+      }
+    ]
+  },
+  {
+    "version": "2.6.3",
+    "items": [
+      {
+        "title": "Set your fans’ LED count in Clokrix",
+        "text": "A board’s header for fans or a strip has no LEDs in OpenRGB until their count is set, so those lights stay dark. The Lighting view now lists each such header: type the number of LEDs on it and press Set. Clokrix also sees a count changed in OpenRGB within 10 seconds."
+      }
+    ]
+  },
+  {
+    "version": "2.6.2",
+    "items": [
+      {
+        "title": "Clokrix names the program that takes your lights back",
+        "text": "If your lights stay the same while lighting is on, another lighting program may be writing over them. The Lighting view now names MSI Center’s Mystic Light while its services run, and says how to stop them. It also says when a fan or strip header has no LEDs set in OpenRGB."
+      }
+    ]
+  },
+  {
+    "version": "2.6.1",
+    "items": [
+      {
+        "title": "Clokrix sets up OpenRGB for you",
+        "text": "Lighting no longer needs OpenRGB installed by hand. With lighting on and no OpenRGB on this PC, press Set up OpenRGB: Clokrix downloads OpenRGB’s own installer, checks it is exactly the release it knows, and installs it after one Windows prompt. OpenRGB then runs in the background, starting with Windows."
+      }
+    ]
+  },
+  {
+    "version": "2.6.0",
+    "items": [
+      {
+        "title": "Your lights follow the screen",
+        "text": "Clokrix Pro now colours your RGB keyboard, mouse and other lights with the colour glowing most on the screen, through OpenRGB: quick in games, smooth in films. Turn it on in the new Lighting view."
+      },
+      {
+        "title": "Your phone as a steering wheel",
+        "text": "A phone you allow (Settings → Remote, “Steers games”) turns into a steering wheel with pedals. This PC plays it as an Xbox controller in Euro Truck Simulator 2, SnowRunner and other driving games, straight over your Wi-Fi. Clokrix Pro."
+      },
+      {
+        "title": "What Pro tells the checkout",
+        "text": "With a Pro key, Clokrix now also tells the checkout this PC’s name, processor, graphics card and Windows and Clokrix versions, so the seller can see which PC a key is on. Nothing else about the PC is sent."
+      }
+    ]
+  },
+  {
+    "version": "2.5.5",
+    "items": [
+      {
+        "title": "Intel processors read on the side too",
+        "text": "Clokrix now reads Intel processors on the side, as it has AMD processors since 2.5.4, so a slow processor read no longer holds up the other readings."
+      }
+    ]
+  },
+  {
+    "version": "2.5.4",
+    "items": [
+      {
+        "title": "More readings on time",
+        "text": "Clokrix now reads AMD processors and network connections on the side too, as it has your drives since 2.5.3, so a slow read no longer holds up the other readings. On some PCs an update came almost three seconds late."
+      }
+    ]
+  },
+  {
+    "version": "2.5.3",
+    "items": [
+      {
+        "title": "Screenshots are not games",
+        "text": "Taking a screenshot with Windows’ Snipping Tool no longer counts as a game: Clokrix no longer switches to the Gaming profile for it or records a gaming session."
+      },
+      {
+        "title": "Readings on time",
+        "text": "Clokrix reads your drives on the side now, so the other readings never wait for them. On some PCs every fifth update came almost half a second late."
+      }
+    ]
+  },
+  {
+    "version": "2.5.2",
+    "items": [
+      {
+        "title": "Clokrix Pro in rupees in India",
+        "text": "In India, Clokrix Pro is now ₹10,000, including all taxes, paid in rupees; elsewhere it stays $100. The payment page shows the price for where you are, with a link to pay the other instead."
+      },
+      {
+        "title": "The phone app at Clokrix’s own address",
+        "text": "Phones you pair from now on open the phone app at Clokrix’s own address. Phones already paired keep working as they are, with nothing to do."
+      },
+      {
+        "title": "Buy Pro opens the payment page again",
+        "text": "Closed the payment page before paying? Buy Pro opens the same purchase again, at once, rather than waiting half an hour. If it was paid meanwhile, the page shows your key, so nothing is bought twice."
+      },
+      {
+        "title": "Updates from Clokrix’s website",
+        "text": "Clokrix now downloads its updates from Clokrix’s own website. However many versions behind a PC is, it goes straight to the newest in one update."
+      }
+    ]
+  },
+  {
+    "version": "2.5.1",
+    "items": [
+      {
+        "title": "Clokrix Pro on Clokrix’s website",
+        "text": "Buy Pro now opens Clokrix’s own website, and your key is checked there too. The terms, privacy, refunds (in full within 14 days) and how to reach us are at the foot of every page."
+      }
+    ]
+  },
+  {
+    "version": "2.5.0",
+    "items": [
+      {
+        "title": "Glass, everywhere",
+        "text": "Every theme turns to glass: see-through cards over a more colourful wash, frosted bars and menus, and on Windows 11 the desktop frosted behind the window. The phone app too. Settings → Appearance → Glass effects turns it off."
+      },
+      {
+        "title": "Clokrix Pro, with 7 days to try it",
+        "text": "Clokrix now comes as Free and Pro. Free keeps the Dashboard and Settings; Pro keeps everything else, for $100 once, for life, on one PC. Every PC has Pro for 7 days from this update; Settings → Clokrix Pro buys it, or takes a key."
+      },
+      {
+        "title": "Settings, simpler",
+        "text": "Settings is six tiles, each saying how it is set. Click one and it opens in a window over the page, growing smoothly out of the tile; Escape or a click beside it closes it. Search finds any setting by name and opens it there. Each setting says what it does in a line, with More for the rest and Advanced for what is rarely needed."
+      },
+      {
+        "title": "Shorter recent lists",
+        "text": "Health’s recent events show the latest 5, with a chip for each part of the PC (CPU, GPU, Memory and more); Settings → Phone and remote → Activity shows the latest 3 things your phones did. Show all brings back the rest."
+      }
+    ]
+  },
+  {
+    "version": "2.4.0",
+    "items": [
+      {
+        "title": "Gigabyte’s second sensor chip",
+        "text": "Gigabyte boards with a second ITE chip (IT8790E, IT8792E or IT87952E) now show its fans and temperatures too, such as System Fan 4 to 6 and System 2, and on the boards Clokrix knows, its PCIe temperature and some of its voltages. They are shown only: the board’s own controller drives those fans."
+      },
+      {
+        "title": "Memory timings on 11th gen laptops",
+        "text": "On Intel’s 11th gen laptop CPUs (Tiger Lake, such as the Core i7-1165G7 or i7-11800H), the Memory card now shows the data rate and CL-tRCD-tRP-tRAS of DDR4 and LPDDR4X memory."
+      }
+    ]
+  },
+  {
+    "version": "2.3.0",
+    "items": [
+      {
+        "title": "Gigabyte boards’ sensors",
+        "text": "Boards with an ITE IT8620E to IT8698E, as most Gigabyte boards have, now show their fans, temperatures and voltages, named as Gigabyte names them. They are shown only: fan control stays on the boards it was checked on. The second chip some of these boards have, with a few more fans, isn’t read yet."
+      },
+      {
+        "title": "More memory timings",
+        "text": "The Memory card now shows the running timings on AM4 (Ryzen 1000 to 5000, DDR4), in the same detail as on AM5. On Intel’s 10th and 11th gen desktop CPUs and the Core Ultra 200S, it shows the data rate and CL-tRCD-tRP-tRAS."
+      },
+      {
+        "title": "GPU tuning on more GeForce cards",
+        "text": "Where NVIDIA’s driver gives Clokrix no clock offsets through NVML, or refuses to set them, GPU tuning now sets the core and memory offsets through NVAPI, as overclocking tools do. The power limit is set as before."
+      }
+    ]
+  },
+  {
+    "version": "2.2.0",
+    "items": [
+      {
+        "title": "Vyro is now Clokrix",
+        "text": "A new name and a new logo. Your settings, layouts, widgets, alert rules, history and “Start with Windows” came along; share cards and reports are now in Pictures › Clokrix and Documents › Clokrix Reports. If you had pinned Vyro to the taskbar, pin Clokrix."
+      },
+      {
+        "title": "Pair your phones again",
+        "text": "The phone app has a new address, with the new name. In Settings › Remote, pair each phone again, then add the new app to its home screen, turn its notifications on and remove the old one. A phone on this network stays paired; Windows may ask once to let Clokrix answer it."
+      }
+    ]
+  },
+  {
+    "version": "2.1.0",
+    "items": [
+      {
+        "title": "Intel CPUs read",
+        "text": "On Intel Core CPUs Clokrix now reads the package’s and each core’s temperature, the package, cores and graphics power, the core voltage and the effective clock, and says when heat or the power limit holds the CPU back. Cores are named P-core and E-core."
+      },
+      {
+        "title": "ASUS boards’ sensors",
+        "text": "Boards with a Nuvoton NCT6791D to NCT6799D, as most ASUS boards and many ASRock ones have, now show their fans, temperatures and voltages, named as ASUS names them. They are shown only: fan control stays on the boards it was checked on."
+      },
+      {
+        "title": "Memory on Intel",
+        "text": "On Intel 12th to 14th gen, the Memory card shows the running timings: the data rate and CL-tRCD-tRP-tRAS. DDR4 modules that have a temperature sensor show it there too."
+      }
+    ]
+  },
+  {
+    "version": "2.0.4",
+    "items": [
+      {
+        "title": "Links land on their card",
+        "text": "The top bar’s update chip, the Dashboard’s “Change profile”, Gaming’s “Turn it on in Settings” and an alert’s notice now open on the card they name, as Ctrl K does."
+      },
+      {
+        "title": "Each view where you left it",
+        "text": "Each view keeps its own place: it opens where you left it, at first at its top, not as far down as the view before. A link from another view shows it from its top."
+      },
+      {
+        "title": "Missing readings say why",
+        "text": "On a CPU Clokrix doesn’t read, which today is any Intel CPU, the CPU and Power cards, Health and Diagnostics say “not read on this CPU” instead of asking for PawnIO, which is already installed. Health’s notes on boards and drives give the real reason too."
+      },
+      {
+        "title": "An update that stalls ends",
+        "text": "An update’s download that stops getting data now ends after a minute and says to check the internet connection, instead of holding Settings → Updates until Clokrix restarts."
+      },
+      {
+        "title": "Time across a clock change",
+        "text": "History’s time labels stay on round hours across a change of daylight saving time, and Hardware’s changes call the right day “Yesterday” after one."
+      }
+    ]
+  },
+  {
+    "version": "2.0.3",
+    "items": [
+      {
+        "title": "Ctrl K lands on the card",
+        "text": "Going to a part of Settings with Ctrl K, or to Remote by its chip in the top bar, now lands on that card, even just after Clokrix starts while the cards are still being placed. Ctrl K’s Alerts and Diagnostics go to their part of Health."
+      },
+      {
+        "title": "Updates looked for every day",
+        "text": "Clokrix now looks for updates once a day by the clock, so a PC that sleeps at night no longer goes days without looking. A look that fails, or gets no answer, is tried again within the hour."
+      }
+    ]
+  },
+  {
+    "version": "2.0.2",
+    "items": [
+      {
+        "title": "Cards that fill the window",
+        "text": "Each view picks the columns its cards fill best, moves a card a few places where that closes a gap, and lets each card reach down to the next: no gaps, and one straight last line. Cards rearrange when the window changes size, not when one you’re using grows."
+      },
+      {
+        "title": "Cards you can move",
+        "text": "Drag a card by the grip in its title row, or focus the grip and use the arrow keys. Each view keeps its own order, exactly as you left it at that window size; Settings → Appearance → Put cards back undoes it."
+      },
+      {
+        "title": "No sideways scrolling",
+        "text": "Narrowing the window could leave a card squeezed at its right edge and the window scrolling sideways. Nothing in Clokrix scrolls sideways now, and tables fit, down to the narrowest window."
+      },
+      {
+        "title": "Search that keeps up",
+        "text": "Typing in Ctrl K’s search no longer lags behind your keys, even over Settings: the window behind it is dimmed now, not blurred."
+      },
+      {
+        "title": "Fewer battery notifications",
+        "text": "A device’s low battery now reaches your phone when it runs low and again when it runs lower, not at every change of its level, and not again until it has been charged."
+      }
+    ]
+  },
+  {
+    "version": "2.0.1",
+    "items": [
+      {
+        "title": "The full picture on mobile data",
+        "text": "Where your phone has no direct path to this PC (most mobile networks), the screen can now go through a TURN server, in HD and with no time limit, instead of the slow view. The relay’s owner turns it on; the slow view’s “Why the slow view?” gives this PC’s room for it."
+      },
+      {
+        "title": "Disconnect that shows",
+        "text": "Headphones or a phone paired over both Bluetooth and Bluetooth LE showed Connected after Disconnect had worked. They now show what Settings shows, and Disconnect on a phone drops its whole connection, not only its calls."
+      },
+      {
+        "title": "A phone’s battery to the percent",
+        "text": "A phone’s battery now shows as Windows shows it: an iPhone at 56 % showed 60 %, the step its hands-free connection reports."
+      }
+    ]
+  },
+  {
+    "version": "2.0.0",
+    "items": [
+      {
+        "title": "Notifications on your phone",
+        "text": "Turn them on in More → Notifications on your phone: alerts, a low mouse or headset battery, game summaries and this PC going quiet reach you even with the app closed. Each is sealed for your phone on this PC; the relay passes it on and can’t read it."
+      },
+      {
+        "title": "Told when this PC stops answering",
+        "text": "If this PC loses power, crashes or drops off its network and is not back within a few minutes, your phone hears it, and again when it is back. Shutting down, restarting and sleeping say nothing."
+      },
+      {
+        "title": "GPU tuning for AMD and Intel",
+        "text": "Radeon RX 6000 to RX 9000 and Arc A- and B-series cards get the presets, your own settings, the stability test and “Find my best”, through AMD’s and Intel’s own driver interfaces, as NVIDIA cards have since 1.6."
+      },
+      {
+        "title": "Which phones get notifications",
+        "text": "Settings → Remote says which paired phones get notifications. Each phone turns them on and off for itself."
+      }
+    ]
+  },
+  {
+    "version": "1.7.8",
+    "items": [
+      {
+        "title": "Wake a PC through another",
+        "text": "“Wake” on a sleeping PC’s page on your phone now has another of your PCs wake it, rather than always saying none could."
+      },
+      {
+        "title": "Leaving a PC ends its screen session",
+        "text": "Going to your list of PCs, opening another PC, scanning a code or signing out while your phone shows this PC’s screen now ends the session at once, not up to a minute later."
+      },
+      {
+        "title": "HD stays HD on mobile data",
+        "text": "Moving onto mobile data during a session no longer shows SD on your phone while this PC goes on sending HD: the session keeps its quality until you switch it."
+      },
+      {
+        "title": "Your phone on a slow connection",
+        "text": "Processes and More now wait for this PC’s last answer before asking again, and the Screen tab asks again for this PC’s monitors when it could not get them."
+      },
+      {
+        "title": "A new relay address ends a phone session",
+        "text": "Changing the relay address in Settings → Remote signs every phone out, and now ends a phone’s session with this PC’s screen too."
+      },
+      {
+        "title": "A phone’s session ends with its pairing",
+        "text": "A phone that signs itself out of this PC, or whose pairing runs out, now has its session with this PC’s screen ended at once."
+      }
+    ]
+  },
+  {
+    "version": "1.7.7",
+    "items": [
+      {
+        "title": "Your screen stays on your phone through a dropped connection",
+        "text": "The phone now keeps showing this PC’s screen when its connection drops for a moment, as when it changes networks, and the slow view reconnects rather than ending."
+      },
+      {
+        "title": "Another monitor without locking",
+        "text": "With “Lock this PC when a phone’s session ends” on, choosing another monitor on your phone, or its falling back to the slow view, no longer locks this PC in between."
+      },
+      {
+        "title": "Your phone’s microphone ends with its session",
+        "text": "A session’s end no longer leaves your phone’s microphone as Windows’ default for a few seconds after, and Clokrix puts yours back as it closes."
+      },
+      {
+        "title": "A voice clip you cancel stops",
+        "text": "Closing the clip sheet while a clip sends, or tapping its new Cancel, now stops sending it, so it no longer lands on this PC later."
+      },
+      {
+        "title": "Pages that keep what they showed",
+        "text": "One refresh that fails no longer empties a page on your phone: Health, Processes, Devices and More keep what this PC said last."
+      }
+    ]
+  },
+  {
+    "version": "1.7.6",
+    "items": [
+      {
+        "title": "Your phone’s microphone stays the one Windows hears",
+        "text": "Turning your phone’s microphone off and on again just as it starts no longer leaves Windows’ apps hearing this PC’s own microphone instead of your phone’s."
+      },
+      {
+        "title": "Updates end a phone session first",
+        "text": "Installing an update while your phone shows this PC’s screen now lets go of keys the phone held, and puts your default microphone back, before Clokrix closes for the installer."
+      }
+    ]
+  },
+  {
+    "version": "1.7.5",
+    "items": [
+      {
+        "title": "Minutes left that count down",
+        "text": "While your phone shows this PC’s screen through the slow view, Settings → Remote now counts its minutes left for today down as they go, not only when Settings opens."
+      },
+      {
+        "title": "Text with a hidden character still types",
+        "text": "Text typed from your phone that holds an invisible control character, as some pasted text does, now types without it here, rather than not at all."
+      }
+    ]
+  },
+  {
+    "version": "1.7.4",
+    "items": [
+      {
+        "title": "Taps that follow a new resolution",
+        "text": "When this PC’s resolution changes while your phone shows its screen (set here, or by a game), taps from the phone now land where they are shown, not where the screen used to be."
+      }
+    ]
+  },
+  {
+    "version": "1.7.3",
+    "items": [
+      {
+        "title": "Keys from your phone let go when a session ends",
+        "text": "Ctrl, Alt, Shift or Win tapped on your phone, or a drag, no longer stays held down on this PC when its screen session ends first: whoever uses the PC next types letters, not shortcuts."
+      }
+    ]
+  },
+  {
+    "version": "1.7.2",
+    "items": [
+      {
+        "title": "Back to stock when the driver refuses a setting",
+        "text": "If the driver takes some of a tuning’s settings but refuses the next, the card now goes back to stock, rather than keeping those it took while Clokrix showed Stock."
+      },
+      {
+        "title": "Updates from your phone ask first",
+        "text": "Someone at this PC must allow an update, and Clokrix closes here while it installs, so your phone now asks before it starts one. While this PC is locked, install it here."
+      }
+    ]
+  },
+  {
+    "version": "1.7.1",
+    "items": [
+      {
+        "title": "What 1.5 and 1.6 brought",
+        "text": "After an update from Clokrix 1.4, 1.7.0 showed only its own news. What’s new now shows every version’s, and Settings → Updates → What’s new lists them all."
+      },
+      {
+        "title": "Voice clips that say when the connection drops",
+        "text": "A clip sent from your phone as the connection is lost now says so, rather than “Sending…” for good."
+      }
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "items": [
+      {
+        "title": "This PC’s screen on your phone",
+        "text": "See it and use it from anywhere: tap to click, hold for a right click, two fingers to scroll, pinch to zoom, and type. Allow it per phone in Settings → Remote."
+      },
+      {
+        "title": "Always shows something",
+        "text": "Where no direct connection can be made, the phone shows a picture at a time through the relay instead."
+      },
+      {
+        "title": "A new phone app",
+        "text": "Tabs at the bottom within your thumb’s reach, sheets that rise from below, and a little motion throughout. Everything fits your phone’s width."
+      },
+      {
+        "title": "Full screen",
+        "text": "The PC’s screen fills your phone, turned sideways for a wide screen where the phone allows. Its controls step aside until you need them."
+      },
+      {
+        "title": "HD or SD",
+        "text": "On mobile data the phone asks which you’d like: SD uses about a fifth of the data. Switch any time from the toolbar."
+      },
+      {
+        "title": "Voice clips for your chats",
+        "text": "Record a clip on your phone: it lands on this PC’s clipboard as a file, ready to paste into WhatsApp Web or any chat."
+      },
+      {
+        "title": "Your phone as this PC’s microphone",
+        "text": "With the free VB-CABLE installed here, the phone’s Mic button lets apps on this PC hear you, WhatsApp’s voice notes too. Settings → Remote says more."
+      }
+    ]
+  },
+  {
+    "version": "1.6.0",
+    "items": [
+      {
+        "title": "GPU tuning for NVIDIA cards",
+        "text": "Presets made for your card (Quiet, Efficient, Performance) and your own settings, within the limits the driver allows. Open GPU tuning in the Performance group."
+      },
+      {
+        "title": "Test before you trust it",
+        "text": "A 5-minute stability test checks a setting, and Find my best works out the most your card keeps up with."
+      },
+      {
+        "title": "Back to stock whenever you want",
+        "text": "Too hot, a crash or another tuning program puts the card back to stock by itself. The top bar and the tray always offer Stock."
+      },
+      {
+        "title": "Switch presets from your phone",
+        "text": "A phone allowed to change this PC can pick Stock or a tested preset."
+      }
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "items": [
+      {
+        "title": "Control this PC from your phone",
+        "text": "On a phone you allow in Settings → Remote: change the profile and fans, turn alerts on or off, run a benchmark or diagnostics, and connect devices."
+      },
+      {
+        "title": "End a task",
+        "text": "End a program that has stopped responding, from Processes here or from your phone."
+      },
+      {
+        "title": "Shut down, restart, sleep or lock from your phone",
+        "text": "A shutdown or restart counts down here first, with Cancel."
+      },
+      {
+        "title": "Wake a PC from your phone",
+        "text": "Another Clokrix PC on the same network sends the wake signal. Turn on Wake from phone in Settings → Remote."
+      },
+      {
+        "title": "Fans you can see",
+        "text": "My PC’s case is open where its fans are, so they show from outside."
+      },
+      {
+        "title": "CPU use as Task Manager shows it",
+        "text": "And the gauges follow it more closely."
+      }
+    ]
+  }
+];
