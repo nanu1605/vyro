@@ -11,7 +11,21 @@ import { deviceName } from '../src/rules';
 import { financialYear } from '../src/gst';
 import { KEEP_DAYS } from '../src/complaints';
 import { NOTES as SITE_NOTES } from '../src/notes';
-import { NOTES as APP_NOTES } from '../../src/whatsnew';
+import { readFileSync } from 'node:fs';
+
+/** The app's own notes (src/whatsnew.ts), read as text: this job installs only the checkout's
+ * packages, so the app's TypeScript is not imported. Versions, titles and texts, in order. */
+const APP_NOTES = (() => {
+  const src = readFileSync(fileURLToPath(new URL('../../src/whatsnew.ts', import.meta.url)), 'utf8');
+  const body = src.slice(src.indexOf('export const NOTES'));
+  const str = (q: string) => q.replace(/\\(.)/g, '$1');
+  const out: Array<{ version: string; items: Array<{ title: string; text: string }> }> = [];
+  for (const m of body.matchAll(/version: '([^']+)'|title: '((?:[^'\\]|\\.)*)',\s*text: '((?:[^'\\]|\\.)*)'/g)) {
+    if (m[1]) out.push({ version: m[1], items: [] });
+    else out.at(-1)!.items.push({ title: str(m[2]!), text: str(m[3]!) });
+  }
+  return out;
+})();
 
 const KEY_ID = 'rzp_test_clokrix';
 /** Razorpay's Live keys, as the checkout runs once Razorpay has checked the website. */
@@ -593,7 +607,8 @@ describe('the website', () => {
     expect(page).toContain(`<h2>Clokrix ${APP_NOTES[0]!.version.replace(/\.0$/, '')}</h2>`);
     for (const item of APP_NOTES[0]!.items) expect(page).toContain(item.title.replace(/'/g, '&#39;'));
     // The website's copy is the app's, word for word (scripts/site-notes.mjs makes it).
-    expect(SITE_NOTES).toEqual(APP_NOTES.map((r) => ({ version: r.version, items: r.items.map((i) => ({ title: i.title, text: i.text })) })));
+    expect(APP_NOTES.length).toBeGreaterThan(30);
+    expect(SITE_NOTES).toEqual(APP_NOTES);
   });
 
   it('keeps the same strict policy on its new pages: no script, font or picture from elsewhere', async () => {
