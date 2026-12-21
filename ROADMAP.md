@@ -7518,9 +7518,10 @@ phone wheel, the lighting, and Windows settings.
       accent and Screen Recording, the menu bar and login, the Benchmark, Pro for Mac once the
       checkout is deployed, and updates after the release). A checkout test now checks Pro for
       Mac's GST split (₹12,711.86 and ₹2,288.14).
-- [ ] **The owner:** approve the legal pages (the side-by-side); then deploy the checkout from
-      3.1 (the release's Mac job checks `/download/mac`); then "release 3.1". Optional, before
-      the release: the certificate (`docs/signing.md`). The field check, at the owner's choice.
+- [x] **The owner** (2026-12-21), on the side-by-side of the legal pages: "Approved". Asked next
+      whether to deploy the website and checkout from 3.1 and then release it: "Deploy, then
+      release 3.1 (Recommended)"; and how to sign the Mac app in this release: "Ad hoc for now
+      (Recommended)". The relay is unchanged since 3.0, so it is not deployed.
 
 ## Risks
 
