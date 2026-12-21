@@ -124,6 +124,8 @@ pub fn read(like: &Setting) -> Result<Setting, ControlError> {
             adapter: adapter.clone(),
             dns: net::dns(adapter)?,
         },
+        // A Mac's own settings (3.2).
+        _ => return Err(ControlError::NotHere("a Mac's setting".into())),
     })
 }
 
@@ -164,6 +166,8 @@ fn write(s: &Setting) -> Result<(), ControlError> {
         S::Mute { device, on } => sound::set_mute(device, *on),
         S::Radio { radio, on } => radio::set(*radio, *on),
         S::Dns { adapter, dns } => net::set_dns(adapter, dns),
+        // A Mac's own settings (3.2).
+        _ => Err(ControlError::NotHere("a Mac's setting".into())),
     }
 }
 

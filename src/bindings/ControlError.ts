@@ -3,4 +3,4 @@
 /**
  * Why a change was not made.
  */
-export type ControlError = { "kind": "refused", "detail": string } | { "kind": "failed", "detail": string } | { "kind": "notKept", "detail": string } | { "kind": "notHere", "detail": string } | { "kind": "onlyInSettings", "detail": string };
+export type ControlError = { "kind": "refused", "detail": string } | { "kind": "failed", "detail": string } | { "kind": "notKept", "detail": string } | { "kind": "notHere", "detail": string } | { "kind": "onlyInSettings", "detail": string } | { "kind": "notAllowed", "detail": string };

@@ -21,6 +21,21 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.2.0',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'macOS settings, right here',
+        text: 'On a Mac, Clokrix now changes macOS’s own settings, each change listed in System with what it was and an Undo: Low Power Mode and when the display turns off and the Mac sleeps, the apps that open at login and what runs in the background, Light or Dark, each display’s resolution and the main display, each speaker’s and microphone’s volume and which is the default, Wi-Fi and DNS, and the Trash. Health shows when the Mac restarted and the updates macOS offers.',
+      },
+      {
+        icon: 'power',
+        title: 'macOS asks first',
+        text: 'What only an administrator changes, energy and DNS, comes after macOS’s own password window. Login items, Light or Dark and the Trash go through System Events and Finder, which macOS asks you about once. Brightness, Night Shift and Bluetooth open their page in System Settings. On Windows nothing changes in this update.',
+      },
+    ],
+  },
+  {
     version: '3.1.2',
     items: [
       {

@@ -10,6 +10,7 @@
   import type { BackendStatus, PowerEvent, StartupSource, SystemInfo } from '../types';
   import { scrollable } from '../scrollable';
   import Outcome from './windows/Outcome.svelte';
+  import { isMac } from '../platform';
   import { change, outcome } from '../windows-change.svelte';
 
   let sys = $state.raw<SystemInfo | null>(null);
@@ -71,6 +72,9 @@
     { id: 'sys-security', title: 'Security' },
     { id: 'sys-power-settings', title: 'Power', w: 2 },
     { id: 'sys-startup', title: 'Startup apps', w: 2 },
+    // A Mac's own (3.2): what opens at login, and macOS's appearance.
+    { id: 'sys-login', title: 'Open at Login', w: 2 },
+    { id: 'sys-look', title: 'macOS appearance' },
     { id: 'sys-changes', title: 'Changes Clokrix made', w: 2 },
     { id: 'sys-power', title: 'Power history', w: 2 },
   ];
@@ -174,7 +178,15 @@
           {/if}
         </Card>
       {:else if id === 'sys-power-settings'}
-        {#await import('./windows/PowerCard.svelte') then { default: PowerCard }}<PowerCard />{/await}
+        {#if isMac}
+          {#await import('./mac/EnergyCard.svelte') then { default: EnergyCard }}<EnergyCard />{/await}
+        {:else}
+          {#await import('./windows/PowerCard.svelte') then { default: PowerCard }}<PowerCard />{/await}
+        {/if}
+      {:else if id === 'sys-login'}
+        {#await import('./mac/LoginItemsCard.svelte') then { default: LoginItemsCard }}<LoginItemsCard />{/await}
+      {:else if id === 'sys-look'}
+        {#await import('./mac/AppearanceCard.svelte') then { default: AppearanceCard }}<AppearanceCard />{/await}
       {:else if id === 'sys-changes'}
         {#await import('./windows/ChangesMadeCard.svelte') then { default: ChangesMadeCard }}<ChangesMadeCard />{/await}
       {:else if id === 'sys-power'}

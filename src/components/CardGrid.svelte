@@ -17,21 +17,18 @@
   export const GRID = Symbol('card-grid');
   import { isMac } from '../platform';
 
-  /** Cards a Mac has no part in (3.1): Windows' settings and what only Windows reports (its
-   * security, power history and startup entries, the sound and peripheral lists). */
+  /** Cards a Mac has no part in (3.1): what only Windows reports (its security, power history
+   * and startup entries, the peripheral and sound lists). From 3.2 a Mac has its own settings in
+   * the cards Windows' use (power, displays, clean-up, network, volume, the changes list). */
   export const WINDOWS_ONLY_CARDS: ReadonlySet<string> = new Set([
     'sys-security',
-    'sys-power-settings',
     'sys-startup',
-    'sys-changes',
     'sys-power',
-    'disp-settings',
-    'stor-cleanup',
-    'net-controls',
     'dev-devices',
     'dev-sound',
-    'dev-volume',
   ]);
+  /** Cards only a Mac has (3.2): what opens at login, and macOS's appearance. */
+  export const MAC_ONLY_CARDS: ReadonlySet<string> = new Set(['sys-login', 'sys-look']);
 </script>
 
 <script lang="ts">
@@ -55,7 +52,7 @@
     arranged?: string[];
   }
   let { view, items: given, card, min, arranged = $bindable([]) }: Props = $props();
-  const items = $derived(isMac ? given.filter((i) => !WINDOWS_ONLY_CARDS.has(i.id)) : given);
+  const items = $derived(given.filter((i) => !(isMac ? WINDOWS_ONLY_CARDS : MAC_ONLY_CARDS).has(i.id)));
 
   const byId = $derived(new Map(items.map((i) => [i.id, i])));
   /** The order while a card is dragged, before it is let go. */

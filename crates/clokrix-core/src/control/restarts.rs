@@ -52,6 +52,43 @@ pub struct Restart {
     pub why: Why,
 }
 
+/// A Mac's restarts (3.2) from `last`'s boots and shutdowns (Unix seconds, any order): each
+/// boot, newest first, at most `limit`. A boot that came after a shutdown, with no other boot
+/// between, was asked for (a restart when within five minutes); one without was unexpected.
+pub fn from_boots(boots: &[i64], shutdowns: &[i64], limit: usize) -> Vec<Restart> {
+    let mut boots = boots.to_vec();
+    boots.sort_unstable();
+    boots.dedup();
+    let mut out: Vec<Restart> = boots
+        .iter()
+        .enumerate()
+        .map(|(i, &at)| {
+            let before = if i == 0 { i64::MIN } else { boots[i - 1] };
+            let shut = shutdowns
+                .iter()
+                .copied()
+                .filter(|&s| s > before && s <= at)
+                .max();
+            let why = match shut {
+                Some(s) => Why::Asked {
+                    by: String::new(),
+                    reason: String::new(),
+                    restart: at - s <= 300,
+                },
+                None => Why::Unexpected,
+            };
+            Restart { at, why }
+        })
+        .collect();
+    // The oldest boot has nothing before it to judge by.
+    if out.first().is_some_and(|r| r.why == Why::Unexpected) {
+        out.remove(0);
+    }
+    out.reverse();
+    out.truncate(limit);
+    out
+}
+
 /// One event, as `EvtRender` gives it, if it is one of [`QUERY`]'s.
 pub fn classify(xml: &str) -> Option<Restart> {
     let provider = attr(xml, "Provider", "Name")?;
@@ -175,6 +212,30 @@ pub fn explain(code: u32) -> (&'static str, &'static str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_macs_boots_and_shutdowns() {
+        // Constructed: a restart, a crash, and a shutdown overnight.
+        let boots = [1_000, 5_000, 9_000, 50_000];
+        let shutdowns = [4_900, 20_000];
+        let r = from_boots(&boots, &shutdowns, 10);
+        let got: Vec<_> = r.iter().map(|r| (r.at, r.why.clone())).collect();
+        let asked = |restart| Why::Asked {
+            by: String::new(),
+            reason: String::new(),
+            restart,
+        };
+        assert_eq!(
+            got,
+            vec![
+                (50_000, asked(false)),
+                (9_000, Why::Unexpected),
+                (5_000, asked(true)),
+            ]
+        );
+        assert_eq!(from_boots(&boots, &shutdowns, 1).len(), 1);
+        assert!(from_boots(&[], &[], 5).is_empty());
+    }
+
     use super::*;
 
     fn ev(provider: &str, id: u32, at: &str, data: &[(&str, &str)]) -> String {

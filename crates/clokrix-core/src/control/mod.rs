@@ -21,6 +21,9 @@ pub mod words;
 #[cfg(windows)]
 pub mod win;
 
+#[cfg(target_os = "macos")]
+pub mod mac;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -144,6 +147,9 @@ pub struct SoundDevice {
     pub default: bool,
     pub volume: u8,
     pub muted: bool,
+    /// Its volume is set on the device itself (3.2: some of a Mac's digital outputs).
+    #[serde(default)]
+    pub fixed: bool,
 }
 
 /// A radio and whether it is on.
@@ -246,6 +252,154 @@ pub struct Cleanup {
     pub windows_temp: Option<storage::Tally>,
 }
 
+/// What a Mac's energy setting changes (3.2), by its name in `pmset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MacEnergy {
+    /// Low Power Mode: 1 on, 0 off.
+    LowPower,
+    /// Where a Mac has High Power too: 0 Automatic, 1 Low Power, 2 High Power.
+    PowerMode,
+    /// Minutes until the display turns off; 0 is never.
+    DisplaySleep,
+    /// Minutes until the Mac sleeps; 0 is never.
+    Sleep,
+    /// Wake for network access: 1 on, 0 off.
+    WakeForNetwork,
+}
+
+impl MacEnergy {
+    pub fn key(self) -> &'static str {
+        match self {
+            MacEnergy::LowPower => "lowpowermode",
+            MacEnergy::PowerMode => "powermode",
+            MacEnergy::DisplaySleep => "displaysleep",
+            MacEnergy::Sleep => "sleep",
+            MacEnergy::WakeForNetwork => "womp",
+        }
+    }
+
+    /// The largest value it takes (`pmset` takes up to 3 hours, as System Settings offers).
+    pub fn max(self) -> u32 {
+        match self {
+            MacEnergy::LowPower | MacEnergy::WakeForNetwork => 1,
+            MacEnergy::PowerMode => 2,
+            MacEnergy::DisplaySleep | MacEnergy::Sleep => 180,
+        }
+    }
+}
+
+/// A power source's energy settings on a Mac, as the Battery card shows them; `None` where
+/// this Mac has no such setting.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacEnergySource {
+    pub on: Option<PowerSource>,
+    pub low_power: Option<bool>,
+    pub power_mode: Option<u32>,
+    pub display_sleep: Option<u32>,
+    pub sleep: Option<u32>,
+    pub wake_for_network: Option<bool>,
+}
+
+/// An app that opens at login.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacLoginItem {
+    pub path: String,
+    pub name: String,
+    pub hidden: bool,
+}
+
+/// A launch agent: what macOS's Login Items calls "Allow in the Background".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacAgent {
+    pub label: String,
+    pub program: Option<String>,
+    /// Installed for every user (`/Library/LaunchAgents`); turned on or off here for you.
+    pub for_all: bool,
+    pub on: bool,
+}
+
+/// What starts when you log in to a Mac.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacStartup {
+    pub items: Vec<MacLoginItem>,
+    /// Why the login items are not listed: macOS has not let Clokrix ask System Events.
+    pub items_error: Option<ControlError>,
+    pub agents: Vec<MacAgent>,
+}
+
+/// macOS's appearance: Light, Dark, or Auto (it changes through the day).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MacLook {
+    Light,
+    Dark,
+    Auto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacAppearance {
+    pub look: MacLook,
+    /// What it shows now.
+    pub dark: bool,
+}
+
+/// What can be cleared on a Mac.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacCleanup {
+    /// Items in the Trash, as Finder counts them; `None` until macOS lets Clokrix ask Finder.
+    #[ts(type = "number | null")]
+    pub trash_items: Option<u64>,
+    pub trash_error: Option<ControlError>,
+    /// Your temporary files a week old or more.
+    pub temp: storage::Tally,
+}
+
+/// An update Software Update offers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacUpdate {
+    pub title: String,
+    pub version: Option<String>,
+    pub size_mb: Option<f64>,
+    pub recommended: bool,
+    /// Installing it restarts the Mac.
+    pub restart: bool,
+}
+
+/// A Mac's display, as its settings name it: `cg` and its CoreGraphics number.
+pub fn mac_display(display: &str) -> Option<u32> {
+    display.strip_prefix("cg")?.parse().ok()
+}
+
+/// The modes a Mac's display offers, as the Display settings card lists them (rates rounded;
+/// a built-in screen's modes may have none, 0).
+pub fn mac_modes(modes: &[clokrix_mac::displays::Mode]) -> Vec<DisplayMode> {
+    clokrix_mac::displays::offered(modes)
+        .iter()
+        .map(|m| DisplayMode {
+            width: m.width,
+            height: m.height,
+            hz: m.hz.round() as u32,
+        })
+        .collect()
+}
+
 /// One Windows setting, and the value to give it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -336,6 +490,30 @@ pub enum Setting {
         radio: RadioKind,
         on: bool,
     },
+    /// A Mac's energy setting for a power source (3.2; System Settings → Battery or Energy).
+    MacEnergy {
+        what: MacEnergy,
+        on: PowerSource,
+        value: u32,
+    },
+    /// macOS's appearance: Dark, or Light (3.2).
+    Appearance {
+        dark: bool,
+    },
+    /// An app that opens at login on a Mac, by its full path (3.2).
+    LoginItem {
+        path: String,
+        on: bool,
+    },
+    /// A launch agent on a Mac, for you, by its label (3.2).
+    LaunchAgent {
+        label: String,
+        on: bool,
+    },
+    /// macOS's default speaker or microphone (3.2), by the id the sound list gives it.
+    DefaultSound {
+        device: String,
+    },
 }
 
 impl Setting {
@@ -347,6 +525,12 @@ impl Setting {
             Setting::StartupApp { id, .. } => startup_for_all(id),
             _ => false,
         }
+    }
+
+    /// Changes macOS takes only from an administrator: made after macOS's password window.
+    pub fn asks_password(&self) -> bool {
+        matches!(self, Setting::MacEnergy { .. })
+            || (matches!(self, Setting::Dns { adapter, .. } if !is_guid(adapter)))
     }
 
     /// The same setting (what it applies to) without the value, for comparing two of them.
@@ -369,6 +553,14 @@ impl Setting {
             Setting::Volume { device, .. } => format!("volume:{device}"),
             Setting::Mute { device, .. } => format!("mute:{device}"),
             Setting::Radio { radio, .. } => format!("radio:{radio:?}"),
+            Setting::MacEnergy { what, on, .. } => format!("macEnergy:{what:?}:{on:?}"),
+            Setting::Appearance { .. } => "appearance".into(),
+            Setting::LoginItem { path, .. } => format!("loginItem:{path}"),
+            Setting::LaunchAgent { label, .. } => format!("launchAgent:{label}"),
+            Setting::DefaultSound { device } => {
+                let dir = device.split(':').next().unwrap_or("");
+                format!("defaultSound:{dir}")
+            }
         }
     }
 
@@ -381,19 +573,49 @@ impl Setting {
             }
             Setting::PowerPlan { plan } if !is_guid(plan) => refuse("not a power plan"),
             Setting::Dns { adapter, dns } => {
-                if !is_guid(adapter) {
+                // Windows names an adapter by its GUID, a Mac a network service by its name.
+                if !is_guid(adapter) && !clokrix_mac::prefs::valid_service(adapter) {
                     return refuse("not a network adapter");
                 }
                 dns.check()
             }
+            Setting::MacEnergy { what, value, .. } if *value > what.max() => {
+                refuse("not a value macOS takes")
+            }
+            Setting::LoginItem { path, .. } if !clokrix_mac::prefs::valid_app_path(path) => {
+                refuse("not an app's full path")
+            }
+            Setting::LaunchAgent { label, .. } if !clokrix_mac::prefs::valid_label(label) => {
+                refuse("not a launch agent")
+            }
+            Setting::DefaultSound { device } | Setting::Volume { device, .. }
+                if device.starts_with("out:") || device.starts_with("in:") =>
+            {
+                if clokrix_mac::sound::split_id(device).is_none() {
+                    return refuse("not a sound device");
+                }
+                match self {
+                    Setting::Volume { percent, .. } if *percent > 100 => refuse("0 to 100"),
+                    _ => Ok(()),
+                }
+            }
+            Setting::DefaultSound { .. } => refuse("not a sound device"),
             Setting::Brightness { percent, .. } | Setting::Volume { percent, .. }
                 if *percent > 100 =>
             {
                 refuse("0 to 100")
             }
             Setting::DisplayMode {
-                width, height, hz, ..
-            } if *width < 640 || *height < 480 || *hz == 0 || *hz > 1000 => {
+                display,
+                width,
+                height,
+                hz,
+            } if *width < 640
+                || *height < 480
+                || *hz > 1000
+                // A Mac's built-in screen gives its modes no rate (0); a monitor always has one.
+                || (*hz == 0 && mac_display(display).is_none()) =>
+            {
                 refuse("not a display mode")
             }
             Setting::GameGraphics { exe, .. } if !is_exe_path(exe) => {
@@ -483,6 +705,8 @@ pub enum ControlError {
     NotHere(String),
     /// Only through Windows Settings (the page to open).
     OnlyInSettings(String),
+    /// macOS asks for permission first (3.2): the System Settings page that gives it.
+    NotAllowed(String),
 }
 
 impl std::fmt::Display for ControlError {
@@ -493,6 +717,7 @@ impl std::fmt::Display for ControlError {
             ControlError::NotKept(s) => write!(f, "Windows did not keep it: {s}"),
             ControlError::NotHere(s) => write!(f, "not on this PC: {s}"),
             ControlError::OnlyInSettings(s) => write!(f, "only in Windows Settings ({s})"),
+            ControlError::NotAllowed(s) => write!(f, "macOS asks for permission first ({s})"),
         }
     }
 }
@@ -677,6 +902,78 @@ mod tests {
             names,
             vec![("Home", true), ("Next door", false), ("Cafe", false)]
         );
+    }
+
+    #[test]
+    fn a_macs_settings_are_checked_too() {
+        let e = |what, value| Setting::MacEnergy {
+            what,
+            on: PowerSource::Dc,
+            value,
+        };
+        assert!(e(MacEnergy::DisplaySleep, 180).check().is_ok());
+        assert!(e(MacEnergy::DisplaySleep, 181).check().is_err());
+        assert!(e(MacEnergy::LowPower, 2).check().is_err());
+        assert!(e(MacEnergy::PowerMode, 2).check().is_ok());
+        assert!(e(MacEnergy::Sleep, 0).asks_password());
+        let dns = |adapter: &str| Setting::Dns {
+            adapter: adapter.into(),
+            dns: DnsChoice::Cloudflare,
+        };
+        assert!(dns("Wi-Fi").check().is_ok() && dns("Wi-Fi").asks_password());
+        assert!(dns("Wi-Fi\n-x").check().is_err());
+        assert!(!dns("381b4222-f694-41f0-9685-ff5bb260df2e").asks_password());
+        assert!(Setting::LoginItem {
+            path: "/Applications/Discord.app".into(),
+            on: false
+        }
+        .check()
+        .is_ok());
+        assert!(Setting::LoginItem {
+            path: "Discord.app".into(),
+            on: false
+        }
+        .check()
+        .is_err());
+        assert!(Setting::LaunchAgent {
+            label: "com.google.keystone.agent".into(),
+            on: false
+        }
+        .check()
+        .is_ok());
+        assert!(Setting::LaunchAgent {
+            label: "../x".into(),
+            on: false
+        }
+        .check()
+        .is_err());
+        let snd = |device: &str| Setting::DefaultSound {
+            device: device.into(),
+        };
+        assert!(snd("out:BuiltInSpeakerDevice").check().is_ok());
+        assert!(snd("speaker").check().is_err());
+        assert_eq!(
+            snd("out:A").key(),
+            snd("out:B").key(),
+            "one default per direction"
+        );
+        assert_ne!(snd("out:A").key(), snd("in:A").key());
+        assert!(Setting::Volume {
+            device: "out:A".into(),
+            percent: 101
+        }
+        .check()
+        .is_err());
+        let mode = |display: &str, hz| Setting::DisplayMode {
+            display: display.into(),
+            width: 1512,
+            height: 982,
+            hz,
+        };
+        assert!(mode("cg1", 0).check().is_ok());
+        assert!(mode(r"\\.\DISPLAY1", 0).check().is_err());
+        assert_eq!(mac_display("cg69733382"), Some(69_733_382));
+        assert_eq!(mac_display("DISPLAY1"), None);
     }
 
     #[test]

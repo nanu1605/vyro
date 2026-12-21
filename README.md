@@ -12,8 +12,9 @@ and alerts, with direct sensor access (no third-party monitoring app or library)
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 3.1.2. New in 3.1: [Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple
-silicon and macOS 14 or later, with Pro for Mac as a licence of its own. New in 3.0: [a new look
+**Status:** 3.2.0. New in 3.2: macOS's own settings from Clokrix, each with an Undo. New in 3.1:
+[Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple silicon and macOS 14 or later, with Pro
+for Mac as a licence of its own. New in 3.0: [a new look
 made of glass](#looks-layouts-and-your-pc), always on, with the apps behind showing through as
 much as you choose and any accent colour on a circle, Windows' own or the one glowing in the
 window behind; a selection that slides and stretches like glass; Settings' windows a part at a
@@ -121,8 +122,20 @@ without administrator rights, in the app itself (no sensor service):
   turns solid when Accessibility asks for less transparency; the accent can be any colour,
   macOS's, or the colour behind the window (ScreenCaptureKit, with Screen Recording).
 - **It can't have:** GPU tuning and fan control (macOS keeps them to itself; fan speeds are
-  read), game frame rates and the overlay (macOS gives other apps none), the phone wheel,
-  RGB lighting, or Windows' settings; Clokrix changes none of macOS's in 3.1.
+  read), game frame rates and the overlay (macOS gives other apps none), the phone wheel, or
+  RGB lighting.
+- **macOS's settings** (3.2), each change listed with an Undo, as Windows' are:
+  - Low Power Mode and the display and sleep times, and the apps that open at login and your
+    launch agents.
+  - Light or Dark, each display's resolution and the main display.
+  - Each speaker's and microphone's volume and the default one.
+  - Wi-Fi, DNS and the DNS cache, the Trash and temporary files.
+  - Health shows when the Mac restarted and the updates macOS offers.
+
+  What only an administrator changes (energy, DNS) comes after macOS's password window. Login
+  items, Light or Dark and the Trash go through System Events and Finder, which macOS asks about
+  once. Brightness, Night Shift and Bluetooth open their System Settings page. How each is made:
+  [`docs/control-safety.md`](docs/control-safety.md#a-macs-settings-from-clokrix-32).
 - **It lives in the menu bar**, and Settings → Start at login adds a launch agent
   (`~/Library/LaunchAgents/app.clokrix.monitor.plist`) that opens it there.
 - **The first open:** it is not notarised (no Apple Developer account), so macOS asks once: System

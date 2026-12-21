@@ -57,6 +57,48 @@ impl Display {
     }
 }
 
+/// The modes to offer: one per size in points and refresh rate (rounded to whole hertz),
+/// largest first, at least 640 × 480. Where a size comes both scaled for Retina and not, the
+/// Retina one stands for it, as System Settings shows.
+pub fn offered(modes: &[Mode]) -> Vec<Mode> {
+    let mut out: Vec<Mode> = Vec::new();
+    for m in modes.iter().filter(|m| m.width >= 640 && m.height >= 480) {
+        let key = |x: &Mode| (x.width, x.height, x.hz.round() as u32);
+        match out.iter_mut().find(|o| key(o) == key(m)) {
+            Some(o) if m.hidpi() && !o.hidpi() => *o = *m,
+            Some(_) => {}
+            None => out.push(*m),
+        }
+    }
+    out.sort_by(|a, b| {
+        (b.width, b.height, b.hz.round() as u32).cmp(&(a.width, a.height, a.hz.round() as u32))
+    });
+    out
+}
+
+/// Which of `modes` to set for a size in points and a refresh rate: the same size, the rate
+/// within half a hertz, the Retina one first.
+pub fn pick(modes: &[Mode], width: u32, height: u32, hz: u32) -> Option<usize> {
+    let fits =
+        |m: &Mode| m.width == width && m.height == height && (m.hz - f64::from(hz)).abs() < 0.5;
+    modes
+        .iter()
+        .position(|m| fits(m) && m.hidpi())
+        .or_else(|| modes.iter().position(fits))
+}
+
+/// Origins that make `main` the main display: every display moved by the same amount, so the
+/// arrangement keeps its shape and `main` sits at (0, 0). `displays` is (id, x, y).
+pub fn origins_for_main(displays: &[(u32, i32, i32)], main: u32) -> Option<Vec<(u32, i32, i32)>> {
+    let &(_, mx, my) = displays.iter().find(|(id, _, _)| *id == main)?;
+    Some(
+        displays
+            .iter()
+            .map(|&(id, x, y)| (id, x - mx, y - my))
+            .collect(),
+    )
+}
+
 /// The EDID's three-letter manufacturer id from CoreGraphics' vendor number (`GSM` for LG,
 /// `APP` for Apple); `None` for 0 or a number that isn't three letters.
 pub fn pnp_id(vendor: u32) -> Option<String> {
@@ -88,6 +130,41 @@ mod tests {
             hz: 60.0,
             native: false,
         }
+    }
+
+    #[test]
+    fn modes_offered_once_retina_first() {
+        let m = |w, h, pw, ph, hz| Mode {
+            hz,
+            ..mode(w, h, pw, ph)
+        };
+        let all = [
+            m(1920, 1080, 1920, 1080, 60.0),
+            m(1920, 1080, 3840, 2160, 60.0),
+            m(1920, 1080, 3840, 2160, 59.94),
+            m(2560, 1440, 2560, 1440, 144.0),
+            m(800, 400, 800, 400, 60.0),
+        ];
+        let o = offered(&all);
+        let sizes: Vec<_> = o.iter().map(|m| (m.width, m.pixel_width, m.hz)).collect();
+        // 59.94 and 60 are one rate; the Retina 1920 × 1080 stands for both.
+        assert_eq!(sizes, vec![(2560, 2560, 144.0), (1920, 3840, 60.0)]);
+        assert_eq!(pick(&all, 1920, 1080, 60), Some(1));
+        assert_eq!(pick(&all, 2560, 1440, 144), Some(3));
+        assert_eq!(pick(&all, 2560, 1440, 60), None);
+        // A built-in screen whose modes have no rate: 0 picks them.
+        let built_in = [m(1512, 982, 3024, 1964, 0.0)];
+        assert_eq!(pick(&built_in, 1512, 982, 0), Some(0));
+    }
+
+    #[test]
+    fn a_new_main_display_keeps_the_arrangement() {
+        let d = [(1, 0, 0), (2, 1512, -200), (3, -1920, 0)];
+        assert_eq!(
+            origins_for_main(&d, 2),
+            Some(vec![(1, -1512, 200), (2, 0, 0), (3, -3432, 200)])
+        );
+        assert_eq!(origins_for_main(&d, 9), None);
     }
 
     #[test]

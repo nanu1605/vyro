@@ -2,6 +2,7 @@
 //! types; none writes, and none needs administrator rights.
 
 pub mod appearance;
+pub mod audio;
 pub mod behind;
 mod cf;
 pub mod disks;
@@ -13,6 +14,7 @@ pub mod metal;
 pub mod net;
 pub mod netinfo;
 pub mod procs;
+pub mod settings;
 pub mod smc;
 pub mod volumes;
 
@@ -147,6 +149,47 @@ mod live {
         println!("default route: {:?}", netinfo::default_route());
         println!("DNS: {:?}", netinfo::dns());
         println!("Wi-Fi: {:?}", netinfo::wifi());
+        // 3.2: what the settings cards read. Nothing that asks System Events, Finder or the
+        // password window runs here: no one is at GitHub's Mac to answer.
+        let pm = settings::pmset();
+        println!("energy: {pm:?}");
+        assert!(
+            pm.has(crate::prefs::Source::Ac) || pm.has(crate::prefs::Source::Battery),
+            "pmset gives a power source's settings"
+        );
+        let services = settings::services();
+        println!("network services: {services:?}");
+        for s in services.iter().filter(|s| s.enabled) {
+            println!("  {}: DNS {:?}", s.name, settings::dns_servers(&s.name));
+        }
+        println!("launch agents: {:?}", settings::agents());
+        println!("appearance: {:?}", settings::look());
+        println!("Wi-Fi power: {:?}", settings::wifi_power());
+        println!("Bluetooth: {:?}", settings::bluetooth_on());
+        println!("boots and shutdowns: {:?}", settings::boots_and_shutdowns());
+        let ports = audio::ports();
+        println!("sound: {ports:?}");
+        // Harmless writes: a volume to what it is, a display to the mode it has.
+        if let Some(p) = ports.iter().find(|p| p.volume.is_some()) {
+            println!(
+                "{} to {:?}%: {:?}",
+                p.id,
+                p.volume,
+                audio::set_volume(&p.id, p.volume.unwrap_or(0))
+            );
+        }
+        if let Some(d) = shown.iter().find(|d| d.main) {
+            if let Some(m) = d.mode {
+                println!(
+                    "display {} to its own mode {} × {} at {} Hz: {:?}",
+                    d.id,
+                    m.width,
+                    m.height,
+                    m.hz.round(),
+                    displays::set_mode(d.id, m.width, m.height, m.hz.round() as u32)
+                );
+            }
+        }
         println!(
             "platform uuid present: {}",
             iokit::platform()

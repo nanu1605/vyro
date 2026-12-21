@@ -1,9 +1,10 @@
 <script lang="ts">
-  // "Changes Clokrix made" (3.0, System tab): every Windows setting Clokrix changed, newest first,
-  // with Undo on the latest of each; and what it did that cannot be undone, on record too.
+  // "Changes Clokrix made" (3.0, System tab): every Windows setting Clokrix changed (from 3.2 a
+  // Mac's too), newest first, with Undo on the latest of each; and what it did that cannot be
+  // undone, on record too.
   import Card from '../Card.svelte';
   import Outcome from './Outcome.svelte';
-  import { changesMade, undoChange, type ChangeList } from '../../controls';
+  import { changesMade, OS, undoChange, type ChangeList } from '../../controls';
   import { attempt, changes, outcome } from '../../windows-change.svelte';
   import { fmtDateTime } from '../../format';
 
@@ -27,7 +28,7 @@
 
 <Card title="Changes Clokrix made" id="sys-changes" subtitle={list?.changes.length ? `${list.changes.length}` : 'None yet'}>
   {#if !list || list.changes.length === 0}
-    <p class="muted">Windows settings you change from Clokrix are listed here, each with an Undo.</p>
+    <p class="muted">{OS} settings you change from Clokrix are listed here, each with an Undo.</p>
   {:else}
     <ol class="changes">
       {#each shown as c (c.id)}

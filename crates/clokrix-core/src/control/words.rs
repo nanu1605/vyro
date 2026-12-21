@@ -2,7 +2,8 @@
 //! what the page calls the thing changed (a speaker, a display, a game), where it has one.
 
 use super::{
-    Button, ButtonAction, DnsChoice, GpuChoice, PowerMode, PowerSource, RadioKind, Setting, Timeout,
+    Button, ButtonAction, DnsChoice, GpuChoice, MacEnergy, PowerMode, PowerSource, RadioKind,
+    Setting, Timeout,
 };
 
 fn on_off(on: bool) -> &'static str {
@@ -66,7 +67,19 @@ fn dns(d: &DnsChoice) -> String {
 
 /// `\\.\DISPLAY2` as "Display 2".
 fn display(d: &str) -> String {
+    // A Mac's display goes by a number of CoreGraphics': the page names it instead.
+    if super::mac_display(d).is_some() {
+        return "The display".into();
+    }
     d.trim_start_matches(r"\\.\").replace("DISPLAY", "Display ")
+}
+
+/// A power source in a Mac's words.
+fn mac_source(on: PowerSource) -> &'static str {
+    match on {
+        PowerSource::Ac => "on the power adapter",
+        PowerSource::Dc => "on battery",
+    }
 }
 
 pub fn describe(s: &Setting, name: Option<&str>) -> String {
@@ -147,12 +160,108 @@ pub fn describe(s: &Setting, name: Option<&str>) -> String {
             };
             format!("{r} {}", on_off(*on))
         }
+        Setting::MacEnergy { what, on, value } => {
+            let v = *value;
+            let says = match what {
+                MacEnergy::LowPower => format!("Low Power Mode {}", on_off(v == 1)),
+                MacEnergy::PowerMode => format!(
+                    "Energy mode: {}",
+                    match v {
+                        1 => "Low Power",
+                        2 => "High Power",
+                        _ => "Automatic",
+                    }
+                ),
+                MacEnergy::DisplaySleep => format!("Turn the display off after: {}", minutes(v)),
+                MacEnergy::Sleep => format!("Sleep after: {}", minutes(v)),
+                MacEnergy::WakeForNetwork => format!("Wake for network access {}", on_off(v == 1)),
+            };
+            format!("{says} ({})", mac_source(*on))
+        }
+        Setting::Appearance { dark } => {
+            format!("macOS appearance: {}", if *dark { "Dark" } else { "Light" })
+        }
+        Setting::LoginItem { path, on } => format!(
+            "{} {} at login",
+            of(clokrix_mac::prefs::app_name(path)),
+            if *on { "opens" } else { "no longer opens" }
+        ),
+        Setting::LaunchAgent { label, on } => format!(
+            "{} {} in the background",
+            of(label.clone()),
+            if *on { "runs" } else { "no longer runs" }
+        ),
+        Setting::DefaultSound { device } => {
+            let what = if device.starts_with("in:") {
+                "Default microphone"
+            } else {
+                "Default speaker"
+            };
+            format!("{what}: {}", of(device.clone()))
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_macs_changes_in_words() {
+        assert_eq!(
+            describe(
+                &Setting::MacEnergy {
+                    what: MacEnergy::DisplaySleep,
+                    on: PowerSource::Dc,
+                    value: 5
+                },
+                None
+            ),
+            "Turn the display off after: 5 min (on battery)"
+        );
+        assert_eq!(
+            describe(
+                &Setting::MacEnergy {
+                    what: MacEnergy::LowPower,
+                    on: PowerSource::Ac,
+                    value: 1
+                },
+                None
+            ),
+            "Low Power Mode on (on the power adapter)"
+        );
+        assert_eq!(
+            describe(
+                &Setting::LoginItem {
+                    path: "/Applications/Discord.app".into(),
+                    on: false
+                },
+                None
+            ),
+            "Discord no longer opens at login"
+        );
+        assert_eq!(
+            describe(
+                &Setting::DisplayMode {
+                    display: "cg1".into(),
+                    width: 1512,
+                    height: 982,
+                    hz: 120
+                },
+                Some("Built-in Retina Display")
+            ),
+            "Built-in Retina Display: 1512 × 982 at 120 Hz"
+        );
+        assert_eq!(
+            describe(
+                &Setting::DefaultSound {
+                    device: "in:X".into()
+                },
+                Some("AirPods")
+            ),
+            "Default microphone: AirPods"
+        );
+    }
 
     #[test]
     fn changes_in_words() {

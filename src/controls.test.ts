@@ -22,4 +22,10 @@ describe('Windows settings words', () => {
     expect(settingsPageOf({ kind: 'onlyInSettings', detail: 'ms-settings:powersleep' })).toBe('ms-settings:powersleep');
     expect(settingsPageOf({ kind: 'failed', detail: 'x' })).toBeNull();
   });
+
+  it("points a Mac's permission refusal at System Settings' Automation page (3.2)", () => {
+    const page = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation';
+    expect(settingsPageOf({ kind: 'notAllowed', detail: page })).toBe(page);
+    expect(errorWords({ kind: 'notAllowed', detail: page })).toContain('Privacy & Security → Automation');
+  });
 });

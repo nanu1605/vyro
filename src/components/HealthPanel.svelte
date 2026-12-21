@@ -104,12 +104,13 @@
       fail: subs.filter((s) => s.status === 'fail').length,
     };
   });
-  // Restarts and updates read Windows' own logs: not on a Mac (3.1).
+  // Restarts and updates: Windows' own logs, or on a Mac (3.2) what `last` kept and the updates
+  // Software Update offers.
   const PARTS: Array<{ id: HealthPart; label: string }> = [
     { id: 'events', label: 'Recent events' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'alerts', label: 'Alerts' },
-    ...(isMac ? [] : [{ id: 'windows' as const, label: 'Restarts and updates' }]),
+    { id: 'windows', label: 'Restarts and updates' },
   ];
   function partKey(e: KeyboardEvent): void {
     const i = PARTS.findIndex((p) => p.id === healthPart.shown);
@@ -193,7 +194,11 @@
     {:else if healthPart.shown === 'alerts'}
       <div class="panel"><AlertsPanel {snap} {active} /></div>
     {:else if healthPart.shown === 'windows'}
-      <div class="panel">{#await import('./windows/RestartsCard.svelte') then { default: RestartsCard }}<RestartsCard />{/await}</div>
+      {#if isMac}
+        <div class="panel">{#await import('./mac/RestartsCard.svelte') then { default: MacRestartsCard }}<MacRestartsCard />{/await}</div>
+      {:else}
+        <div class="panel">{#await import('./windows/RestartsCard.svelte') then { default: RestartsCard }}<RestartsCard />{/await}</div>
+      {/if}
     {:else}
       <div class="panel events-card">
         <h2 class="events-title" id="events-title">Recent events</h2>

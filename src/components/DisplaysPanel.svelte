@@ -7,6 +7,7 @@
   import { fmt, NA } from '../format';
   import { getDisplays, onDisplaysChanged } from '../ipc';
   import type { DisplayInfo } from '../types';
+  import { isMac } from '../platform';
 
   let displays = $state.raw<DisplayInfo[] | null>(null);
   let error = $state<string | null>(null);
@@ -107,7 +108,8 @@
     {#snippet card(id)}
       {#if id === 'disp-settings'}
         {#await import('./windows/DisplaySettingsCard.svelte') then { default: DisplaySettingsCard }}
-          <DisplaySettingsCard names={Object.fromEntries(shown.filter((d) => d.gdiName).map((d) => [d.gdiName!, d.name]))} />
+          <!-- Windows' settings name a display by its GDI name, a Mac's by the list's own id (3.2). -->
+          <DisplaySettingsCard names={Object.fromEntries(shown.filter((d) => isMac || d.gdiName).map((d) => [isMac ? d.id : d.gdiName!, d.name]))} />
         {/await}
       {:else if id === 'disp-arrangement'}
         <Card title="Arrangement" id="disp-arrangement" subtitle="{shown.length} display{shown.length === 1 ? '' : 's'}">

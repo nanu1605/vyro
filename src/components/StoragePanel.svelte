@@ -9,6 +9,7 @@
   import { getDrives } from '../ipc';
   import type { DriveInfo, Status, StorageSnapshot } from '../types';
   import { scrollable } from '../scrollable';
+  import { isMac } from '../platform';
 
   interface Props {
     /** Live readings from the `sensors` event, matched to drives by id. */
@@ -118,7 +119,12 @@
       {@const d = all.find((x) => `drive:${x.id}` === id)}
       {#if id === 'stor-cleanup'}
         {#await import('./windows/CleanupCard.svelte') then { default: CleanupCard }}
-          <CleanupCard roots={roots.length ? roots : undefined} />
+          {#if isMac}
+            <!-- A Mac's biggest folders (3.2): in your home folder, or Applications. -->
+            <CleanupCard roots={['~', '/Applications']} rootNames={{ '~': 'your home folder', '/Applications': 'Applications' }} />
+          {:else}
+            <CleanupCard roots={roots.length ? roots : undefined} />
+          {/if}
         {/await}
       {:else if d}
         {@const s = byId.get(d.id)}

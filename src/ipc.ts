@@ -671,7 +671,10 @@ export async function getSystemInfo(): Promise<SystemInfo> {
 }
 
 export async function getDisplays(): Promise<DisplayInfo[]> {
-  if (!inTauri) return (await import('./sample-displays')).sampleDisplays;
+  if (!inTauri) {
+    const { sampleDisplays, sampleMacDisplays } = await import('./sample-displays');
+    return isMac ? sampleMacDisplays : sampleDisplays;
+  }
   return invoke<DisplayInfo[]>('get_displays');
 }
 

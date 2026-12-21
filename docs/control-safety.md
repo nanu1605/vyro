@@ -224,3 +224,53 @@ Night light, the default sound device, Do not disturb and Airplane mode.
 `control::storage` (only week-old files, links not followed, sizes), `control::restarts`,
 `control::battery`, `control::words`; on Windows in CI, `control::win::tests` read every
 setting and change none.
+
+## A Mac's settings from Clokrix (3.2)
+
+The owner (2026-12-21): "add macOS settings to Clokrix". Asked how to make what only an
+administrator changes, and whether to use System Events and Finder, the owner chose "macOS password
+prompt (Recommended)" and "Include them (Recommended)".
+
+As on Windows, every change is checked before anything runs (`Setting::check`), read as it was,
+written, read back, and kept in "Changes Clokrix made" with what undoes it. Nothing here changes
+from the phone. The Mac has no service. What macOS takes only from an administrator comes after
+macOS's own password window: `osascript` runs a fixed script (`clokrix_mac::admin::ADMIN_SCRIPT`)
+that hands one shell line to `do shell script … with administrator privileges`.
+- The line holds only fixed tools by their full paths (`/usr/bin/pmset`, `/usr/sbin/networksetup`,
+  `/usr/bin/dscacheutil`, `/usr/bin/killall`).
+- Their arguments are checked first and each is single-quoted for the shell.
+- The line reaches the script as an argument (`argv`), never spliced into its text.
+- Cancelling the window is "Not changed".
+
+| Setting | How it is changed | Asks first | Read back from |
+|---|---|---|---|
+| Low Power Mode, energy mode, display off, sleep, Wake for network access | `pmset -b` or `-c` with the setting's own name; only one `pmset -g custom` lists for that source; minutes up to 3 hours | the password window | `pmset -g custom` |
+| DNS | `networksetup -setdnsservers`, a service from `-listnetworkserviceorder` only, one or two IP addresses or `Empty` | the password window | `networksetup -getdnsservers` |
+| Flush DNS | `dscacheutil -flushcache`, then `killall -HUP mDNSResponder`, as Apple's support article says | the password window | the exit code |
+| Display mode | CoreGraphics `CGConfigureDisplayWithDisplayMode`, a mode the display lists (Retina first), kept permanently | No | `CGDisplayCopyDisplayMode` |
+| Main display | `CGConfigureDisplayOrigin`: every display moved by the same amount, the new one at (0, 0) | No | `CGDisplayIsMain` |
+| Volume, mute, default device | CoreAudio's `kAudioDevicePropertyVolumeScalar` (the main element, else channels 1 and 2), `kAudioDevicePropertyMute`, the system's default output or input | No | the same properties |
+| Wi-Fi on or off | CoreWLAN `setPower:error:` | Only if an administrator set Wi-Fi to need one | `powerOn` |
+| Launch agents | `launchctl enable` or `disable gui/<you>/<label>`, a label found in `~/Library/LaunchAgents` or `/Library/LaunchAgents` only; from your next login | No | `launchctl print-disabled` |
+| Login items | System Events: `delete` the item for that app, or `make login item` with its path (the Undo) | macOS asks once to let Clokrix control System Events; Clokrix asks only when you show them | System Events' list |
+| Light or Dark | System Events' `appearance preferences` | as above | `defaults read -g AppleInterfaceStyle` |
+| The Trash | Finder's `empty trash` (the page asks first); its count from Finder | macOS asks once to let Clokrix control Finder; Clokrix asks only when you count it | Finder's count |
+| Temporary files | files a week old or more in your `$TMPDIR` (`control::storage`, as on Windows) | No | a count again |
+
+Read only, with nothing changed:
+- restarts from `last reboot` and `last shutdown` (`control::restarts::from_boots`);
+- updates from `softwareupdate --list`;
+- Bluetooth's state from `system_profiler`.
+
+What macOS lets no other app change opens its System Settings page (`MAC_SETTINGS_PAGES` in
+`src-tauri/src/controls.rs`, the only pages it opens): brightness, Night Shift, True Tone, HDR,
+Bluetooth on or off, and choosing a Wi-Fi network, whose names need Location access.
+
+**Tests**:
+- Linux runs the parsers on answers in each command's own layout, the quoting, the scripts taking
+  values only as `argv`, the checks and the words: `clokrix_mac::prefs`, `admin`, `sound`,
+  `displays`, and `control::tests`, `control::words`, `control::restarts`.
+- On GitHub's Mac (CI), `control::mac::this_mac` reads every card, and the live test prints them.
+  It also sets a volume to what it is and the display to its own mode. Nothing there asks System
+  Events, Finder or the password window: no one is at GitHub's Mac to answer.
+- The rest is the owner's field check on a MacBook (`docs/field-check-3.2.md`).

@@ -1,12 +1,15 @@
 <script lang="ts">
   // Wi-Fi, Bluetooth and DNS (3.0, Network tab): the radios on and off, the Wi-Fi networks in
   // range (a saved one joined from here), each adapter's DNS servers (through the service), and
-  // flushing Windows' DNS cache. Airplane mode only Windows changes.
+  // flushing Windows' DNS cache. Airplane mode only Windows changes. On a Mac (3.2): Wi-Fi on or
+  // off, each network service's DNS and flushing the cache (both after macOS's password window);
+  // Bluetooth, and choosing a network (its name needs Location access), are System Settings'.
   import { onMount } from 'svelte';
   import Card from '../Card.svelte';
   import Dropdown from '../Dropdown.svelte';
   import Outcome from './Outcome.svelte';
-  import { connectWifi, dnsAdapters, flushDns, openWindowsSettings, radioStates, wifiNetworks } from '../../controls';
+  import { connectWifi, dnsAdapters, flushDns, MAC_PAGE, openWindowsSettings, radioStates, wifiNetworks } from '../../controls';
+  import { isMac } from '../../platform';
   import { attempt, change, outcome } from '../../windows-change.svelte';
   import type { DnsAdapter, DnsChoice, RadioState, WifiNetwork } from '../../types';
 
@@ -58,12 +61,22 @@
   {:else}
     <div class="rows">
       {#each radios as r (r.radio)}
+        {#if isMac && r.radio === 'bluetooth'}
+          <div class="row">
+            <span class="what">Bluetooth<small>{r.on ? 'On' : 'Off'}</small></span>
+            <button type="button" onclick={() => void openWindowsSettings(MAC_PAGE.bluetooth)}>Change in System Settings…</button>
+          </div>
+        {:else}
         <label class="row" for="radio-{r.radio}">
           <span class="what">{RADIO[r.radio]}{#if r.held}<small>Off by a switch on the PC, or Airplane mode</small>{/if}</span>
           <input id="radio-{r.radio}" type="checkbox" class="switch" role="switch" checked={r.on} disabled={o.busy || r.held} onchange={async (e) => { await change(o, { kind: 'radio', radio: r.radio, on: e.currentTarget.checked }); await load(); }} />
         </label>
+        {/if}
       {/each}
     </div>
+    {#if isMac}
+      <p class="muted">Choose a Wi-Fi network from the menu bar or in <button type="button" class="link" onclick={() => void openWindowsSettings(MAC_PAGE.wifi)}>System Settings → Wi-Fi</button>: macOS gives network names only to apps with Location access.</p>
+    {/if}
 
     {#if wifi.length}
       <h3 class="group-title" id="wifi-title">Wi-Fi networks</h3>
@@ -84,17 +97,20 @@
 
     {#if dns.length}
       <h3 class="group-title">DNS</h3>
+      {#if isMac}
+        <p class="muted">macOS asks for an administrator's password to change these.</p>
+      {/if}
       <div class="rows">
-        {#each dns as a (a.adapter)}
+        {#each dns as a, i (a.adapter)}
           <div class="row">
             <span class="what">{a.name}</span>
             <Dropdown label="DNS servers for {a.name}" value={a.adapter in custom ? 'custom' : a.dns.kind} options={DNS} onchange={(v) => void setDns(a, v)} disabled={o.busy} />
           </div>
           {#if a.adapter in custom}
             <div class="row custom">
-              <label class="what" for="dns-{a.adapter}">One or two addresses</label>
+              <label class="what" for="dns-{i}">One or two addresses</label>
               <span class="pair">
-                <input id="dns-{a.adapter}" type="text" inputmode="decimal" placeholder="9.9.9.9, 149.112.112.112" bind:value={custom[a.adapter]} />
+                <input id="dns-{i}" type="text" inputmode="decimal" placeholder="9.9.9.9, 149.112.112.112" bind:value={custom[a.adapter]} />
                 <button type="button" disabled={o.busy} onclick={() => void saveCustom(a)}>Save</button>
               </span>
             </div>
@@ -104,8 +120,10 @@
     {/if}
 
     <div class="actions">
-      <button type="button" disabled={o.busy} onclick={() => void attempt(o, flushDns, 'Windows forgot the names it had looked up.')}>Flush DNS</button>
-      <button type="button" onclick={() => void openWindowsSettings('ms-settings:network-airplanemode')}>Airplane mode…</button>
+      <button type="button" disabled={o.busy} onclick={() => void attempt(o, flushDns, `${isMac ? 'macOS' : 'Windows'} forgot the names it had looked up.`)}>Flush DNS</button>
+      {#if !isMac}
+        <button type="button" onclick={() => void openWindowsSettings('ms-settings:network-airplanemode')}>Airplane mode…</button>
+      {/if}
     </div>
     <Outcome {o} />
   {/if}

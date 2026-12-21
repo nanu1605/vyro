@@ -1,12 +1,15 @@
 <script lang="ts">
   // Display settings (3.0, Displays tab): each display's resolution and refresh rate (kept only
   // once you say so: after 15 s the old mode comes back), HDR, brightness and which is the main
-  // display. Scale and Night light only Windows Settings changes.
+  // display. Scale and Night light only Windows Settings changes. On a Mac (3.2) the sizes are
+  // what System Settings calls "looks like"; brightness, Night Shift and True Tone only System
+  // Settings changes.
   import { onMount } from 'svelte';
   import Card from '../Card.svelte';
   import Dropdown from '../Dropdown.svelte';
   import Outcome from './Outcome.svelte';
-  import { displayControls, openWindowsSettings, undoChange } from '../../controls';
+  import { displayControls, MAC_PAGE, openWindowsSettings, OS, undoChange } from '../../controls';
+  import { isMac } from '../../platform';
   import { attempt, change, outcome } from '../../windows-change.svelte';
   import type { DisplayControls, DisplayMode } from '../../types';
 
@@ -21,7 +24,8 @@
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const key = (m: DisplayMode) => `${m.width}x${m.height}@${m.hz}`;
-  const words = (m: DisplayMode) => `${m.width} × ${m.height}, ${m.hz} Hz`;
+  // A Mac's built-in screen gives its modes no rate (0).
+  const words = (m: DisplayMode) => `${isMac ? 'Looks like ' : ''}${m.width} × ${m.height}${m.hz ? `, ${m.hz} Hz` : ''}`;
   const nameOf = (d: DisplayControls, i: number) => names[d.display] ?? `Display ${i + 1}`;
 
   async function load(): Promise<void> {
@@ -68,7 +72,7 @@
   {#if !list}
     <p class="muted">Loading…</p>
   {:else if list.length === 0}
-    <p class="muted">Windows gave no display settings.</p>
+    <p class="muted">{OS} gave no display settings.</p>
   {:else}
     <div class="displays">
       {#each list as d, i (d.display)}
@@ -107,7 +111,7 @@
           {/if}
           {#if !d.main && list.length > 1}
             <div class="row">
-              <span class="what">Main display<small>Where the taskbar's clock and new windows go</small></span>
+              <span class="what">Main display<small>{isMac ? 'Where the menu bar and new windows go' : "Where the taskbar's clock and new windows go"}</small></span>
               <button type="button" disabled={o.busy} onclick={async () => { await change(o, { kind: 'mainDisplay', display: d.display }, name); await load(); }}>Make this the main display</button>
             </div>
           {/if}
@@ -115,12 +119,19 @@
       {/each}
     </div>
     <Outcome {o} />
-    <p class="muted links">
-      Scale and Night light only Windows Settings changes:
-      <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:display')}>Display</button>
-      ·
-      <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:nightlight')}>Night light</button>
-    </p>
+    {#if isMac}
+      <p class="muted links">
+        Brightness, Night Shift and True Tone only System Settings changes:
+        <button type="button" class="link" onclick={() => void openWindowsSettings(MAC_PAGE.displays)}>Displays</button>
+      </p>
+    {:else}
+      <p class="muted links">
+        Scale and Night light only Windows Settings changes:
+        <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:display')}>Display</button>
+        ·
+        <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:nightlight')}>Night light</button>
+      </p>
+    {/if}
   {/if}
 </Card>
 

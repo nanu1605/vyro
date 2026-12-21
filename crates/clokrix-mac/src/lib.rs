@@ -5,6 +5,7 @@
 //! SMC's user client, IOReport, mach, libproc and ScreenCaptureKit) and builds only on a Mac; it
 //! reads and never writes. Nothing here needs administrator rights.
 
+pub mod admin;
 pub mod battery;
 pub mod behind;
 pub mod disks;
@@ -15,7 +16,9 @@ pub mod memory;
 pub mod netinfo;
 pub mod os;
 pub mod perf;
+pub mod prefs;
 pub mod smc;
+pub mod sound;
 #[cfg(target_os = "macos")]
 pub mod sys;
 pub mod value;

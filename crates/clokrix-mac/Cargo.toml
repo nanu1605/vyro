@@ -26,6 +26,8 @@ objc2-screen-capture-kit = { version = "0.3.2", default-features = false, featur
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGDataProvider", "CGDirectDisplay", "CGDisplayConfiguration", "CGError", "CGImage", "CGWindow", "libc"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSLocale", "NSString", "NSValue"] }
 block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+# Each speaker's and microphone's volume, mute and which is the default (3.2).
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware"] }
 # Wi-Fi's channel, band, standard and signal (3.1.2).
 objc2-core-wlan = { version = "0.3.2", default-features = false, features = ["std", "CWChannel", "CWInterface", "CWWiFiClient", "CoreWLANTypes"] }
 # The benchmark's GPU workloads (Metal).

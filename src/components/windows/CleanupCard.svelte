@@ -1,27 +1,60 @@
 <script lang="ts">
   // Clean up (3.0, Storage tab): the Recycle Bin, temporary files a week old or more (yours, and
-  // through the service Windows' own), and the biggest folders on a drive.
+  // through the service Windows' own), and the biggest folders on a drive. On a Mac (3.2): the
+  // Trash, through Finder (macOS asks once before Clokrix controls it), your temporary files, and
+  // the biggest folders in your home folder or Applications.
   import { onMount } from 'svelte';
   import Card from '../Card.svelte';
   import Dropdown from '../Dropdown.svelte';
   import Outcome from './Outcome.svelte';
-  import { biggestFolders, bytes, cleanupState, clearTempFiles, emptyRecycleBin, openWindowsSettings, stopFolderScan } from '../../controls';
+  import { biggestFolders, bytes, cleanupState, clearTempFiles, emptyRecycleBin, errorWords, MAC_PAGE, macCleanup, macEmptyTrash, openWindowsSettings, stopFolderScan } from '../../controls';
+  import { isMac } from '../../platform';
   import { attempt, outcome } from '../../windows-change.svelte';
-  import type { Cleanup, FolderSize } from '../../types';
+  import type { Cleanup, FolderSize, MacCleanup } from '../../types';
 
-  let { roots = ['C:\\'] }: { roots?: string[] } = $props();
+  let { roots = ['C:\\'], rootNames = {} }: { roots?: string[]; rootNames?: Record<string, string> } = $props();
 
   let st = $state.raw<Cleanup | null>(null);
+  let mac = $state.raw<MacCleanup | null>(null);
   const o = $state(outcome());
-  let confirm = $state<'recycle' | null>(null);
+  let confirm = $state<'recycle' | 'trash' | null>(null);
 
   let root = $state('');
   let path = $state<string[]>([]);
   let folders = $state.raw<FolderSize[] | null>(null);
   let scanning = $state(false);
 
+  /** Once Finder has answered on this Mac, the Trash is counted without asking first. */
+  const ASKED = 'clokrix.mac.finderAllowed';
+  let askTrash = $state(false);
+  try {
+    askTrash = localStorage.getItem(ASKED) === '1';
+  } catch {
+    // Not kept here: Clokrix asks when you do.
+  }
   async function load(): Promise<void> {
-    st = await cleanupState().catch(() => null);
+    if (!isMac) {
+      st = await cleanupState().catch(() => null);
+      return;
+    }
+    mac = await macCleanup(askTrash).catch(() => null);
+    if (askTrash && mac?.trashItems != null) {
+      try {
+        localStorage.setItem(ASKED, '1');
+      } catch {
+        // As above.
+      }
+    }
+  }
+  async function countTrash(): Promise<void> {
+    askTrash = true;
+    await load();
+  }
+  const rootName = (r: string) => rootNames[r] ?? r;
+  async function emptyTrash(): Promise<void> {
+    confirm = null;
+    await attempt(o, macEmptyTrash, 'Emptied the Trash.');
+    await load();
   }
   onMount(() => void load());
   $effect(() => {
@@ -50,10 +83,39 @@
   const largest = $derived(folders?.[0]?.bytes || 1);
 </script>
 
-<Card title="Clean up" id="stor-cleanup" subtitle={st?.recycle ? `Recycle Bin ${bytes(st.recycle.bytes)}` : null}>
-  {#if !st}
+<Card title="Clean up" id="stor-cleanup" subtitle={isMac ? (mac?.trashItems != null ? `Trash: ${mac.trashItems.toLocaleString()} ${mac.trashItems === 1 ? 'item' : 'items'}` : null) : st?.recycle ? `Recycle Bin ${bytes(st.recycle.bytes)}` : null}>
+  {#if isMac ? !mac : !st}
     <p class="muted">Loading…</p>
   {:else}
+    {#if mac}
+      {@const m = mac}
+      <div class="rows">
+        <div class="row">
+          <span class="what"
+            >Trash<small
+              >{#if m.trashItems != null}{m.trashItems.toLocaleString()} {m.trashItems === 1 ? 'item' : 'items'}, as Finder counts them{:else if m.trashError}{errorWords(m.trashError)}{:else if !askTrash}macOS asks once before Clokrix asks Finder{:else}Finder did not say{/if}</small
+            ></span
+          >
+          {#if !askTrash}
+            <button type="button" disabled={o.busy} onclick={() => void countTrash()}>Count it</button>
+          {:else if m.trashError?.kind === 'notAllowed'}
+            <button type="button" onclick={() => void openWindowsSettings(MAC_PAGE.automation)}>Allow in System Settings…</button>
+          {:else if confirm === 'trash'}
+            <span class="confirm" role="group" aria-label="Empty the Trash">
+              <span>It cannot be undone.</span>
+              <button type="button" class="danger" onclick={() => void emptyTrash()}>Empty it</button>
+              <button type="button" onclick={() => (confirm = null)}>Cancel</button>
+            </span>
+          {:else}
+            <button type="button" disabled={o.busy || !m.trashItems} onclick={() => (confirm = 'trash')}>Empty…</button>
+          {/if}
+        </div>
+        <div class="row">
+          <span class="what">Your temporary files<small>A week old or more: {tally(m.temp)}</small></span>
+          <button type="button" disabled={o.busy || !m.temp.files} onclick={() => void clear(false)}>Clear</button>
+        </div>
+      </div>
+    {:else if st}
     {@const s = st}
     <div class="rows">
       <div class="row">
@@ -77,25 +139,26 @@
         <button type="button" disabled={o.busy || !s.windowsTemp?.files} onclick={() => void clear(true)}>Clear</button>
       </div>
     </div>
+    {/if}
     <Outcome {o} />
 
     <h3 class="group-title" id="biggest-title">Biggest folders</h3>
     <div class="tools">
       {#if roots.length > 1}
-        <Dropdown label="Drive to look through" value={root} options={roots.map((r) => ({ value: r, label: r }))} onchange={(v) => { root = v; folders = null; path = []; }} disabled={scanning} />
+        <Dropdown label={isMac ? 'Folder to look through' : 'Drive to look through'} value={root} options={roots.map((r) => ({ value: r, label: rootName(r) }))} onchange={(v) => { root = v; folders = null; path = []; }} disabled={scanning} />
       {/if}
       {#if scanning}
         <button type="button" onclick={() => void stopFolderScan()}>Stop</button>
-        <span class="muted" role="status">Adding up {path.at(-1) ?? root}…</span>
+        <span class="muted" role="status">Adding up {path.at(-1) ?? rootName(root)}…</span>
       {:else}
-        <button type="button" onclick={() => void scan([])}>{folders ? 'Look again' : `Look through ${root}`}</button>
+        <button type="button" onclick={() => void scan([])}>{folders ? 'Look again' : `Look through ${rootName(root)}`}</button>
       {/if}
     </div>
     {#if path.length}
       <nav class="crumbs" aria-label="Folder">
-        <button type="button" class="link" onclick={() => void scan([])}>{root}</button>
+        <button type="button" class="link" onclick={() => void scan([])}>{rootName(root)}</button>
         {#each path as p, i (p)}
-          › <button type="button" class="link" onclick={() => void scan(path.slice(0, i + 1))}>{p.split('\\').pop()}</button>
+          › <button type="button" class="link" onclick={() => void scan(path.slice(0, i + 1))}>{p.split(/[\\/]/).pop()}</button>
         {/each}
       </nav>
     {/if}
@@ -116,10 +179,17 @@
         </ul>
       {/if}
     {/if}
-    <p class="muted">
-      Storage Sense, which clears files on a schedule, is in
-      <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:storagesense')}>Windows Settings</button>.
-    </p>
+    {#if isMac}
+      <p class="muted">
+        macOS may ask once before Clokrix looks in Desktop, Documents and Downloads. Its own suggestions, such as emptying the Trash on its own, are in
+        <button type="button" class="link" onclick={() => void openWindowsSettings(MAC_PAGE.storage)}>System Settings → Storage</button>.
+      </p>
+    {:else}
+      <p class="muted">
+        Storage Sense, which clears files on a schedule, is in
+        <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:storagesense')}>Windows Settings</button>.
+      </p>
+    {/if}
   {/if}
 </Card>
 

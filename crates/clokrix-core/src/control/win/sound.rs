@@ -64,6 +64,7 @@ pub fn devices() -> Vec<SoundDevice> {
                 default: e.default,
                 volume,
                 muted,
+                fixed: false,
             })
         })
         .collect()

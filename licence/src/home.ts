@@ -173,13 +173,14 @@ const MAC_HAS = [
   'The Benchmark for the processor, graphics, memory and storage, desktop widgets, and the phone app to look and change.',
   'Glass: macOS’s own vibrancy (Frosted) or Clear, how much shows through, any accent colour, macOS’s accent, or the colour of what is behind the window.',
   'It lives in the menu bar, and starts at login if you choose.',
+  'macOS’s own settings from Clokrix, each change listed with an Undo: Low Power Mode, when the display turns off and the Mac sleeps, the apps that open at login, Light or Dark, each display’s resolution, sound, Wi-Fi and DNS, the Trash, and the updates macOS offers. What only an administrator changes comes after macOS’s own password window.',
 ];
 
 const MAC_HAS_NOT = [
   'GPU tuning and fan control: macOS keeps them to itself. Fan speeds are read.',
   'Game frame rates and the game overlay: macOS gives other apps no frame rate.',
   'The phone wheel and RGB lighting: their drivers and tools are Windows’ only.',
-  'Changing the computer’s own settings from Clokrix (power, displays, sound and more): on Windows only, for now.',
+  'Brightness, Night Shift, True Tone and Bluetooth on or off: macOS keeps them to System Settings, which Clokrix opens at the right page.',
 ];
 
 /** Clokrix for Mac (3.1): what it does and does not, its price, and how to open it the first time. */

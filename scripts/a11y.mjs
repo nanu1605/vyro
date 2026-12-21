@@ -22,7 +22,9 @@
 // search finding every setting in the index (src/settings-map.ts) and opening its window on it.
 // Since 3.1 also: the page as a Mac (`?mac`), each of a Mac's views in both themes at each width
 // with none of Windows' only, Settings' windows, and its search finding a Mac's settings by a
-// Mac's names and none a Mac leaves out.
+// Mac's names and none a Mac leaves out. Since 3.2 also: a Mac's own settings, each card clean,
+// a change listed with its Undo, the login items and the Trash asked for only on a click, and the
+// updates Software Update offers.
 // The phone app itself is swept by scripts/relay-e2e.mjs.
 // Runs against the browser preview
 // (sample data, two GPUs as on the owner's PC) of a finished build:
@@ -1959,6 +1961,90 @@ async function sweepMacSettings(browser) {
   await ctx.close();
 }
 
+/** A Mac's own settings (3.2): every card clean, a change with its Undo, and what asks macOS
+ * first (System Events, Finder) asked only on a click. */
+async function sweepMacControls(browser, theme, width) {
+  const { ctx, page } = await open(browser, `${BASE}/?mac`, { width, theme });
+  await page.goto(`${BASE}/?mac`);
+  await page.waitForTimeout(1200);
+  const at = (t) => `Mac settings · ${t} · ${theme} ${width}px`;
+  // System: Battery, Open at Login, macOS appearance, and Low Power Mode changed and undone.
+  await tab(page, 'System');
+  const energy = page.locator('#sys-power-settings');
+  checks++;
+  if (!(await energy.getByRole('heading', { name: 'Battery' }).count())) problem(at('System'), 'no Battery card');
+  await energy.getByRole('switch', { name: 'Low Power Mode, on battery' }).click();
+  await page.waitForTimeout(400);
+  const changes = page.locator('#sys-changes');
+  const undo = changes.getByRole('button', { name: /^Undo: Low Power Mode on \(on battery\)/ });
+  checks++;
+  if (!(await undo.count())) problem(at('Changes Clokrix made'), 'Low Power Mode is not listed with its Undo');
+  else {
+    await undo.click();
+    await page.waitForTimeout(400);
+    checks++;
+    if (await energy.getByRole('switch', { name: 'Low Power Mode, on battery' }).isChecked()) problem(at('Battery'), 'Undo left Low Power Mode on');
+  }
+  const login = page.locator('#sys-login');
+  checks++;
+  if (await login.getByRole('button', { name: /^Stop .* opening at login/ }).count()) problem(at('Open at Login'), 'read the login items before being asked');
+  await login.getByRole('button', { name: 'Show them' }).click();
+  await page.waitForTimeout(400);
+  checks++;
+  if (!(await login.getByRole('button', { name: 'Stop Rectangle opening at login' }).count())) problem(at('Open at Login'), 'no login items after Show them');
+  await page.locator('#sys-look').getByRole('button', { name: 'Light' }).click();
+  await page.waitForTimeout(400);
+  checks++;
+  if ((await page.locator('#sys-look').getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')) !== 'true') problem(at('macOS appearance'), 'Light not shown as chosen');
+  await axe(page, at('System'));
+  await noSidewaysScroll(page, at('System'));
+  // Displays: "looks like" sizes.
+  await tab(page, 'Displays');
+  const mode = await page.locator('#disp-settings').getByRole('combobox', { name: /^Resolution and refresh rate/ }).first().textContent();
+  checks++;
+  if (!mode?.includes('Looks like 1512 × 982')) problem(at('Display settings'), `shows ${mode?.trim()}`);
+  await axe(page, at('Displays'));
+  // Devices: another output made the default.
+  await tab(page, 'Devices');
+  await page.locator('#dev-volume').getByRole('button', { name: 'Make AirPods Pro the default output' }).click();
+  await page.waitForTimeout(400);
+  checks++;
+  if (await page.locator('#dev-volume').getByRole('button', { name: 'Make AirPods Pro the default output' }).count()) problem(at('Volume'), 'AirPods Pro not the default after the click');
+  await axe(page, at('Devices'));
+  await noSidewaysScroll(page, at('Devices'));
+  // Network: Bluetooth through System Settings, DNS.
+  await tab(page, 'Network');
+  const net = page.locator('#net-controls');
+  checks++;
+  if (!(await net.getByRole('button', { name: 'Change in System Settings…' }).count())) problem(at('Network'), 'Bluetooth has no way to System Settings');
+  checks++;
+  if (!(await net.getByRole('combobox', { name: 'DNS servers for Wi-Fi' }).count())) problem(at('Network'), 'no DNS for Wi-Fi');
+  await axe(page, at('Network'));
+  // Storage: the Trash counted on a click, emptied only after asking; the home folder's biggest.
+  await tab(page, 'Storage');
+  const clean = page.locator('#stor-cleanup');
+  await clean.getByRole('button', { name: 'Count it' }).click();
+  await page.waitForTimeout(400);
+  await clean.getByRole('button', { name: 'Empty…' }).click();
+  checks++;
+  if (!(await clean.getByRole('group', { name: 'Empty the Trash' }).count())) problem(at('Trash'), 'emptied without asking');
+  await axe(page, at('Empty the Trash?'));
+  await clean.getByRole('button', { name: 'Cancel' }).click();
+  await clean.getByRole('button', { name: 'Look through your home folder' }).click();
+  await clean.locator('.folders').waitFor({ timeout: 3000 }).catch(() => problem(at('Biggest folders'), 'none listed'));
+  await axe(page, at('Storage'));
+  await noSidewaysScroll(page, at('Storage'));
+  // Health: restarts, and the updates offered.
+  await tab(page, 'Health');
+  await page.getByRole('tab', { name: 'Restarts and updates' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Look for updates' }).click();
+  await page.getByText('macOS Sequoia 15.3').waitFor({ timeout: 3000 }).catch(() => problem(at('Health'), 'no update listed'));
+  await axe(page, at('Restarts and updates'));
+  await noSidewaysScroll(page, at('Restarts and updates'));
+  await ctx.close();
+}
+
 const started = Date.now();
 try {
   await waitForServer();
@@ -2002,6 +2088,7 @@ try {
     await sweepGlass(browser);
     for (const theme of THEMES) await Promise.all(WIDTHS.map((w) => sweepMac(browser, theme, w)));
     await sweepMacSettings(browser);
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepMacControls(browser, theme, w)));
   } finally {
     await browser.close();
   }

@@ -159,3 +159,44 @@ export const sampleDisplays: DisplayInfo[] = [
     "widthMM": 697
   }
 ];
+
+/** The preview's Mac (3.1.2): a constructed 14-inch MacBook Pro's built-in screen, as
+ * clokrix_core::mac::lists::display_info gives one. */
+export const sampleMacDisplays: DisplayInfo[] = [
+  {
+    ...sampleDisplays[0]!,
+    id: 'cg1',
+    name: 'Built-in Liquid Retina XDR Display',
+    manufacturer: 'Apple',
+    manufacturerId: 'APP',
+    model: null,
+    productCode: 'A050',
+    serial: null,
+    manufactured: null,
+    primary: true,
+    gdiName: null,
+    adapter: null,
+    connection: 'Built-in',
+    internal: true,
+    width: 3024,
+    height: 1964,
+    nativeWidth: 3024,
+    nativeHeight: 1964,
+    refreshHz: 120,
+    maxRefreshHz: 120,
+    bitsPerColor: null,
+    colorEncoding: null,
+    colorSpace: null,
+    hdr: { supported: null, enabled: null, sdrWhiteNits: null, maxNits: null, maxFullFrameNits: null, minNits: null, eotfs: [], gamuts: [] },
+    vrr: { supported: null, enabled: null, active: null, minHz: null, maxHz: null, technology: null, source: null },
+    dpi: 254,
+    scalePct: 200,
+    orientation: 0,
+    widthMM: 302,
+    heightMM: 196,
+    diagonalIn: 14.2,
+    brightnessPct: null,
+    rect: [0, 0, 1512, 982],
+    edid: null,
+  },
+];

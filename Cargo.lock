@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix"
-version = "3.1.2"
+version = "3.2.0"
 dependencies = [
  "clokrix-core",
  "log",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix-core"
-version = "3.1.2"
+version = "3.2.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -727,12 +727,13 @@ dependencies = [
 
 [[package]]
 name = "clokrix-mac"
-version = "3.1.2"
+version = "3.2.0"
 dependencies = [
  "block2",
  "libc",
  "objc2",
  "objc2-app-kit",
+ "objc2-core-audio",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-core-wlan",
@@ -745,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix-service"
-version = "3.1.2"
+version = "3.2.0"
 dependencies = [
  "clokrix-core",
  "log",
@@ -3086,6 +3087,15 @@ dependencies = [
  "bitflags 2.13.2",
  "objc2",
  "objc2-foundation",
+]
+
+[[package]]
+name = "objc2-core-audio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1eebcea8b0dbff5f7c8504f3107c68fc061a3eb44932051c8cf8a68d969c3b2"
+dependencies = [
+ "objc2-core-foundation",
 ]
 
 [[package]]

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged into the Mac app's own (3.2): macOS shows it when Clokrix first asks System
+	     Events (Light or Dark, login items) or Finder (the Trash). -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Clokrix asks System Events to switch Light or Dark and list or change the apps that open at login, and Finder to count and empty the Trash, only when you do one of these in Clokrix.</string>
+</dict>
+</plist>

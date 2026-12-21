@@ -11,4 +11,8 @@ id: string, name: string, output: boolean,
 /**
  * Windows' default for its kind.
  */
-default: boolean, volume: number, muted: boolean, };
+default: boolean, volume: number, muted: boolean, 
+/**
+ * Its volume is set on the device itself (3.2: some of a Mac's digital outputs).
+ */
+fixed: boolean, };

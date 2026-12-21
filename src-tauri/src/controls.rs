@@ -1,8 +1,10 @@
 //! Windows settings from Clokrix (3.0; the owner, 2026-12-20: "clokrix should be able to do
-//! everything, so a user should not go into the Settings app"). Each change goes through
-//! `clokrix_core::control`: read as it was, written, read back; the ones that need administrator
-//! rights go to the service, which takes no others. Every change is kept in "Changes Clokrix
-//! made" (`windows-changes.json`, in the app's data folder) with what undoes it.
+//! everything, so a user should not go into the Settings app"), and a Mac's (3.2; the owner,
+//! 2026-12-21: "add macOS settings to Clokrix"). Each change goes through
+//! `clokrix_core::control`: read as it was, written, read back. On Windows the ones that need
+//! administrator rights go to the service, which takes no others; on a Mac they are made after
+//! macOS's password window. Every change is kept in "Changes Clokrix made"
+//! (`windows-changes.json`, in the app's data folder, on a Mac too) with what undoes it.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -16,8 +18,9 @@ use clokrix_core::control::restarts::Restart;
 use clokrix_core::control::storage::{FolderSize, Tally};
 use clokrix_core::control::words::describe;
 use clokrix_core::control::{
-    Cleanup, ControlError, DisplayControls, DnsAdapter, GpuChoice, RadioState, Setting,
-    SoundDevice, WifiNetwork, WindowsGaming,
+    Cleanup, ControlError, DisplayControls, DnsAdapter, GpuChoice, MacAppearance, MacCleanup,
+    MacEnergySource, MacStartup, MacUpdate, RadioState, Setting, SoundDevice, WifiNetwork,
+    WindowsGaming,
 };
 use clokrix_core::engine::EngineApi;
 use clokrix_core::{files, lock, unix_now};
@@ -42,6 +45,23 @@ const SETTINGS_PAGES: [&str; 14] = [
     "ms-settings:startupapps",
     "ms-settings:storagesense",
     "ms-settings:windowsupdate",
+];
+
+/// System Settings' pages Clokrix may open on a Mac, for what only System Settings changes.
+const MAC_SETTINGS_PAGES: [&str; 13] = [
+    "x-apple.systempreferences:com.apple.preference.battery",
+    "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension",
+    "x-apple.systempreferences:com.apple.preference.displays",
+    "x-apple.systempreferences:com.apple.preference.sound",
+    "x-apple.systempreferences:com.apple.preferences.Bluetooth",
+    "x-apple.systempreferences:com.apple.wifi-settings-extension",
+    "x-apple.systempreferences:com.apple.preference.network",
+    "x-apple.systempreferences:com.apple.LoginItems-Settings.extension",
+    "x-apple.systempreferences:com.apple.Appearance-Settings.extension",
+    "x-apple.systempreferences:com.apple.preferences.softwareupdate",
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
+    "x-apple.systempreferences:com.apple.settings.Storage",
 ];
 
 pub struct Controls {
@@ -156,22 +176,44 @@ fn read(s: &Setting) -> Result<Setting, ControlError> {
     win::read(s)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+use clokrix_core::control::mac;
+
+#[cfg(target_os = "macos")]
+fn read(s: &Setting) -> Result<Setting, ControlError> {
+    mac::read(s)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn read(_: &Setting) -> Result<Setting, ControlError> {
     Err(ControlError::NotHere("Windows".into()))
 }
 
-/// Writes through the service where Windows asks for an administrator, else here.
+/// Writes through the service where Windows asks for an administrator, else here. A Mac has no
+/// service: what needs an administrator there asks macOS's password window itself.
 fn write(engine: &dyn EngineApi, s: &Setting) -> Result<Setting, ControlError> {
-    if s.needs_admin() {
+    if cfg!(windows) && s.needs_admin() {
         return engine.apply_setting(s.clone()).map_err(failed)?;
     }
     #[cfg(windows)]
     {
         win::apply(s)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        mac::apply(s)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     Err(ControlError::NotHere("Windows".into()))
+}
+
+/// Whether a change was made as an administrator: through the service, or macOS's password.
+fn as_admin(s: &Setting) -> bool {
+    if cfg!(windows) {
+        s.needs_admin()
+    } else {
+        s.asks_password()
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -219,7 +261,7 @@ pub async fn apply_setting(
         describe(&now, name.as_deref()),
         Some(setting.key()),
         undo,
-        setting.needs_admin(),
+        as_admin(&setting),
     );
     Ok(Applied { now, change })
 }
@@ -254,10 +296,16 @@ pub fn changes_made(controls: State<'_, Controls>) -> ChangeList {
     ChangeList { changes, undoable }
 }
 
-/// Opens one of the Windows Settings pages for what only Windows Settings changes.
+/// Opens one of the Windows Settings pages for what only Windows Settings changes, or on a Mac
+/// one of System Settings' (3.2).
 #[tauri::command]
 pub fn open_windows_settings(page: String) -> Result<(), String> {
-    if !SETTINGS_PAGES.contains(&page.as_str()) {
+    let pages: &[&str] = if cfg!(target_os = "macos") {
+        &MAC_SETTINGS_PAGES
+    } else {
+        &SETTINGS_PAGES
+    };
+    if !pages.contains(&page.as_str()) {
         return Err("not a page Clokrix opens".into());
     }
     crate::edition::open_in_browser(&page)
@@ -316,7 +364,64 @@ mod state {
     }
 }
 
-#[cfg(not(windows))]
+/// A Mac's (3.2): what macOS lets an app read and change; Windows' own kinds (its power
+/// plans, gaming, the Recycle Bin, Wi-Fi network list) are not here.
+#[cfg(target_os = "macos")]
+mod state {
+    use super::*;
+
+    fn none<T>() -> Result<T, ControlError> {
+        Err(ControlError::NotHere("Windows".into()))
+    }
+    pub fn power() -> Result<PowerSettings, ControlError> {
+        none()
+    }
+    pub fn gaming() -> Result<WindowsGaming, ControlError> {
+        none()
+    }
+    pub fn displays() -> Result<Vec<DisplayControls>, ControlError> {
+        Ok(mac::displays())
+    }
+    pub fn sound() -> Result<Vec<SoundDevice>, ControlError> {
+        Ok(mac::sound())
+    }
+    pub fn radios() -> Result<Vec<RadioState>, ControlError> {
+        Ok(mac::radios())
+    }
+    pub fn wifi() -> Result<Vec<WifiNetwork>, ControlError> {
+        // Network names need Location access: the card opens Wi-Fi's page instead.
+        Ok(Vec::new())
+    }
+    pub fn dns() -> Result<Vec<DnsAdapter>, ControlError> {
+        Ok(mac::dns())
+    }
+    pub fn batteries() -> Result<Vec<BatteryHealth>, ControlError> {
+        Ok(clokrix_core::control::battery::batteries())
+    }
+    pub fn restarts() -> Result<Vec<Restart>, ControlError> {
+        Ok(mac::restarts(20))
+    }
+    pub fn update_restart() -> Result<bool, ControlError> {
+        Ok(false)
+    }
+    pub fn recycle() -> Option<Tally> {
+        None
+    }
+    pub fn temp() -> PathBuf {
+        std::env::temp_dir()
+    }
+    pub fn empty_recycle() -> Result<Tally, ControlError> {
+        none()
+    }
+    pub fn flush_dns() -> Result<(), ControlError> {
+        mac::flush_dns()
+    }
+    pub fn connect(_: &str) -> Result<(), ControlError> {
+        none()
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod state {
     use super::*;
 
@@ -345,7 +450,6 @@ mod state {
         Ok(Vec::new())
     }
     pub fn batteries() -> Result<Vec<BatteryHealth>, ControlError> {
-        // A Mac's battery (3.1); none elsewhere.
         Ok(clokrix_core::control::battery::batteries())
     }
     pub fn restarts() -> Result<Vec<Restart>, ControlError> {
@@ -498,13 +602,24 @@ pub async fn biggest_folders(
     controls: State<'_, Controls>,
     path: String,
 ) -> Result<Vec<FolderSize>, ControlError> {
-    let p = PathBuf::from(&path);
+    let p = expand_home(&path);
     if !p.is_absolute() || !p.is_dir() {
         return Err(ControlError::Refused("not a folder".into()));
     }
     controls.stop.store(false, Ordering::Relaxed);
     let stop = Arc::clone(&controls.stop);
     blocking(move || Ok(clokrix_core::control::storage::biggest(&p, &stop))).await
+}
+
+/// `~` and what is under it, in your home folder (a Mac's Clean up starts there, 3.2).
+fn expand_home(path: &str) -> PathBuf {
+    let rest = path
+        .strip_prefix('~')
+        .filter(|r| r.is_empty() || r.starts_with('/'));
+    match (rest, std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest.trim_start_matches('/')),
+        _ => PathBuf::from(path),
+    }
 }
 
 #[tauri::command]
@@ -515,8 +630,98 @@ pub fn stop_folder_scan(controls: State<'_, Controls>) {
 #[tauri::command]
 pub async fn flush_dns(controls: State<'_, Controls>) -> Result<(), ControlError> {
     blocking(state::flush_dns).await?;
-    controls.record("Flushed the DNS cache".into(), None, None, false);
+    // On a Mac it was cleared as root, after macOS's password window.
+    let admin = cfg!(target_os = "macos");
+    controls.record("Flushed the DNS cache".into(), None, None, admin);
     Ok(())
+}
+
+// --- A Mac's own (3.2). ------------------------------------------------------------------------
+
+#[cfg(target_os = "macos")]
+fn on_mac<T>(f: impl FnOnce() -> T) -> Result<T, ControlError> {
+    Ok(f())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn on_mac<T>(_: impl FnOnce() -> T) -> Result<T, ControlError> {
+    Err(ControlError::NotHere("a Mac".into()))
+}
+
+/// Energy (System Settings → Battery, or Energy on a desktop Mac), for each power source.
+#[tauri::command]
+pub async fn mac_energy() -> Result<Vec<MacEnergySource>, ControlError> {
+    #[cfg(target_os = "macos")]
+    let read = mac::energy;
+    #[cfg(not(target_os = "macos"))]
+    let read = Vec::new;
+    blocking(move || on_mac(read)).await
+}
+
+/// What opens at login: your launch agents, and with `items` the login items (System Events,
+/// which macOS asks about once, so only when you do).
+#[tauri::command]
+pub async fn mac_startup(items: bool) -> Result<MacStartup, ControlError> {
+    #[cfg(target_os = "macos")]
+    let read = move || mac::startup(items);
+    #[cfg(not(target_os = "macos"))]
+    let read = move || MacStartup {
+        items_error: (!items).then(|| ControlError::NotHere("a Mac".into())),
+        ..Default::default()
+    };
+    blocking(move || on_mac(read)).await
+}
+
+#[tauri::command]
+pub async fn mac_appearance() -> Result<MacAppearance, ControlError> {
+    #[cfg(target_os = "macos")]
+    let read = || Ok(mac::appearance());
+    #[cfg(not(target_os = "macos"))]
+    let read = || Err(ControlError::NotHere("a Mac".into()));
+    blocking(read).await
+}
+
+/// Your temporary files a week old, and with `trash` the Trash as Finder counts it (macOS asks
+/// once before Clokrix controls Finder, so only when you do).
+#[tauri::command]
+pub async fn mac_cleanup(trash: bool) -> Result<MacCleanup, ControlError> {
+    blocking(move || {
+        #[cfg(target_os = "macos")]
+        let (trash_items, trash_error) = if trash { mac::trash() } else { (None, None) };
+        #[cfg(not(target_os = "macos"))]
+        let (trash_items, trash_error) =
+            (None, trash.then(|| ControlError::NotHere("a Mac".into())));
+        Ok(MacCleanup {
+            trash_items,
+            trash_error,
+            temp: clokrix_core::control::storage::stale(
+                &state::temp(),
+                std::time::SystemTime::now(),
+            ),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mac_empty_trash(controls: State<'_, Controls>) -> Result<(), ControlError> {
+    #[cfg(target_os = "macos")]
+    let empty = mac::empty_trash;
+    #[cfg(not(target_os = "macos"))]
+    let empty = || Err(ControlError::NotHere("a Mac".into()));
+    blocking(empty).await?;
+    controls.record("Emptied the Trash".into(), None, None, false);
+    Ok(())
+}
+
+/// The updates Software Update offers (it asks Apple, so it takes a while).
+#[tauri::command]
+pub async fn mac_updates() -> Result<Vec<MacUpdate>, ControlError> {
+    #[cfg(target_os = "macos")]
+    let read = mac::updates;
+    #[cfg(not(target_os = "macos"))]
+    let read = || Err(ControlError::NotHere("a Mac".into()));
+    blocking(read).await
 }
 
 #[tauri::command]
@@ -600,8 +805,24 @@ mod tests {
     }
 
     #[test]
+    fn home_is_expanded_only_at_the_start() {
+        std::env::set_var("HOME", "/Users/me");
+        assert_eq!(expand_home("~"), PathBuf::from("/Users/me"));
+        assert_eq!(expand_home("~/Movies"), PathBuf::from("/Users/me/Movies"));
+        assert_eq!(expand_home("~bob"), PathBuf::from("~bob"));
+        assert_eq!(expand_home("/Applications"), PathBuf::from("/Applications"));
+    }
+
+    #[test]
     fn only_listed_settings_pages_open() {
         assert!(open_windows_settings("file:///C:/Windows/System32/cmd.exe".into()).is_err());
         assert!(open_windows_settings("ms-settings:privacy-webcam".into()).is_err());
+        assert!(
+            open_windows_settings("file:///Applications/Utilities/Terminal.app".into()).is_err()
+        );
+        // Every page listed is one of System Settings'.
+        assert!(MAC_SETTINGS_PAGES
+            .iter()
+            .all(|p| p.starts_with("x-apple.systempreferences:com.apple.")));
     }
 }

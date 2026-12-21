@@ -1,7 +1,8 @@
 // The browser preview's Windows settings (3.0): a constructed PC that answers like the app does,
 // keeps "Changes Clokrix made" with the app's rules (control::log), and can be changed and
 // undone. Every value here is constructed. As a laptop (`localStorage['clokrix.sim.form'] =
-// 'laptop'`, or `?battery=1`), it has a battery and a lid.
+// 'laptop'`, or `?battery=1`), it has a battery and a lid. As a Mac (`?mac`, 3.2) it is a
+// constructed MacBook Pro with macOS's settings.
 
 import type {
   BatteryHealth,
@@ -14,6 +15,11 @@ import type {
   PowerSettings,
   RadioState,
   Restart,
+  MacAgent,
+  MacAppearance,
+  MacEnergySource,
+  MacLoginItem,
+  MacUpdate,
   Setting,
   SoundDevice,
   WifiNetwork,
@@ -84,9 +90,9 @@ const state = {
     },
   ] as DisplayControls[],
   sound: [
-    { id: 'spk', name: 'Speakers (Realtek(R) Audio)', output: true, default: false, volume: 35, muted: false },
-    { id: 'nova', name: 'Headphones (Arctis Nova 7)', output: true, default: true, volume: 62, muted: false },
-    { id: 'mic', name: 'Microphone (Arctis Nova 7)', output: false, default: true, volume: 80, muted: false },
+    { id: 'spk', name: 'Speakers (Realtek(R) Audio)', output: true, default: false, volume: 35, muted: false, fixed: false },
+    { id: 'nova', name: 'Headphones (Arctis Nova 7)', output: true, default: true, volume: 62, muted: false, fixed: false },
+    { id: 'mic', name: 'Microphone (Arctis Nova 7)', output: false, default: true, volume: 80, muted: false, fixed: false },
   ] as SoundDevice[],
   radios: [
     { radio: 'wifi', on: true, held: false },
@@ -115,6 +121,51 @@ const state = {
   } as Cleanup,
   log: { next: 0, changes: [] as Change[] },
 };
+
+/** The preview's MacBook Pro (3.2): macOS's own settings, every value constructed. */
+const mac = {
+  energy: [
+    { on: 'dc', lowPower: false, powerMode: null, displaySleep: 2, sleep: 1, wakeForNetwork: false },
+    { on: 'ac', lowPower: false, powerMode: null, displaySleep: 10, sleep: 0, wakeForNetwork: true },
+  ] as MacEnergySource[],
+  look: { look: 'auto', dark: true } as MacAppearance,
+  items: [
+    { path: '/Applications/Rectangle.app', name: 'Rectangle', hidden: false },
+    { path: '/Applications/Discord.app', name: 'Discord', hidden: true },
+  ] as MacLoginItem[],
+  agents: [
+    { label: 'com.google.GoogleUpdater.wake', program: '/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app', forAll: true, on: true },
+    { label: 'com.spotify.webhelper', program: '/Applications/Spotify.app/Contents/MacOS/SpotifyWebHelper', forAll: false, on: false },
+  ] as MacAgent[],
+  trash: 37,
+  temp: { bytes: 820_000_000, files: 640, skipped: 0 },
+  updates: [{ title: 'macOS Sequoia', version: '15.3', sizeMb: 3_190, recommended: true, restart: true }] as MacUpdate[],
+};
+
+if (isMac) {
+  state.displays = [
+    {
+      display: 'cg1',
+      main: true,
+      mode: { width: 1512, height: 982, hz: 120 },
+      modes: [
+        { width: 1800, height: 1169, hz: 120 },
+        { width: 1512, height: 982, hz: 120 },
+        { width: 1352, height: 878, hz: 120 },
+        { width: 1147, height: 745, hz: 120 },
+      ],
+      hdr: null,
+      brightness: null,
+    },
+  ];
+  state.sound = [
+    { id: 'out:BuiltInSpeakerDevice', name: 'MacBook Pro Speakers', output: true, default: true, volume: 44, muted: false, fixed: false },
+    { id: 'out:AirPodsPro', name: 'AirPods Pro', output: true, default: false, volume: 60, muted: false, fixed: false },
+    { id: 'in:BuiltInMicrophoneDevice', name: 'MacBook Pro Microphone', output: false, default: true, volume: 75, muted: false, fixed: false },
+  ];
+  state.wifi = [];
+  state.dns = [{ adapter: 'Wi-Fi', name: 'Wi-Fi', dns: { kind: 'automatic' } }];
+}
 
 function battery(): BatteryHealth {
   // A MacBook's, in mAh as macOS gives them (3.1).
@@ -166,6 +217,14 @@ function history(): CapacityPoint[] {
 
 function restarts(): Restart[] {
   const t = now();
+  if (isMac) {
+    const asked = (restart: boolean) => ({ kind: 'asked' as const, by: '', reason: '', restart });
+    return [
+      { at: t - 2 * 86_400, why: asked(true) },
+      { at: t - 11 * 86_400, why: { kind: 'unexpected' } },
+      { at: t - 15 * 86_400, why: asked(false) },
+    ];
+  }
   return [
     { at: t - 3 * 86_400, why: { kind: 'asked', by: 'Windows Update', reason: 'Operating System: Service pack (Planned)', restart: true } },
     {
@@ -182,6 +241,17 @@ function restarts(): Restart[] {
 }
 
 function folders(path: string): FolderSize[] {
+  if (isMac) {
+    const base = path === '~' ? '/Users/you' : path.replace(/\/$/, '');
+    const list: Array<[string, number, number]> = [
+      ['Library', 38_400_000_000, 412_207],
+      ['Movies', 21_900_000_000, 118],
+      ['Downloads', 9_300_000_000, 1_204],
+      ['Documents', 4_100_000_000, 8_812],
+      ['Pictures', 2_600_000_000, 14_020],
+    ];
+    return list.map(([name, bytes, files]) => ({ path: `${base}/${name}`, name, bytes, files }));
+  }
   const base = path.replace(/\\$/, '');
   const list: Array<[string, number, number]> = [
     ['Program Files (x86)', 214_000_000_000, 402_118],
@@ -215,10 +285,20 @@ function key(s: Setting): string {
       return `${s.kind}:${s.device}`;
     case 'radio':
       return `radio:${s.radio}`;
+    case 'macEnergy':
+      return `macEnergy:${s.what}:${s.on}`;
+    case 'loginItem':
+      return `loginItem:${s.path}`;
+    case 'launchAgent':
+      return `launchAgent:${s.label}`;
+    case 'defaultSound':
+      return `defaultSound:${s.device.split(':')[0]}`;
     default:
       return s.kind;
   }
 }
+
+const ENERGY_FIELD = { lowPower: 'lowPower', powerMode: 'powerMode', displaySleep: 'displaySleep', sleep: 'sleep', wakeForNetwork: 'wakeForNetwork' } as const;
 
 /** What the preview holds now for the setting `s` names. */
 function read(s: Setting): Setting {
@@ -266,6 +346,21 @@ function read(s: Setting): Setting {
       return { ...s, on: st.sound.find((d) => d.id === s.device)!.muted };
     case 'radio':
       return { ...s, on: !!st.radios.find((r) => r.radio === s.radio)?.on };
+    case 'macEnergy': {
+      const src = mac.energy.find((e) => e.on === s.on)!;
+      const v = src[ENERGY_FIELD[s.what]];
+      return { ...s, value: typeof v === 'boolean' ? Number(v) : (v ?? 0) };
+    }
+    case 'appearance':
+      return { ...s, dark: mac.look.dark };
+    case 'loginItem':
+      return { ...s, on: mac.items.some((i) => i.path === s.path) };
+    case 'launchAgent':
+      return { ...s, on: !!mac.agents.find((a) => a.label === s.label)?.on };
+    case 'defaultSound': {
+      const output = !s.device.startsWith('in:');
+      return { ...s, device: st.sound.find((d) => d.output === output && d.default)!.id };
+    }
   }
 }
 
@@ -334,6 +429,28 @@ function write(s: Setting): void {
     case 'radio':
       st.radios = st.radios.map((r) => (r.radio === s.radio ? { ...r, on: s.on } : r));
       break;
+    case 'macEnergy':
+      mac.energy = mac.energy.map((e) => {
+        if (e.on !== s.on) return e;
+        const field = ENERGY_FIELD[s.what];
+        return { ...e, [field]: field === 'lowPower' || field === 'wakeForNetwork' ? s.value === 1 : s.value };
+      });
+      break;
+    case 'appearance':
+      mac.look = { look: s.dark ? 'dark' : 'light', dark: s.dark };
+      break;
+    case 'loginItem':
+      if (!s.on) mac.items = mac.items.filter((i) => i.path !== s.path);
+      else if (!mac.items.some((i) => i.path === s.path)) mac.items = [...mac.items, { path: s.path, name: s.path.split('/').pop()!.replace(/\.app$/, ''), hidden: false }];
+      break;
+    case 'launchAgent':
+      mac.agents = mac.agents.map((a) => (a.label === s.label ? { ...a, on: s.on } : a));
+      break;
+    case 'defaultSound': {
+      const output = !s.device.startsWith('in:');
+      st.sound = st.sound.map((d) => (d.output === output ? { ...d, default: d.id === s.device } : d));
+      break;
+    }
   }
 }
 
@@ -369,6 +486,27 @@ function describe(s: Setting, name: string | null): string {
       return `${of(s.id.split(':')[1] ?? s.id)} ${s.on ? 'starts' : 'no longer starts'} at sign-in`;
     case 'powerMode':
       return `Power mode: ${{ efficiency: 'Best power efficiency', balanced: 'Balanced', performance: 'Best performance' }[s.mode]}`;
+    // A Mac's, in control::words' own words (3.2).
+    case 'macEnergy': {
+      const on = (v: number) => (v === 1 ? 'on' : 'off');
+      const minutes = (m: number) => (m === 0 ? 'never' : m % 60 === 0 ? `${m / 60} h` : `${m} min`);
+      const says = {
+        lowPower: `Low Power Mode ${on(s.value)}`,
+        powerMode: `Energy mode: ${['Automatic', 'Low Power', 'High Power'][s.value] ?? 'Automatic'}`,
+        displaySleep: `Turn the display off after: ${minutes(s.value)}`,
+        sleep: `Sleep after: ${minutes(s.value)}`,
+        wakeForNetwork: `Wake for network access ${on(s.value)}`,
+      }[s.what];
+      return `${says} (${s.on === 'ac' ? 'on the power adapter' : 'on battery'})`;
+    }
+    case 'appearance':
+      return `macOS appearance: ${s.dark ? 'Dark' : 'Light'}`;
+    case 'loginItem':
+      return `${of(s.path.split('/').pop()!.replace(/\.app$/, ''))} ${s.on ? 'opens' : 'no longer opens'} at login`;
+    case 'launchAgent':
+      return `${of(s.label)} ${s.on ? 'runs' : 'no longer runs'} in the background`;
+    case 'defaultSound':
+      return `${s.device.startsWith('in:') ? 'Default microphone' : 'Default speaker'}: ${of(s.device)}`;
     default:
       return `${name ? `${name}: ` : ''}${s.kind} changed`;
   }
@@ -422,9 +560,10 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
     }
     case 'clear_temp_files': {
       const windows = !!args.windows;
-      const had = windows ? st.cleanup.windowsTemp! : st.cleanup.temp;
+      const had = windows ? st.cleanup.windowsTemp! : isMac ? mac.temp : st.cleanup.temp;
       const left = { bytes: 0, files: 0, skipped: 3 };
       if (windows) st.cleanup.windowsTemp = left;
+      else if (isMac) mac.temp = left;
       else st.cleanup.temp = left;
       record(`Cleared ${windows ? "Windows' temporary files" : 'your temporary files'}: ${(had.bytes / 1e9).toFixed(1)} GB`, null, null, windows);
       return out({ ...had, skipped: 3 });
@@ -444,7 +583,7 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
       write(s);
       const now2 = read(s);
       const same = JSON.stringify(before) === JSON.stringify(now2);
-      const change = record(describe(now2, (args.name as string | null) ?? null), key(s), same ? null : before, s.kind === 'gpuScheduling' || s.kind === 'dns');
+      const change = record(describe(now2, (args.name as string | null) ?? null), key(s), same ? null : before, s.kind === 'gpuScheduling' || s.kind === 'dns' || s.kind === 'macEnergy');
       return out({ now: now2, change });
     }
     case 'undo_change': {
@@ -457,6 +596,21 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
     }
     case 'open_windows_settings':
       return out(null);
+    case 'mac_energy':
+      return out(mac.energy);
+    case 'mac_startup':
+      return out({ items: args.items ? mac.items : [], itemsError: null, agents: mac.agents });
+    case 'mac_appearance':
+      return out(mac.look);
+    case 'mac_cleanup':
+      return out({ trashItems: args.trash ? mac.trash : null, trashError: null, temp: mac.temp });
+    case 'mac_empty_trash':
+      mac.trash = 0;
+      record('Emptied the Trash', null, null);
+      return out(null);
+    case 'mac_updates':
+      await new Promise((r) => setTimeout(r, 600));
+      return out(mac.updates);
     default:
       throw new Error(`no preview for ${cmd}`);
   }

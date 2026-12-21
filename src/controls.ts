@@ -1,10 +1,12 @@
 // Windows settings from Clokrix (3.0; the owner, 2026-12-20: "clokrix should be able to do
-// everything, so a user should not go into the Settings app"). Each change goes through the app
+// everything, so a user should not go into the Settings app"), and a Mac's (3.2; the owner,
+// 2026-12-21: "add macOS settings to Clokrix"). Each change goes through the app
 // (src-tauri/src/controls.rs): read as it was, written, read back, kept in "Changes Clokrix made"
-// with its Undo. In the browser preview, a constructed PC answers (sim-controls.ts).
+// with its Undo. In the browser preview, a constructed PC or Mac answers (sim-controls.ts).
 
 import { invoke } from '@tauri-apps/api/core';
 import { inTauri } from './ipc';
+import { isMac } from './platform';
 import type {
   BatteryHealth,
   CapacityPoint,
@@ -15,6 +17,11 @@ import type {
   DnsAdapter,
   FolderSize,
   GpuChoice,
+  MacAppearance,
+  MacCleanup,
+  MacEnergySource,
+  MacStartup,
+  MacUpdate,
   PowerMode,
   PowerSettings,
   RadioState,
@@ -77,6 +84,37 @@ export const clearTempFiles = (windows: boolean): Promise<Tally> => call('clear_
 export const biggestFolders = (path: string): Promise<FolderSize[]> => call('biggest_folders', { path });
 export const stopFolderScan = (): Promise<void> => call('stop_folder_scan');
 
+// A Mac's own (3.2).
+export const macEnergy = (): Promise<MacEnergySource[]> => call('mac_energy');
+/** With `items`, the login items too: macOS asks once before Clokrix reads them. */
+export const macStartup = (items: boolean): Promise<MacStartup> => call('mac_startup', { items });
+export const macAppearance = (): Promise<MacAppearance> => call('mac_appearance');
+/** With `trash`, the Trash's count too: macOS asks once before Clokrix asks Finder. */
+export const macCleanup = (trash: boolean): Promise<MacCleanup> => call('mac_cleanup', { trash });
+export const macEmptyTrash = (): Promise<void> => call('mac_empty_trash');
+export const macUpdates = (): Promise<MacUpdate[]> => call('mac_updates');
+
+/** The computer's own system and its settings app, in the page's words. */
+export const OS = isMac ? 'macOS' : 'Windows';
+export const SETTINGS_APP = isMac ? 'System Settings' : 'Windows Settings';
+
+/** System Settings' pages a Mac's cards open (the app opens only these). */
+export const MAC_PAGE = {
+  battery: 'x-apple.systempreferences:com.apple.preference.battery',
+  lockScreen: 'x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension',
+  displays: 'x-apple.systempreferences:com.apple.preference.displays',
+  sound: 'x-apple.systempreferences:com.apple.preference.sound',
+  bluetooth: 'x-apple.systempreferences:com.apple.preferences.Bluetooth',
+  wifi: 'x-apple.systempreferences:com.apple.wifi-settings-extension',
+  network: 'x-apple.systempreferences:com.apple.preference.network',
+  loginItems: 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
+  appearance: 'x-apple.systempreferences:com.apple.Appearance-Settings.extension',
+  softwareUpdate: 'x-apple.systempreferences:com.apple.preferences.softwareupdate',
+  automation: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation',
+  fullDisk: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
+  storage: 'x-apple.systempreferences:com.apple.settings.Storage',
+} as const;
+
 /** A refusal as the page says it. */
 export function errorWords(e: unknown): string {
   const c = e as Partial<ControlError> | string | null;
@@ -86,20 +124,22 @@ export function errorWords(e: unknown): string {
     case 'refused':
       return `Not changed: ${c.detail}.`;
     case 'notKept':
-      return 'Windows did not keep the change.';
+      return `${OS} did not keep the change.`;
     case 'notHere':
-      return `This PC has no ${c.detail}.`;
+      return isMac ? `This Mac has no ${c.detail}.` : `This PC has no ${c.detail}.`;
     case 'onlyInSettings':
-      return 'Only Windows Settings changes this here.';
+      return `Only ${SETTINGS_APP} changes this here.`;
+    case 'notAllowed':
+      return 'macOS needs your permission first: allow Clokrix in System Settings → Privacy & Security → Automation.';
     default:
-      return `Windows refused it: ${c.detail}.`;
+      return `${OS} refused it: ${c.detail}.`;
   }
 }
 
-/** The Windows Settings page a refusal points to, if it is one of those. */
+/** The settings page a refusal points to (Windows Settings', or System Settings'), if any. */
 export function settingsPageOf(e: unknown): string | null {
   const c = e as Partial<ControlError> | null;
-  return c && typeof c === 'object' && c.kind === 'onlyInSettings' ? (c.detail ?? null) : null;
+  return c && typeof c === 'object' && (c.kind === 'onlyInSettings' || c.kind === 'notAllowed') ? (c.detail ?? null) : null;
 }
 
 export const MODE_LABEL: Record<PowerMode, string> = {
