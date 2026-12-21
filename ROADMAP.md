@@ -7543,7 +7543,7 @@ phone wheel, the lighting, and Windows settings.
       3ab97069d855a4ddbe17d1da2c56051d01a307dc5e079bcb41fa01566be86089), `latest.json` and
       `SHA256SUMS.txt`; the public releases repository; and the website, where the job found
       `/download` giving this MSI and `/updates/latest.json` offering 3.1.0.
-- [ ] **The Mac's downloads**: the same run's Mac job built the app, its disk image and its
+- [x] **The Mac's downloads** (published with 3.1.1, below): the same run's Mac job built the app, its disk image and its
       update, signed ad hoc (`Signature=adhoc`; the app carries the relay's address and Pro's
       checkout): `Clokrix_3.1.0_aarch64.dmg` (SHA-256
       b7807d9b4e86c0101f804d76809622dc959992c95176f38012c3fea796959da4) and
@@ -7557,6 +7557,34 @@ phone wheel, the lighting, and Windows settings.
       (each file's full path; checked here with `pnpm --dir`: the old path is missing from
       `licence/`, the full one found). The Mac's downloads need a new release run: the owner is
       asked before a 3.1.1, as the plan says.
+- [x] **The owner** (2026-12-21), asked whether to release 3.1.1 for the Mac's downloads:
+      "Release 3.1.1 (Recommended)".
+- [x] **3.1.1** (0508f3b): the version, and What's new's "Clokrix for Mac, ready to download"
+      (copied to the website's notes). Local checks: 346 page tests, 112 checkout tests, no type
+      errors, the lockfile, the notices. CI green on every job, the Mac's included (run
+      50800003680). `main` fast-forwarded to 0508f3b; Release run 50803440799, both jobs green:
+      - Windows': the tag `v3.1.1` on 0508f3b; `Clokrix_3.1.1_x64_en-US.msi` (20,389,888 bytes,
+        SHA-256 5c1457af50bb452159c5929201fdb91fbb160235eb7e13855c3af284b6b23621); the job found
+        the website's `/download` giving it and `/updates/latest.json` offering 3.1.1.
+      - The Mac's: signed ad hoc (`Identifier=app.clokrix.monitor`, `Signature=adhoc`), carrying
+        the relay's address and Pro's checkout; `Clokrix_3.1.1_aarch64.dmg` (6,393,040 bytes,
+        SHA-256 e2e68f60d581d838cba7f6103f70c686dcdaf5b702f9d5afdfaafa0b683d98d9) and
+        `Clokrix_3.1.1_aarch64.app.tar.gz` (6,500,458 bytes, SHA-256
+        04751f807045fd9c06d7d2d8241bfb892205f3c3077fbdd90dd55d2ae3369307). The job found the
+        website's `/download/mac` giving this disk image (the same digest) and
+        `/updates/latest.json` offering 3.1.1 to Macs, and still to Windows.
+      - The release has six files: the MSI, the disk image, the Mac's update, `latest.json`
+        (`windows-x86_64`, `windows-x86_64-msi` and `darwin-aarch64`, each on the website),
+        `SHA256SUMS.txt` and `SHA256SUMS-mac.txt`. The public releases repository's steps passed
+        (this session cannot read that repository). No key in either job's log.
+      - 3.1.0 stays Windows' only (its release has the MSI, its manifest and checksums); Windows
+        PCs on it are offered 3.1.1.
+- [ ] **The website's notes** show 3.1.1's after the checkout's next deploy (the one deployed is
+      from 08426c1), on the owner's go.
+- [ ] **The owner, on the MacBook:** the field check (`docs/field-check-3.1.md`) from the
+      website's Mac page; pictures of macOS's two first-open messages for that page; the
+      certificate (`docs/signing.md`) whenever they want macOS to keep Screen Recording across
+      updates.
 
 ## Risks
 
