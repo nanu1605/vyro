@@ -7466,7 +7466,22 @@ phone wheel, the lighting, and Windows settings.
 - [x] **`/download/mac`** (`downloads.ts`): the newest disk image, the `.dmg` in the folder of
       the release whose Mac update the manifest names; "No Mac release yet." before one.
       `/download` stays Windows'. Tested (111 checkout tests).
-- [ ] The legal pages with both prices and the Mac's data. Nothing here is deployed before 3.1.
+- [x] **The legal pages for the Mac** (`licence/src/site.ts`), dated 21 December 2026, the day
+      to move to if 3.1 deploys later:
+      - the terms: a key for Windows or for Mac, each on its own kind of computer; both prices;
+        what Clokrix for Mac needs, and its page for what it does and cannot; "computer" where a
+        Mac is meant too; fan and GPU changes on a Windows PC;
+      - privacy: each purchase's product; a Mac's id, a hash of its hardware UUID; what a Mac
+        sends (its name on the network, chip, graphics, macOS and Clokrix versions, and that it
+        is a Mac), as `edition::About` and `machine_guid` do; the accent's look behind the window,
+        kept nowhere, and Screen Recording on a Mac;
+      - delivery: the Mac's download beside Windows'.
+      The refunds page stays as it is. The current versions are kept word for word
+      (`earlier.ts`): terms v4 from 16 December, 7:45 pm IST; privacy v6 from 17 December,
+      11:19 am IST; delivery v2 from 15 December, 2:30 am IST. Each was rendered by the test
+      Worker before the change, checked against the code each deploy ran, and compared with the
+      served page byte for byte. Checkout tests: 112. A side-by-side of old and new for the owner
+      to approve before the deploy. Nothing here is deployed before 3.1.
 
 ### Step 5: records
 

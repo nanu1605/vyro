@@ -33,10 +33,10 @@ export interface Seller {
 const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
-  '/terms': '16 December 2026',
-  '/privacy': '17 December 2026',
+  '/terms': '21 December 2026',
+  '/privacy': '21 December 2026',
   '/refunds': '16 December 2026',
-  '/delivery': '15 December 2026',
+  '/delivery': '21 December 2026',
 };
 
 /** The website's paths, each with its page. */
@@ -101,8 +101,10 @@ a ticket number, so you can ask about its status, and our Grievance Officer's fi
 copy of your complaint as we recorded it.</p>`;
 }
 
-/** Both prices, said once: ₹10,000 in India, including all taxes, and $100 elsewhere. */
+/** Both prices, said once: ₹10,000 in India, including all taxes, and $100 elsewhere; a Mac's
+ * (3.1) ₹15,000 and $180. */
 const BOTH = `${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere`;
+const BOTH_MAC = `${shownPrice('INR', 'mac')} in India, including all taxes, and ${shownPrice('USD', 'mac')} elsewhere`;
 
 function terms(s: Seller): string {
   return policy(
@@ -111,31 +113,36 @@ function terms(s: Seller): string {
     `<p>These terms cover buying Clokrix Pro from ${esc(s.name)} ("we", "us"). By paying, you agree to them.</p>
 ${company(s)}
 <h2>What you buy</h2>
-<p>A Clokrix Pro key. It turns on every part of Clokrix on one Windows PC at a time, for life, with every update.
-You can move it to another PC once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
+<p>A Clokrix Pro key, for Windows or for Mac. A key for Windows turns on every part of Clokrix on one Windows PC
+at a time; a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time. Each is
+for life, with every update, and works only on its own kind of computer. You can move it to another computer of
+the same kind once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
+<p>Clokrix for Mac needs a Mac with Apple silicon on macOS 14 or later, and does not do everything Clokrix does on
+Windows: <a href="/mac">its page</a> lists what it does and what it cannot.</p>
 <h2>Activation</h2>
 <p>Pro checks your key with our activation service when you turn it on or move it, and about once a week while the
-PC is online. If the service cannot be reached, Pro keeps working on the PC it is on. If we ever close the service
-for good, we will first release an update of Clokrix that keeps Pro working without it, and say so here at least
-90 days before.</p>
+computer is online. If the service cannot be reached, Pro keeps working on the computer it is on. If we ever close
+the service for good, we will first release an update of Clokrix that keeps Pro working without it, and say so here
+at least 90 days before.</p>
 <h2>Price and payment</h2>
-<p>Clokrix Pro costs ${BOTH} (in US dollars), paid once. There is no subscription and nothing
-renews. The payment page shows the price for where you are, and lets you pay the other instead.
+<p>Clokrix Pro for Windows costs ${BOTH} (in US dollars); Clokrix Pro for Mac costs
+${BOTH_MAC} (in US dollars). Each is paid once. There is no subscription and nothing renews. The
+payment page shows the price for where you are, and lets you pay the other instead.
 In India the price includes GST at 18%; elsewhere it is the whole price, with no tax added to it.
 Razorpay takes the payment and emails you a receipt, and we email you a tax invoice with your key.
 The price is shown before you pay.</p>
 <h2>Trying it first</h2>
-<p>Every PC gets Pro free for 7 days from Clokrix's first start, with no card needed, so you can check that Clokrix
-works on your PC before you buy.</p>
+<p>Every PC and Mac gets Pro free for 7 days from Clokrix's first start, with no card needed, so you can check that
+Clokrix works on your computer before you buy.</p>
 <h2>Using your key</h2>
-<p>The key is for you, on one PC at a time. Please do not share, publish or resell it. A key that is refunded or
-shared is turned off, and the PC it is on goes back to Clokrix Free. If you dispute the payment with your bank or
-card issuer, we may pause the key while the dispute is open: if the payment stays with us, we turn it back on; only
-if the money goes back to you do we turn it off for good.</p>
+<p>The key is for you, on one computer at a time. Please do not share, publish or resell it. A key that is refunded
+or shared is turned off, and the computer it is on goes back to Clokrix Free. If you dispute the payment with your
+bank or card issuer, we may pause the key while the dispute is open: if the payment stays with us, we turn it back
+on; only if the money goes back to you do we turn it off for good.</p>
 <h2>The software</h2>
-<p>Clokrix reads your PC's sensors and, if you ask it to, changes fan speeds and GPU settings. It is provided as it
-is. Fan and GPU changes are made at your own risk; Clokrix can return both to their defaults at any time. As far
-as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
+<p>Clokrix reads your computer's sensors and, on a Windows PC, if you ask it to, changes fan speeds and GPU
+settings. It is provided as it is. Fan and GPU changes are made at your own risk; Clokrix can return both to their
+defaults at any time. As far as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
 <h2>Refunds</h2>
 <p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying, for any reason.
 After that, we fix or refund, as you choose, anything defective or not as described.</p>
@@ -169,13 +176,15 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
 <p><strong>We do not sell your personal data.</strong></p>
 <h2>What we keep</h2>
 <ul>
-  <li>For each purchase: Razorpay's order and payment ids, the key, what was paid and when.</li>
+  <li>For each purchase: Razorpay's order and payment ids, the key and whether it is for Windows or for Mac, what was
+  paid and when.</li>
   <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
   (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
   <li>For each key we give free of charge, its bill: the same details of the person it is given to, as we take them
   down.</li>
-  <li>For each key: the PC it is on, as a one-way hash of Windows' installation id (never the id itself), when it
-  was turned on or moved and when it last checked in, and what the app says of that PC (below).</li>
+  <li>For each key: the computer it is on, as a one-way hash of Windows' installation id or, on a Mac, of its
+  hardware UUID (never the id itself), when it was turned on or moved and when it last checked in, and what the app
+  says of that computer (below).</li>
   <li>For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket
   number, and when we acknowledged and resolved it.</li>
 </ul>
@@ -187,8 +196,9 @@ Razorpay with your order.</p>
   when: with our accounts,
   as long as tax and company law require, which is at least eight financial years from the end of the financial
   year they relate to.</li>
-  <li>A key's PC details: while the key is on that PC, with no end date while it works, since Pro needs them there.
-  Freeing the key from the PC deletes them, and so does a refund; moving it replaces them with the new PC's. A key we
+  <li>A key's computer details: while the key is on that computer, with no end date while it works, since Pro needs
+  them there. Freeing the key from the computer deletes them, and so does a refund; moving it replaces them with the
+  new computer's. A key we
   turn off ourselves keeps them, so that it can be turned back on there, until we remove it.</li>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
   <li>Complaints: until three years after they are resolved, then deleted.</li>
@@ -214,19 +224,25 @@ Razorpay with your order.</p>
 country: they may be outside India. Cloudflare serves this website from data centres around the world, and
 Razorpay and Resend may also handle data in other countries.</p>
 <h2>The app</h2>
-<p>Clokrix's readings stay on your PC, unless you pair a phone (below). For Pro, the app sends this website the key
-and the PC's hash: to turn Pro on, to move it, and at most once a week to check the key is still good. Since
-version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows and
-Clokrix versions, so we can help with your key and see which PC it is on. Nothing else about the PC is sent.</p>
+<p>Clokrix's readings stay on your computer, unless you pair a phone (below). For Pro, the app sends this website the
+key and the computer's hash: to turn Pro on, to move it, and at most once a week to check the key is still good.
+Since version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows
+and Clokrix versions, so we can help with your key and see which PC it is on. Clokrix for Mac sends the same of a
+Mac: its name as your network knows it, its chip and graphics, its macOS and Clokrix versions, and that it is a Mac.
+Nothing else about the computer is sent.</p>
+<p>If you choose an accent that follows the window behind Clokrix, it looks at the part of the screen behind its
+window twice a second, only to pick a colour: the picture is never kept or sent. On a Mac this needs Screen
+Recording, which macOS asks you for.</p>
 <p>Once a day, unless you turn update checks off in Settings, the app asks this website whether a newer Clokrix is
-out. That question carries no key and nothing about the PC.</p>
+out. That question carries no key and nothing about the computer.</p>
 <h2>Your phone</h2>
-<p>On your own network, a paired phone talks to the PC directly. If you turn on Settings → Remote → From anywhere, the PC
-and its phones connect through Clokrix's relay, which also runs on Cloudflare. The relay passes what they send each other
-sealed with keys it never has, so it cannot read it; it sees their network addresses and keeps a hash of each one's
-key. For the screen, Cloudflare's or Google's STUN servers see the PC's and phone's network addresses and, where it
-is turned on, Cloudflare's TURN server passes the picture without being able to read it. Notifications reach the
-phone through its browser's push service (such as Apple's or Google's), encrypted.</p>
+<p>On your own network, a paired phone talks to the computer directly. If you turn on Settings → Remote → From
+anywhere, the computer and its phones connect through Clokrix's relay, which also runs on Cloudflare. The relay
+passes what they send each other sealed with keys it never has, so it cannot read it; it sees their network
+addresses and keeps a hash of each one's key. For the screen, Cloudflare's or Google's STUN servers see the PC's and
+phone's network addresses and, where it is turned on, Cloudflare's TURN server passes the picture without being able
+to read it. Notifications reach the phone through its browser's push service (such as Apple's or Google's),
+encrypted.</p>
 <h2>This website</h2>
 <p>No cookies, no analytics and no advertising.</p>
 <h2>Your rights</h2>
@@ -279,7 +295,8 @@ function delivery(s: Seller): string {
   <li>If you opened Buy Pro from Clokrix, the app turns Pro on by itself within a minute.</li>
   <li>We email you your key, with its tax invoice; Razorpay emails you a receipt.</li>
 </ul>
-<p>Clokrix itself is a free download, here: <a href="${DOWNLOAD}">Download for Windows</a>.</p>
+<p>Clokrix itself is a free download, here: <a href="${DOWNLOAD}">Download for Windows</a>, or
+<a href="/mac">for Mac</a>.</p>
 <h2>If the key did not come</h2>
 <p>Open Buy Pro in Clokrix again: the app collects the key of a purchase it started. Otherwise, ${writeTo(s)} with the
 payment id from Razorpay's receipt, and we send the key within 2 working days.</p>`,

@@ -752,8 +752,9 @@ describe('the website', () => {
     }
     expect(terms).not.toContain('arbitration');
     // Activation, and a payment disputed with the bank.
-    expect(terms).toContain('If the service cannot be reached, Pro keeps working on the PC it is on.');
-    expect(terms).toContain('we will first release an update of Clokrix that keeps Pro working without it, and say so here at least\n90 days before.');
+    const flat = terms.replace(/\s+/g, ' ');
+    expect(flat).toContain('If the service cannot be reached, Pro keeps working on the computer it is on.');
+    expect(flat).toContain('we will first release an update of Clokrix that keeps Pro working without it, and say so here at least 90 days before.');
     expect(terms).not.toContain('charged back');
     expect(terms).toContain('we may pause the key while the dispute is open');
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
@@ -790,10 +791,10 @@ describe('the website', () => {
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 3, '/privacy': 5, '/refunds': 3, '/delivery': 1 };
+    const counts: Record<string, number> = { '/terms': 4, '/privacy': 6, '/refunds': 3, '/delivery': 2 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated 1[5-7] December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated (16|21) December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -837,6 +838,39 @@ describe('the website', () => {
     expect(v5).not.toContain('For each key we give free of charge');
     const v3 = await (await fetch(`${base}/privacy/v3`, { headers: from() })).text();
     expect(v3).toContain('until 16 December 2026, 7:45 pm IST.');
+    // Before the Mac (3.1): the terms, privacy and delivery as they were, each until the version of
+    // 21 December, and the one before each until it came.
+    const terms4 = await (await fetch(`${base}/terms/v4`, { headers: from() })).text();
+    expect(terms4).toContain('In force from 16 December 2026, 7:45 pm IST, until the version of 21 December 2026.');
+    expect(terms4).toContain('It turns on every part of Clokrix on one Windows PC at a time, for life, with every update.');
+    expect(terms4).not.toContain('Mac');
+    expect(await (await fetch(`${base}/terms/v3`, { headers: from() })).text()).toContain('until 16 December 2026, 7:45 pm IST.');
+    const privacy6 = await (await fetch(`${base}/privacy/v6`, { headers: from() })).text();
+    expect(privacy6).toContain('In force from 17 December 2026, 11:19 am IST, until the version of 21 December 2026.');
+    expect(privacy6).toContain('For each key we give free of charge');
+    expect(privacy6).toContain('Our Grievance Officer is A. Tester, Director');
+    expect(privacy6).not.toContain('hardware UUID');
+    expect(v5).toContain('until 17 December 2026, 11:19 am IST.');
+    const delivery2 = await (await fetch(`${base}/delivery/v2`, { headers: from() })).text();
+    expect(delivery2).toContain('In force from 15 December 2026, 2:30 am IST, until the version of 21 December 2026.');
+    expect(delivery2).toContain('<a href="/download">Download for Windows</a>.</p>');
+  });
+
+  it('names the Mac on the policies, with its price and what a Mac sends (3.1)', async () => {
+    const terms = (await (await fetch(`${base}/terms`, { headers: from() })).text()).replace(/\s+/g, ' ');
+    expect(terms).toContain('Last updated 21 December 2026.');
+    expect(terms).toContain('a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time');
+    expect(terms).toContain('works only on its own kind of computer');
+    expect(terms).toContain('Clokrix Pro for Windows costs ₹10,000 in India, including all taxes, and $100 elsewhere (in US dollars)');
+    expect(terms).toContain('Clokrix Pro for Mac costs ₹15,000 in India, including all taxes, and $180 elsewhere (in US dollars)');
+    expect(terms).toContain('<a href="/mac">its page</a> lists what it does and what it cannot');
+    const privacy = (await (await fetch(`${base}/privacy`, { headers: from() })).text()).replace(/\s+/g, ' ');
+    expect(privacy).toContain('a one-way hash of Windows\' installation id or, on a Mac, of its hardware UUID (never the id itself)');
+    expect(privacy).toContain('its chip and graphics, its macOS and Clokrix versions, and that it is a Mac.');
+    expect(privacy).toContain('the picture is never kept or sent. On a Mac this needs Screen Recording');
+    expect(privacy).toContain('the key and whether it is for Windows or for Mac');
+    const delivery = (await (await fetch(`${base}/delivery`, { headers: from() })).text()).replace(/\s+/g, ' ');
+    expect(delivery).toContain('<a href="/download">Download for Windows</a>, or <a href="/mac">for Mac</a>.');
   });
 
   it('has a page for the Mac: what it does and not, its price where you are, and how to open it (3.1)', async () => {
