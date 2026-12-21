@@ -269,6 +269,8 @@ fn main() {
             edition::get_edition,
             look::window_look,
             accent::windows_accent,
+            accent::screen_recording,
+            accent::open_screen_recording,
             edition::buy_pro,
             edition::enter_key,
             edition::release_pro,

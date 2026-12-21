@@ -84,8 +84,11 @@ pub fn windows_version() -> Option<String> {
 }
 
 /// Windows' "Transparency effects" (Settings → Personalisation → Colours); on where it cannot be
-/// read, as Windows has it by default.
+/// read, as Windows has it by default. On a Mac (3.1), off when Accessibility → Display's "Reduce
+/// transparency" is on.
 pub fn transparency_effects() -> bool {
+    #[cfg(target_os = "macos")]
+    return !clokrix_mac::sys::appearance::reduce_transparency();
     #[cfg(windows)]
     {
         use crate::winutil::{Key, HKEY_CURRENT_USER};
@@ -96,7 +99,7 @@ pub fn transparency_effects() -> bool {
         .and_then(|k| k.dword("EnableTransparency"))
         .is_none_or(|v| v != 0)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     true
 }
 

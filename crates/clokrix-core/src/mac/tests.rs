@@ -327,3 +327,28 @@ fn a_macbook_battery_for_the_card() {
     assert_eq!(h.minutes, Some(214));
     assert!((h.health.unwrap_or_default() - 91.43).abs() < 0.01);
 }
+
+#[test]
+fn the_picture_behind_reaches_the_colour_picker() {
+    // Constructed: a 128 x 72 red picture as macOS gives it, BGRA with 16 bytes after each row.
+    let pitch = 128 * 4 + 16;
+    let mut bgra = vec![0u8; pitch * 72];
+    for row in bgra.chunks_mut(pitch) {
+        for px in row[..128 * 4].chunks_mut(4) {
+            px.copy_from_slice(&[0, 0, 255, 255]);
+        }
+    }
+    let t = thumb(&clokrix_mac::behind::Picture {
+        width: 128,
+        height: 72,
+        pitch,
+        bgra,
+    });
+    assert!(!t.px.is_empty());
+    for [r, g, b] in &t.px {
+        assert!(
+            (r - 1.0).abs() < 1e-3 && *g < 1e-3 && *b < 1e-3,
+            "{r} {g} {b}"
+        );
+    }
+}

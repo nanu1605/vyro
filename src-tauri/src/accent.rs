@@ -2,7 +2,8 @@
 //! gets focus (the owner changes it in Windows Settings, then comes back). And, while the accent
 //! follows the window behind Clokrix's (Settings → Appearance), the colour glowing most in it,
 //! from a small picture taken twice a second while Clokrix's window shows (`clokrix_core::accent`
-//! and, on Windows, `screen::behind`). Both are told to the page when they change.
+//! and, on Windows, `screen::behind`; on a Mac, ScreenCaptureKit through `clokrix_core::mac`,
+//! with Screen Recording on). Both are told to the page when they change.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -109,8 +110,71 @@ fn run(app: &AppHandle) {
     log::info!("accent: stopped following the window behind");
 }
 
-/// Off Windows (the Linux build for tests) there is no window behind to look at.
-#[cfg(not(windows))]
+/// On a Mac (3.1): what shows under Clokrix's window, Clokrix's own windows left out. It needs
+/// Screen Recording, which macOS asks for the first time; without it there is no picture, and
+/// Settings says how to turn it on.
+#[cfg(target_os = "macos")]
+fn run(app: &AppHandle) {
+    use clokrix_core::accent::Follower;
+
+    if !clokrix_core::mac::can_see_behind() && !clokrix_core::mac::ask_to_see_behind() {
+        log::info!("accent: Screen Recording is off, so the window behind can't be seen");
+    }
+    log::info!("accent: following the window behind");
+    let mut follower = Follower::new();
+    let mut number = None;
+    while following(app) {
+        let Some(w) = app.get_webview_window("main") else {
+            return;
+        };
+        let shown = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+        if !shown {
+            std::thread::sleep(AWAY);
+            continue;
+        }
+        if number.is_none() {
+            // SAFETY: Tauri's NSWindow for the main window, which lives as long as the app.
+            number = w
+                .ns_window()
+                .ok()
+                .and_then(|p| unsafe { clokrix_core::mac::window_number(p) });
+        }
+        let picture = number.and_then(clokrix_core::mac::behind);
+        if let Some(told) = follower.see(picture.as_ref(), std::time::Instant::now()) {
+            if let Err(e) = app.emit(BEHIND_EVENT, told) {
+                log::debug!("emit {BEHIND_EVENT}: {e}");
+            }
+        }
+        std::thread::sleep(EVERY);
+    }
+    log::info!("accent: stopped following the window behind");
+}
+
+/// Whether Screen Recording is on for Clokrix, which the accent following the window behind
+/// needs on a Mac (3.1); `None` elsewhere, where nothing asks for it.
+#[tauri::command]
+pub fn screen_recording() -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    return Some(clokrix_core::mac::can_see_behind());
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
+/// Opens System Settings at Privacy & Security → Screen & System Audio Recording (a Mac, 3.1).
+#[tauri::command]
+pub fn open_screen_recording() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("cannot open System Settings: {e}"));
+    #[cfg(not(target_os = "macos"))]
+    Err("Screen Recording is a Mac's setting".into())
+}
+
+/// Elsewhere (the Linux build for tests) there is no window behind to look at.
+#[cfg(not(any(windows, target_os = "macos")))]
 fn run(app: &AppHandle) {
     while following(app) {
         std::thread::sleep(AWAY);

@@ -27,9 +27,27 @@ use crate::snapshot::{
 
 #[cfg(target_os = "macos")]
 mod live;
+/// Screen Recording, for the accent that follows the window behind Clokrix's.
+#[cfg(target_os = "macos")]
+pub use clokrix_mac::sys::behind::{
+    allowed as can_see_behind, ask as ask_to_see_behind, window_number,
+};
 /// The local time (the weekly report's clock).
 #[cfg(target_os = "macos")]
 pub use clokrix_mac::sys::host::local_time;
+
+/// A small picture of what shows under Clokrix's window numbered `window`, for the accent that
+/// follows it (`crate::accent`). `None` without Screen Recording or a window on screen.
+#[cfg(target_os = "macos")]
+pub fn behind(window: u32) -> Option<crate::lighting::colour::Thumb> {
+    let p = clokrix_mac::sys::behind::under(window)?;
+    Some(thumb(&p))
+}
+
+/// The picture made small for the colour picker: every pixel read, as macOS made it small.
+pub fn thumb(p: &clokrix_mac::behind::Picture) -> crate::lighting::colour::Thumb {
+    crate::lighting::colour::Thumb::from_bgra_rows(&p.bgra, p.width, p.height, p.pitch, 1)
+}
 #[cfg(target_os = "macos")]
 pub use live::{batteries, hardware, providers, system};
 

@@ -26,7 +26,7 @@
   import { followRemote, remoteStatus } from '../remote-status.svelte';
   import { GROUPS, PART_TITLES, group as groupOf, partOf, placeOf, proLine, remoteLine, searchSettings, startupLine, updatesLine, whereOf, type GroupId, type Setting } from '../settings-map';
   import { windowLook } from '../window-look.svelte';
-  import { getAutostart, getSensorTree, pickProfile, setAutostart, type OverlayCorner, type OverlaySettings } from '../ipc';
+  import { getAutostart, getScreenRecording, getSensorTree, openScreenRecording, pickProfile, setAutostart, type OverlayCorner, type OverlaySettings } from '../ipc';
   import { activeProfile, game, prefs, profiles, savePrefs } from '../prefs.svelte';
   import OverlayPlate from './OverlayPlate.svelte';
   import { pollLabel } from '../games';
@@ -94,10 +94,19 @@
     dragged = null;
     void save('Background transparency', () => savePrefs({ backgroundTransparency: v }));
   }
+  /** Screen Recording, which a Mac's accent following the window behind needs (3.1): read when
+   * that choice shows, and again when the window comes back from System Settings. */
+  let recording = $state<boolean | null>(null);
+  const readRecording = () => {
+    if (active && prefs.accentFrom === 'behind') void getScreenRecording().then((r) => (recording = r));
+  };
+  $effect(readRecording);
   /** Why the window is not see-through, when it is not. */
   const glassNote = $derived(
     !windowLook.transparency
-      ? 'Windows’ Transparency effects are off, so Clokrix’s surfaces are solid. They are in Windows Settings → Personalisation → Colours.'
+      ? isMac
+        ? 'macOS’s Reduce transparency is on, so Clokrix’s surfaces are solid. It is in System Settings → Accessibility → Display.'
+        : 'Windows’ Transparency effects are off, so Clokrix’s surfaces are solid. They are in Windows Settings → Personalisation → Colours.'
       : !windowLook.seeThrough
         ? 'The window itself becomes see-through on Windows 11 (version 22H2 or later). Here the glass is inside the window.'
         : null,
@@ -273,6 +282,8 @@
   const mode = $derived(MODES.find((m) => m.id === prefs.overlay.mode));
 </script>
 
+<svelte:window onfocus={readRecording} />
+
 <!-- A setting turned on or off (3.0, a row of its window's group): its name and a line, an (i)
      when there is more to say, and its switch at the end of the row. -->
 {#snippet toggle(id: string, title: string, line: string | null, checked: boolean, onchange: (on: boolean) => void, more: string | undefined = undefined, disabled = false)}
@@ -359,6 +370,15 @@
         </div>
         <p class="note">{ACCENT_FROM.find((f) => f.id === prefs.accentFrom)?.line}</p>
         {#if prefs.accentFrom === 'behind'}
+          {#if recording === false}
+            <p class="note" role="status">
+              Clokrix needs Screen Recording to see what is behind it: turn on Clokrix in System Settings → Privacy & Security → Screen & System
+              Audio Recording, and let macOS reopen it.
+            </p>
+            <div class="actions">
+              <button type="button" onclick={() => void save('Screen Recording', openScreenRecording)}>Open Privacy & Security</button>
+            </div>
+          {/if}
           <p class="note">
             Clokrix looks at the window right behind it twice a second, only to pick a colour. Nothing is kept or sent. With no strong colour
             behind, it goes back to the colour above.

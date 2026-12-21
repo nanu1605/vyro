@@ -2,6 +2,7 @@
 //! types; none writes, and none needs administrator rights.
 
 pub mod appearance;
+pub mod behind;
 mod cf;
 pub mod host;
 pub mod iokit;
@@ -38,6 +39,12 @@ mod live {
         println!("local time (weekday from Monday 0, h, m, s): {local:?}");
         assert!(local.is_some_and(|(d, h, m, s)| d < 7 && h < 24 && m < 60 && s < 61));
         println!("accent: {:?}", appearance::accent_colour());
+        println!("reduce transparency: {}", appearance::reduce_transparency());
+        // No window has this number: no picture, and an answer within the wait.
+        let started = std::time::Instant::now();
+        println!("screen recording allowed: {}", behind::allowed());
+        assert!(behind::under(u32::MAX).is_none());
+        println!("no picture for no window, in {:?}", started.elapsed());
         let procs = procs::list(host::timebase());
         println!(
             "processes: {} ({} readable)",

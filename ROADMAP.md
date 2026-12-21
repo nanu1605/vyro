@@ -7395,7 +7395,17 @@ phone wheel, the lighting, and Windows settings.
       Screen and Wheel, Startup without the sensor service), and the search finding each of a
       Mac's settings by its Mac name and none a Mac leaves out: clean here. Fixed on the way:
       the search's index lost "Start with Windows" once its name depended on the computer.
-- [ ] The accent from the window behind (ScreenCaptureKit).
+- [x] **The accent from the window behind, on a Mac** (`clokrix-mac`'s `behind.rs` and
+      `sys/behind.rs`): ScreenCaptureKit's picture of the part of the display under Clokrix's
+      window, Clokrix's own windows left out, made small by macOS (128 px across, the window's
+      shape kept), into the same colour picker as Windows' (`accent::Follower`), twice a second
+      while the window shows. It needs Screen Recording, which macOS asks for when the choice is
+      made; without it, Appearance says so and opens Privacy & Security, and reads it again when
+      the window comes back. Which display, which part and how small are tested on Linux, the
+      picture reaching the picker in the core; CI's Mac takes no picture of a window that is not
+      there, within the wait.
+- [x] **macOS's Reduce transparency** (Accessibility → Display) turns the glass solid, as
+      Windows' Transparency effects do, and Appearance names it.
 
 ### Step 3: Pro for Mac
 

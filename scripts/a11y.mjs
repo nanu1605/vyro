@@ -1873,8 +1873,9 @@ const MAC_TABS = TABS.filter((t) => !['Cooling', 'GPU tuning', 'Gaming', 'Lighti
 const MAC_LEAVES_OUT = (s) => ['profile', 'gaming', 'overlay', 'service'].includes(s.part) || ['screen', 'wheel'].includes(s.tab);
 
 async function sweepMac(browser, theme, width) {
-  const { ctx, page } = await open(browser, `${BASE}/?mac`, { width, theme });
-  await page.goto(`${BASE}/?mac`);
+  // Screen Recording off, as on a Mac that has not allowed it yet.
+  const { ctx, page } = await open(browser, `${BASE}/?mac&norecording`, { width, theme });
+  await page.goto(`${BASE}/?mac&norecording`);
   await page.waitForTimeout(1200);
   const at = (t) => `Mac · ${t} · ${theme} ${width}px`;
   const names = await page.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.textContent?.trim() ?? ''));
@@ -1906,6 +1907,15 @@ async function sweepMac(browser, theme, width) {
     if (id === 'general') {
       checks++;
       if (await page.locator('dialog.section[open] #set-service').count()) problem(at('Settings · general'), 'shows the sensor service');
+    }
+    if (id === 'appearance') {
+      // The accent following the window behind says Screen Recording is needed, and how.
+      await page.locator('dialog.section[open]').getByRole('button', { name: 'The window behind' }).click();
+      const note = page.locator('dialog.section[open] [role="status"]', { hasText: 'Screen Recording' });
+      checks++;
+      if (!(await note.waitFor({ timeout: 2000 }).then(() => true, () => false))) problem(at('Settings · appearance'), 'no word of Screen Recording');
+      await axe(page, at('Settings · appearance, Screen Recording off'));
+      await noSidewaysScroll(page, at('Settings · appearance, Screen Recording off'));
     }
     await closeGroup(page);
   }

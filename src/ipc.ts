@@ -1263,6 +1263,20 @@ export async function getWindowsAccent(): Promise<string | null> {
   return invoke<string | null>('windows_accent').catch(() => null);
 }
 
+/** Whether Screen Recording is on for Clokrix (a Mac, 3.1), which the accent following the window
+ * behind needs; `null` where nothing asks for it. In the preview as a Mac, on, or off with
+ * `?norecording`. */
+export async function getScreenRecording(): Promise<boolean | null> {
+  if (!inTauri) return isMac ? !new URLSearchParams(location.search).has('norecording') : null;
+  return invoke<boolean | null>('screen_recording').catch(() => null);
+}
+
+/** Opens System Settings at Privacy & Security → Screen & System Audio Recording (a Mac, 3.1). */
+export async function openScreenRecording(): Promise<void> {
+  if (!inTauri) return;
+  await invoke('open_screen_recording');
+}
+
 /** Windows' accent colour after it changes (the app reads it again when the window gets focus). */
 export async function onWindowsAccent(cb: (c: string | null) => void): Promise<() => void> {
   if (!inTauri) return () => {};
