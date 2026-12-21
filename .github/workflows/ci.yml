@@ -150,6 +150,87 @@ jobs:
       - name: The checkout in workerd, with Razorpay played by the tests
         run: pnpm --dir licence test
 
+  # 3.1: the Mac job runs only when a push changes Rust code or the app's own files (the owner,
+  # 2026-12-21: "Only on Rust changes (Recommended)"): a macOS minute counts as 10 of the
+  # account's Actions minutes. By hand (Run workflow) it always runs.
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" = pull_request ]; then
+            from="$BASE"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            from="$BEFORE"
+          else
+            from=$(git merge-base origin/main HEAD)
+          fi
+          if git diff --name-only "$from" HEAD \
+            | grep -Eq '\.rs$|(^|/)Cargo\.(toml|lock)$|^crates/|^src-tauri/|^\.github/workflows/ci\.yml$'; then
+            rust=true
+          else
+            rust=false
+          fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "Mac job runs: $rust (changes since ${from:0:7})" >> "$GITHUB_STEP_SUMMARY"
+
+  mac:
+    name: Mac app (Apple silicon)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+      - run: cargo clippy -p clokrix-core -p clokrix --all-targets -- -D warnings
+      - name: Test core
+        run: cargo test -p clokrix-core
+      - name: Test the app's own logic
+        run: cargo test -p clokrix
+      - name: Build the app and the .dmg
+        env:
+          CLOKRIX_RELAY_URL: ${{ vars.CLOKRIX_RELAY_URL }}
+          CLOKRIX_LICENCE_URL: ${{ vars.CLOKRIX_LICENCE_URL }}
+          CLOKRIX_LICENCE_PUBKEY: ${{ vars.CLOKRIX_LICENCE_PUBKEY }}
+        run: pnpm tauri build
+      - name: Collect the Mac build
+        run: |
+          mkdir -p dist-mac
+          cp target/release/bundle/dmg/*.dmg dist-mac/
+      - uses: actions/upload-artifact@v4
+        # The test build, for the owner's MacBook: download it within 3 days. Not a check itself.
+        continue-on-error: true
+        with:
+          name: clokrix-mac-${{ github.sha }}
+          path: dist-mac/
+          retention-days: 3
+
   tauri-windows:
     name: Tauri app (Windows)
     runs-on: windows-latest

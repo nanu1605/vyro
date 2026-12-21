@@ -19,5 +19,5 @@ And, from the icon and the logo:
 The name, logo and icon are the owner's and are not covered by the code's licences.
 
 `node scripts/icons.mjs` makes every icon and installer picture from these (`src-tauri/icons`,
-`src/phone/public/icons`, `src-tauri/wix`). The app draws the logo itself from `src/brand.ts`, the
-same shapes.
+among them the Mac's `icon.icns` (3.1), `src/phone/public/icons`, `src-tauri/wix`). The app draws
+the logo itself from `src/brand.ts`, the same shapes.

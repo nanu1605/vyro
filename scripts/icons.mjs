@@ -10,7 +10,9 @@
 //   maskable and Apple ones are full-bleed (the phone rounds or masks them), with the mark inside
 //   the safe zone. icon.svg is the icon as drawn, icon-small.svg the browser tab's;
 // - src-tauri/wix: banner.bmp (493 x 58) and dialog.bmp (493 x 312), the installer's pictures:
-//   white where Windows Installer writes its black text.
+//   white where Windows Installer writes its black text;
+// - src-tauri/icons/icon.icns (3.1): the Mac's, 16 to 1024 px, the tile 824 of 1024 across with a
+//   soft shadow below, as macOS draws app icons (the small icon up to 32 px).
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -21,7 +23,8 @@ const SMALL = readFileSync(`${BRAND}/clokrix-icon-small.svg`, 'utf8');
 const BLEED = ICON.replace(/<rect width="512" height="512" rx="96" /, '<rect width="512" height="512" ');
 if (BLEED === ICON) throw new Error("clokrix-icon.svg: the icon's tile was not found");
 
-const browser = await chromium.launch();
+// CHROMIUM=<path> for a Chromium of its own, when Playwright's is not installed.
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
 /** Draws `layers` ({svg, x, y, w, h} or {fill, x, y, w, h}) on a w x h canvas: PNG and RGBA. */
@@ -43,7 +46,13 @@ async function draw(w, h, layers) {
         const img = new Image();
         img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(sized)))}`;
         await img.decode();
+        if (l.shadow) {
+          ctx.shadowColor = l.shadow.colour;
+          ctx.shadowBlur = l.shadow.blur;
+          ctx.shadowOffsetY = l.shadow.y;
+        }
         ctx.drawImage(img, l.x, l.y, l.w, l.h);
+        ctx.shadowColor = 'transparent';
       }
       return { png: c.toDataURL('image/png').split(',')[1], rgba: Array.from(ctx.getImageData(0, 0, w, h).data) };
     },
@@ -71,6 +80,28 @@ function ico(frames) {
     at += png.length;
   });
   return Buffer.concat([head, ...frames.map((f) => f.png)]);
+}
+
+/** An .icns of PNG pictures ([type, png]), as macOS 10.7 and later read them. */
+function icns(entries) {
+  const parts = entries.map(([type, png]) => {
+    const head = Buffer.alloc(8);
+    head.write(type, 0, 'ascii');
+    head.writeUInt32BE(png.length + 8, 4);
+    return Buffer.concat([head, png]);
+  });
+  const head = Buffer.alloc(8);
+  head.write('icns', 0, 'ascii');
+  head.writeUInt32BE(8 + parts.reduce((n, p) => n + p.length, 0), 4);
+  return Buffer.concat([head, ...parts]);
+}
+
+/** The icon as macOS draws app icons: the tile 824 of 1024 across, centred, a soft shadow below. */
+function macIcon(svg, size) {
+  const w = Math.round((size * 824) / 1024);
+  const at = Math.round((size - w) / 2);
+  const shadow = size >= 64 ? { colour: 'rgba(0, 0, 0, 0.35)', blur: (size * 14) / 1024, y: (size * 10) / 1024 } : null;
+  return draw(size, size, [{ svg, x: at, y: at, w, h: w, shadow }]);
 }
 
 /** A 24-bit .bmp (bottom-up rows, padded to 4 bytes), as Windows Installer's dialogs take. */
@@ -111,6 +142,23 @@ writeFileSync('src-tauri/icons/128x128@2x.png', (await icon(ICON, 256)).png);
 writeFileSync('src-tauri/icons/icon.png', (await icon(ICON, 512)).png);
 // Notifications' app icon (Windows shows it at 16 to 48 px): the small icon, installed beside the app.
 writeFileSync('src-tauri/icons/notification.png', (await icon(SMALL, 64)).png);
+
+// The Mac (3.1): each type's size, the small icon up to 32 px.
+const MAC = [
+  ['icp4', 16],
+  ['icp5', 32],
+  ['ic11', 32],
+  ['ic12', 64],
+  ['ic07', 128],
+  ['ic13', 256],
+  ['ic08', 256],
+  ['ic14', 512],
+  ['ic09', 512],
+  ['ic10', 1024],
+];
+const macPictures = [];
+for (const [type, px] of MAC) macPictures.push([type, (await macIcon(px <= 32 ? SMALL : ICON, px)).png]);
+writeFileSync('src-tauri/icons/icon.icns', icns(macPictures));
 
 // The phone app.
 const PHONE = 'src/phone/public/icons';

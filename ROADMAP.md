@@ -7274,6 +7274,52 @@ The owner (2026-12-20): "release 3.0".
 - [ ] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)), and the
       new website opened on a PC and a phone, in light and dark.
 
+## 3.1 — Clokrix for Mac
+
+The owner (2026-12-20, point 5): "We have to launch clokrix For the MacBook as well, without any
+GPU tuning software, as MacBook doesn't support it. The MacBook one's price will be different
+from the Windows one." And: "I have a MacBook, but the developer account is not needed." The
+price (2026-12-21): "15000", then "$180 elsewhere": Clokrix Pro for Mac is ₹15,000 in India, all
+taxes included, and $180 elsewhere, paid once; Windows Pro stays ₹10,000 and $100. Branch
+`claude/vyro-3.1`, from the 3.0 release.
+
+**What it runs on:** Apple silicon (M1 and later), macOS 14 Sonoma or later. **What it can't
+have:** GPU tuning, fan control (fan speeds are read), game frame rates and the overlay, the
+phone wheel, the lighting, and Windows settings.
+
+### Step 4 first: CI on a Mac
+
+- [x] **A macOS job in CI** (`Mac app (Apple silicon)`, `macos-14`): clippy for the core and the
+      app, the core's and the app's tests, then the app and its `.dmg` built, kept 3 days as
+      `clokrix-mac-<commit>`. It runs only when a push changes Rust code, `crates/`, `src-tauri/`
+      or `ci.yml` (the owner, on the cost: a macOS minute counts as 10 of the account's Actions
+      minutes: "Only on Rust changes (Recommended)"); by hand it always runs. A Linux job (`What
+      changed`) decides.
+- [x] **The Mac's settings** (`src-tauri/tauri.macos.conf.json`, merged over the app's own on a
+      Mac): a `.app` and a `.dmg`, macOS 14 at least, no sensor service built, no PawnIO notice.
+- [x] **The Mac's icon** (`src-tauri/icons/icon.icns`), 16 to 1024 px, made by
+      `scripts/icons.mjs` with the rest: the tile 824 of 1024 across with a soft shadow below, as
+      macOS draws app icons. The other icons came out byte for byte the same.
+
+### Step 1: the core reads a Mac
+
+- [ ] CPU, temperatures and fans (SMC), GPU and power (IOReport), memory, processes, battery,
+      storage, network, displays, and a machine id for Pro.
+
+### Step 2: the app on the Mac
+
+- [ ] Vibrancy, the menu bar, start at login, macOS's accent colour, the accent from the window
+      behind (ScreenCaptureKit), the Windows-only views hidden, the sweep as a Mac.
+
+### Step 3: Pro for Mac
+
+- [ ] The second product, keys that carry their platform, invoices, the dashboard, the legal
+      pages, and the website's Mac download.
+
+### Step 5: records
+
+- [ ] README, `docs/pro.md`, `docs/signing.md`'s certificate steps, `docs/field-check-3.1.md`.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
