@@ -99,12 +99,14 @@ on the first open, to allow it in System Settings → Privacy & Security (the we
 says how), whatever it is signed with.
 
 What signing does change is whether macOS keeps its permissions across updates. Screen
-Recording, which the accent following the window behind needs, belongs to the app's signature:
+Recording, which the accent following the window behind needs, and (3.2) controlling System Events
+and Finder, for the login items, Light or Dark and the Trash, belong to the app's signature:
 
 - **Signed ad hoc** (the default, `tauri.macos.conf.json`): each build has a signature of its
-  own, so after each update macOS asks for Screen Recording again.
+  own, so after each update macOS asks for Screen Recording again, and for System Events and
+  Finder when you next use them.
 - **Signed with the owner's own certificate**: every build has the same identity, so the
-  permission stays. A certificate made on the owner's MacBook does this; it costs nothing.
+  permissions stay. A certificate made on the owner's MacBook does this; it costs nothing.
 
 ### Making the certificate (once, on the MacBook)
 

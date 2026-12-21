@@ -825,4 +825,21 @@ mod tests {
             .iter()
             .all(|p| p.starts_with("x-apple.systempreferences:com.apple.")));
     }
+
+    /// What macOS wants before the app may control System Events and Finder: the entitlement in
+    /// its signature (the hardened runtime, Tauri's default, is on), and the words it shows.
+    #[test]
+    fn the_mac_app_may_ask_to_control_another() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.macos.conf.json")).unwrap();
+        let mac = &conf["bundle"]["macOS"];
+        assert_eq!(mac["entitlements"], "Entitlements.plist");
+        assert_ne!(mac["hardenedRuntime"], false);
+        let entitlements = include_str!("../Entitlements.plist");
+        let (_, after) = entitlements
+            .split_once("<key>com.apple.security.automation.apple-events</key>")
+            .expect("the Apple events entitlement");
+        assert!(after.trim_start().starts_with("<true/>"));
+        assert!(include_str!("../Info.plist").contains("<key>NSAppleEventsUsageDescription</key>"));
+    }
 }

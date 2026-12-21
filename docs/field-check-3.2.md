@@ -26,12 +26,14 @@ is released. Keep System Settings open beside Clokrix to compare.
 2. **Changes Clokrix made:** both changes are listed, "as administrator". Undo each: macOS asks for
    the password, and System Settings shows the old values.
 3. **Open at Login:**
-   - Press "Show them". macOS asks whether Clokrix may control System Events: allow it. The list
-     matches System Settings → General → Login Items → Open at Login.
+   - Press "Show them". macOS asks whether Clokrix may control System Events: allow it. (If it never
+     asks and the card says macOS did not let Clokrix, send me that: it is the one thing no test can
+     show.) The list matches System Settings → General → Login Items → Open at Login.
    - Turn one app off: it leaves System Settings' list. Undo puts it back.
    - Under "Allowed in the background", turn an agent off. After logging out and in, it doesn't
      run. Turn it back on.
-   - Quit and reopen Clokrix: the apps are listed without pressing "Show them".
+   - Quit and reopen Clokrix: the apps are listed without pressing "Show them". After an update,
+     "Show them" is back, and macOS asks again.
 4. **macOS appearance:** Dark, then Light. All of macOS changes. If Auto was on, the card says so
    first.
 

@@ -7774,7 +7774,29 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
       Settings'); README; `docs/control-safety.md`; `docs/field-check-3.2.md`; version 3.2.0.
 - [x] **Pushed** to `claude/vyro-3.2`: the owner, asked whether to push it so CI checks it: "Push
       it (Recommended)".
-- [ ] **CI on the branch**: its Mac job (the only one that builds the Mac's own code).
+- [x] **CI on 862db9c** (run 50843163605): every job green.
+  - The Mac job was first cancelled before any step ran: GitHub gave it no runner. Its one re-run
+    (job 156947078237) passed: clippy for Apple silicon, the Mac crate's 41 tests, the core's 1,113
+    and the app's 68, the app's build and its disk image.
+  - What GitHub's Mac answered for the settings:
+    - energy: power adapter only (display and sleep Never, Power Nap on), as it has no battery;
+    - one network service, Ethernet, its DNS automatic; no Wi-Fi; Bluetooth off;
+    - Light; six launch agents, one of them the user's own;
+    - nine boots from `last`, the newest within 7 seconds of the kernel's own time;
+    - two outputs and two inputs, each with a volume and mute.
+  - Two harmless writes were kept: the default output's volume set to itself, and the display set to
+    its own mode.
+- [x] **Permission to control System Events and Finder**, found reading that build's signing:
+  - The Mac app is signed with the hardened runtime (Tauri's default; 3.1.2's signature has it, with
+    no entitlements). For an app like that to control another, Apple documents the entitlement
+    `com.apple.security.automation.apple-events`. One developer reports `osascript` working without
+    it, with macOS logging it as missing. So `src-tauri/Entitlements.plist` gives it, and a test
+    keeps it.
+  - Signed ad hoc, each version has a signature of its own, so macOS asks again after an update.
+    Clokrix had kept "allowed" for good, so opening System after an update would have raised macOS's
+    question with no click. Now it is kept for one version (`src/mac-permission.ts`).
+  - Only the MacBook can show macOS asking (`docs/field-check-3.2.md`, System, step 3).
+- [ ] **CI with the entitlement**, its Mac job too.
 - [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 

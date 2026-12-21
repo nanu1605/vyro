@@ -1,13 +1,14 @@
 <script lang="ts">
   // Clean up (3.0, Storage tab): the Recycle Bin, temporary files a week old or more (yours, and
   // through the service Windows' own), and the biggest folders on a drive. On a Mac (3.2): the
-  // Trash, through Finder (macOS asks once before Clokrix controls it), your temporary files, and
+  // Trash, through Finder (macOS asks before Clokrix controls it), your temporary files, and
   // the biggest folders in your home folder or Applications.
   import { onMount } from 'svelte';
   import Card from '../Card.svelte';
   import Dropdown from '../Dropdown.svelte';
   import Outcome from './Outcome.svelte';
   import { biggestFolders, bytes, cleanupState, clearTempFiles, emptyRecycleBin, errorWords, MAC_PAGE, macCleanup, macEmptyTrash, openWindowsSettings, stopFolderScan } from '../../controls';
+  import { answeredBefore, keepAnswered } from '../../mac-permission';
   import { isMac } from '../../platform';
   import { attempt, outcome } from '../../windows-change.svelte';
   import type { Cleanup, FolderSize, MacCleanup } from '../../types';
@@ -25,26 +26,14 @@
   let scanning = $state(false);
 
   /** Once Finder has answered on this Mac, the Trash is counted without asking first. */
-  const ASKED = 'clokrix.mac.finderAllowed';
-  let askTrash = $state(false);
-  try {
-    askTrash = localStorage.getItem(ASKED) === '1';
-  } catch {
-    // Not kept here: Clokrix asks when you do.
-  }
+  let askTrash = $state(answeredBefore('finder'));
   async function load(): Promise<void> {
     if (!isMac) {
       st = await cleanupState().catch(() => null);
       return;
     }
     mac = await macCleanup(askTrash).catch(() => null);
-    if (askTrash && mac?.trashItems != null) {
-      try {
-        localStorage.setItem(ASKED, '1');
-      } catch {
-        // As above.
-      }
-    }
+    if (askTrash && mac?.trashItems != null) keepAnswered('finder');
   }
   async function countTrash(): Promise<void> {
     askTrash = true;
@@ -93,7 +82,7 @@
         <div class="row">
           <span class="what"
             >Trash<small
-              >{#if m.trashItems != null}{m.trashItems.toLocaleString()} {m.trashItems === 1 ? 'item' : 'items'}, as Finder counts them{:else if m.trashError}{errorWords(m.trashError)}{:else if !askTrash}macOS asks once before Clokrix asks Finder{:else}Finder did not say{/if}</small
+              >{#if m.trashItems != null}{m.trashItems.toLocaleString()} {m.trashItems === 1 ? 'item' : 'items'}, as Finder counts them{:else if m.trashError}{errorWords(m.trashError)}{:else if !askTrash}macOS asks first, before Clokrix asks Finder{:else}Finder did not say{/if}</small
             ></span
           >
           {#if !askTrash}

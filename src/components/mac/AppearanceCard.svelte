@@ -1,6 +1,6 @@
 <script lang="ts">
   // macOS appearance (3.2, System tab): Light or Dark for all of macOS, through System Events
-  // (macOS asks once before Clokrix controls it). Auto, which changes through the day, is set in
+  // (macOS asks before Clokrix controls it). Auto, which changes through the day, is set in
   // System Settings; choosing Light or Dark here may turn it off.
   import Card from '../Card.svelte';
   import Outcome from '../windows/Outcome.svelte';

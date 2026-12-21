@@ -252,10 +252,20 @@ that hands one shell line to `do shell script … with administrator privileges`
 | Volume, mute, default device | CoreAudio's `kAudioDevicePropertyVolumeScalar` (the main element, else channels 1 and 2), `kAudioDevicePropertyMute`, the system's default output or input | No | the same properties |
 | Wi-Fi on or off | CoreWLAN `setPower:error:` | Only if an administrator set Wi-Fi to need one | `powerOn` |
 | Launch agents | `launchctl enable` or `disable gui/<you>/<label>`, a label found in `~/Library/LaunchAgents` or `/Library/LaunchAgents` only; from your next login | No | `launchctl print-disabled` |
-| Login items | System Events: `delete` the item for that app, or `make login item` with its path (the Undo) | macOS asks once to let Clokrix control System Events; Clokrix asks only when you show them | System Events' list |
+| Login items | System Events: `delete` the item for that app, or `make login item` with its path (the Undo) | macOS asks to let Clokrix control System Events (below); Clokrix asks only when you show them | System Events' list |
 | Light or Dark | System Events' `appearance preferences` | as above | `defaults read -g AppleInterfaceStyle` |
-| The Trash | Finder's `empty trash` (the page asks first); its count from Finder | macOS asks once to let Clokrix control Finder; Clokrix asks only when you count it | Finder's count |
+| The Trash | Finder's `empty trash` (the page asks first); its count from Finder | macOS asks to let Clokrix control Finder (below); Clokrix asks only when you count it | Finder's count |
 | Temporary files | files a week old or more in your `$TMPDIR` (`control::storage`, as on Windows) | No | a count again |
+
+**Controlling System Events and Finder** takes two things from the app itself:
+- its signature carries `com.apple.security.automation.apple-events`
+  (`src-tauri/Entitlements.plist`), what Apple asks of an app with the hardened runtime, which
+  Tauri signs with;
+- its `Info.plist` has the words macOS shows (`NSAppleEventsUsageDescription`).
+
+macOS asks the first time and keeps the answer for that signature. Signed ad hoc, each version has
+its own, so macOS asks again after an update (`docs/signing.md`). So the page keeps "it answered"
+for one version (`src/mac-permission.ts`), and after an update waits for a click again.
 
 Read only, with nothing changed:
 - restarts from `last reboot` and `last shutdown` (`control::restarts::from_boots`);
@@ -273,4 +283,6 @@ Bluetooth on or off, and choosing a Wi-Fi network, whose names need Location acc
 - On GitHub's Mac (CI), `control::mac::this_mac` reads every card, and the live test prints them.
   It also sets a volume to what it is and the display to its own mode. Nothing there asks System
   Events, Finder or the password window: no one is at GitHub's Mac to answer.
+- `controls::tests::the_mac_app_may_ask_to_control_another` keeps the entitlement and the words in
+  the app; `src/mac-permission.test.ts` the asking again after an update.
 - The rest is the owner's field check on a MacBook (`docs/field-check-3.2.md`).

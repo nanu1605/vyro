@@ -1,6 +1,6 @@
 <script lang="ts">
   // Open at Login (3.2, System tab): the apps that open when you log in, as System Events lists
-  // them (macOS asks once before Clokrix controls System Events, so Clokrix asks only when you
+  // them (macOS asks before Clokrix controls System Events, so Clokrix asks only when you
   // do), and your launch agents, what System Settings calls "Allow in the Background". A login
   // item turned off is removed, and its Undo adds it back; an agent is turned off or on for you,
   // from your next login.
@@ -8,18 +8,9 @@
   import Card from '../Card.svelte';
   import Outcome from '../windows/Outcome.svelte';
   import { errorWords, MAC_PAGE, macStartup, openWindowsSettings } from '../../controls';
+  import { answeredBefore, keepAnswered } from '../../mac-permission';
   import { change, changes, outcome } from '../../windows-change.svelte';
   import type { MacStartup } from '../../types';
-
-  /** Once System Events has answered on this Mac, the list is read without asking first. */
-  const ASKED = 'clokrix.mac.systemEventsAllowed';
-  const remembered = (): boolean => {
-    try {
-      return localStorage.getItem(ASKED) === '1';
-    } catch {
-      return false;
-    }
-  };
 
   let st = $state.raw<MacStartup | null>(null);
   let asked = $state(false);
@@ -30,13 +21,7 @@
     try {
       st = await macStartup(items);
       asked = items;
-      if (items && !st.itemsError) {
-        try {
-          localStorage.setItem(ASKED, '1');
-        } catch {
-          // A private window keeps nothing: Clokrix asks again next time.
-        }
-      }
+      if (items && !st.itemsError) keepAnswered('systemEvents');
     } catch {
       failed = true;
     }
@@ -46,7 +31,7 @@
   let first = true;
   $effect(() => {
     void changes.n;
-    const items = untrack(() => asked) || (first && remembered());
+    const items = untrack(() => asked) || (first && answeredBefore('systemEvents'));
     first = false;
     void load(items);
   });
@@ -69,7 +54,7 @@
     <h3 class="group-title" id="login-items-title">Apps</h3>
     {#if !asked}
       <div class="row">
-        <span class="what">The apps that open when you log in<small>macOS asks once before Clokrix reads them from System Events.</small></span>
+        <span class="what">The apps that open when you log in<small>macOS asks first, before Clokrix reads them from System Events.</small></span>
         <button type="button" disabled={o.busy} onclick={() => void load(true)}>Show them</button>
       </div>
     {:else if s.itemsError}

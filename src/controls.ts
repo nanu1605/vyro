@@ -86,10 +86,10 @@ export const stopFolderScan = (): Promise<void> => call('stop_folder_scan');
 
 // A Mac's own (3.2).
 export const macEnergy = (): Promise<MacEnergySource[]> => call('mac_energy');
-/** With `items`, the login items too: macOS asks once before Clokrix reads them. */
+/** With `items`, the login items too: macOS asks before Clokrix first reads them. */
 export const macStartup = (items: boolean): Promise<MacStartup> => call('mac_startup', { items });
 export const macAppearance = (): Promise<MacAppearance> => call('mac_appearance');
-/** With `trash`, the Trash's count too: macOS asks once before Clokrix asks Finder. */
+/** With `trash`, the Trash's count too: macOS asks before Clokrix first asks Finder. */
 export const macCleanup = (trash: boolean): Promise<MacCleanup> => call('mac_cleanup', { trash });
 export const macEmptyTrash = (): Promise<void> => call('mac_empty_trash');
 export const macUpdates = (): Promise<MacUpdate[]> => call('mac_updates');

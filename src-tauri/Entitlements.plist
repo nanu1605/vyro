@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Mac app is signed with the hardened runtime (Tauri's default), under which macOS wants
+	     this before an app controls another (3.2): System Events for Light or Dark and the login
+	     items, Finder for the Trash. macOS still asks the person first (Info.plist's words). -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>
