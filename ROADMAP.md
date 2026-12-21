@@ -7523,6 +7523,41 @@ phone wheel, the lighting, and Windows settings.
       release 3.1 (Recommended)"; and how to sign the Mac app in this release: "Ad hoc for now
       (Recommended)". The relay is unchanged since 3.0, so it is not deployed.
 
+### Deploy and release (2026-12-21)
+
+- [x] **The checkout and website from 3.1**: `main` fast-forwarded to 08426c1 (CI green on every
+      job, run 50772536053); Licence run 50784316287 from `main`: every step passed, 112 checkout
+      tests, version 49c557d7-83e2-4490-a601-04d3cf57d818 at 10:52 UTC (4:22 pm IST), no key in
+      the log. The relay is not deployed (unchanged since 3.0).
+- [x] **Release, first run** (50784533751, on 08426c1): stopped in Windows' "Installer, update
+      manifest and checksums". 3.1's change to leave the manifest out of the checksums used
+      `Get-ChildItem release -File -Exclude latest.json`, and `-Exclude` matches nothing without a
+      wildcard in the path, so no checksums were written. Nothing was published: no tag, no
+      release, the website as it was. Fixed in fa9f9f9 (`Where-Object Name -ne 'latest.json'`;
+      in PowerShell 7.4 here, the old line listed no files and the new one the MSI and not the
+      manifest). CI green on every job (run 50788262906; the Mac job skipped itself, no Rust
+      changed since 08426c1, where it passed).
+- [x] **Release, second run** (50792046130, on fa9f9f9, `main` fast-forwarded to it): Windows'
+      job published **3.1.0**: the tag `v3.1.0` on fa9f9f9; the release with
+      `Clokrix_3.1.0_x64_en-US.msi` (20,389,888 bytes, SHA-256
+      3ab97069d855a4ddbe17d1da2c56051d01a307dc5e079bcb41fa01566be86089), `latest.json` and
+      `SHA256SUMS.txt`; the public releases repository; and the website, where the job found
+      `/download` giving this MSI and `/updates/latest.json` offering 3.1.0.
+- [ ] **The Mac's downloads**: the same run's Mac job built the app, its disk image and its
+      update, signed ad hoc (`Signature=adhoc`; the app carries the relay's address and Pro's
+      checkout): `Clokrix_3.1.0_aarch64.dmg` (SHA-256
+      b7807d9b4e86c0101f804d76809622dc959992c95176f38012c3fea796959da4) and
+      `Clokrix_3.1.0_aarch64.app.tar.gz` (SHA-256
+      257c24112548cee2501baa3cf91526e05c2fd6c856e6572dfd495467b6fbb6b3). It stopped at its first
+      upload to the website: `pnpm --dir licence exec` runs wrangler in `licence/`, where the
+      relative path to the disk image does not exist (Windows' job gives full paths). Nothing of
+      the Mac's was uploaded, so the website's manifest is Windows' alone and `/download/mac`
+      still answers "No Mac release yet."; no Mac has an update to miss, 3.1 being the first.
+      Running the job again would run the same workflow and fail the same way. Fixed in 6b06262
+      (each file's full path; checked here with `pnpm --dir`: the old path is missing from
+      `licence/`, the full one found). The Mac's downloads need a new release run: the owner is
+      asked before a 3.1.1, as the plan says.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
