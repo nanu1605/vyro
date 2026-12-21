@@ -7543,20 +7543,20 @@ phone wheel, the lighting, and Windows settings.
       3ab97069d855a4ddbe17d1da2c56051d01a307dc5e079bcb41fa01566be86089), `latest.json` and
       `SHA256SUMS.txt`; the public releases repository; and the website, where the job found
       `/download` giving this MSI and `/updates/latest.json` offering 3.1.0.
-- [x] **The Mac's downloads** (published with 3.1.1, below): the same run's Mac job built the app, its disk image and its
-      update, signed ad hoc (`Signature=adhoc`; the app carries the relay's address and Pro's
-      checkout): `Clokrix_3.1.0_aarch64.dmg` (SHA-256
+- [x] **The Mac's downloads** (published with 3.1.1, below): the same run's Mac job built the app,
+      its disk image and its update, signed ad hoc (`Signature=adhoc`; the app carries the relay's
+      address and Pro's checkout): `Clokrix_3.1.0_aarch64.dmg` (SHA-256
       b7807d9b4e86c0101f804d76809622dc959992c95176f38012c3fea796959da4) and
       `Clokrix_3.1.0_aarch64.app.tar.gz` (SHA-256
       257c24112548cee2501baa3cf91526e05c2fd6c856e6572dfd495467b6fbb6b3). It stopped at its first
       upload to the website: `pnpm --dir licence exec` runs wrangler in `licence/`, where the
-      relative path to the disk image does not exist (Windows' job gives full paths). Nothing of
-      the Mac's was uploaded, so the website's manifest is Windows' alone and `/download/mac`
-      still answers "No Mac release yet."; no Mac has an update to miss, 3.1 being the first.
-      Running the job again would run the same workflow and fail the same way. Fixed in 6b06262
-      (each file's full path; checked here with `pnpm --dir`: the old path is missing from
-      `licence/`, the full one found). The Mac's downloads need a new release run: the owner is
-      asked before a 3.1.1, as the plan says.
+      relative path to the disk image does not exist (Windows' job gives full paths). Nothing of the
+      Mac's was uploaded, so the website's manifest stayed Windows' alone and `/download/mac` still
+      answered "No Mac release yet."; no Mac has an update to miss, 3.1 being the first. Running the
+      job again would run the same workflow and fail the same way. Fixed in 6b06262 (each file's
+      full path; checked here with `pnpm --dir`: the old path is missing from `licence/`, the full
+      one found). The Mac's downloads needed a new release run, and the plan has the owner asked
+      before a 3.1.1.
 - [x] **The owner** (2026-12-21), asked whether to release 3.1.1 for the Mac's downloads:
       "Release 3.1.1 (Recommended)".
 - [x] **3.1.1** (0508f3b): the version, and What's new's "Clokrix for Mac, ready to download"
