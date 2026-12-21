@@ -5,6 +5,7 @@
   import Lock from '@lucide/svelte/icons/lock';
   import { buyPro } from '../ipc';
   import { edition } from '../edition.svelte';
+  import { computer, isMac } from '../platform';
 
   interface Props {
     /** What is locked: a view's name or a section's. */
@@ -36,13 +37,18 @@
     <h2>{title} is part of Clokrix Pro</h2>
     {#if blurb}<p class="blurb">{blurb}.</p>{/if}
     <p>
-      Clokrix Free keeps the Dashboard. Pro opens every view: Health and alerts, fan control and GPU tuning, History,
-      Insights and the Benchmark, every part of this PC, desktop widgets, the game overlay and the phone app.
+      {#if isMac}
+        Clokrix Free keeps the Dashboard. Pro opens every view: Health and alerts, History, Insights and the Benchmark,
+        every part of this Mac, desktop widgets and the phone app.
+      {:else}
+        Clokrix Free keeps the Dashboard. Pro opens every view: Health and alerts, fan control and GPU tuning, History,
+        Insights and the Benchmark, every part of this PC, desktop widgets, the game overlay and the phone app.
+      {/if}
     </p>
   {:else}
     <p class="lock"><Lock size={15} aria-hidden="true" /> Part of Clokrix Pro.</p>
   {/if}
-  <p class="price"><b>{e?.price ?? '$100'}</b> once, for life, on this PC.</p>
+  <p class="price"><b>{e?.price ?? (isMac ? '$180' : '$100')}</b> once, for life, on this {computer}.</p>
   {#if e?.buying}
     <p class="status" role="status">Waiting for your payment in the browser; Pro turns on by itself once it is paid. Closed the page? Buy Pro opens it again.</p>
   {/if}

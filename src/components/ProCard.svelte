@@ -5,6 +5,7 @@
   import { buyPro, enterKey, releasePro } from '../ipc';
   import { edition, trialDays } from '../edition.svelte';
   import { fmtDate } from '../format';
+  import { computer, isMac } from '../platform';
 
   const e = $derived(edition.e);
   const days = $derived(trialDays(e));
@@ -36,7 +37,7 @@
       key = '';
       elsewhere = false;
     });
-    if (error && /another PC/.test(error) && !moveHere) elsewhere = true;
+    if (error && /another (PC|Mac)/.test(error) && !moveHere) elsewhere = true;
   }
   const free = () =>
     run(async () => {
@@ -52,7 +53,7 @@
     <p>Every part of Clokrix is open in this build.</p>
   {:else}
     {#if e.tier === 'pro'}
-      <p>Pro is on for this PC, for life. Key: <code>{e.key}</code></p>
+      <p>Pro is on for this {computer}, for life. Key: <code>{e.key}</code></p>
     {:else if e.tier === 'trial'}
       <p>
         Every part of Clokrix is open until {e.trialEnds ? fmtDate(e.trialEnds) : 'the trial ends'}. After that Clokrix Free
@@ -64,7 +65,7 @@
     {#if e.note}<p class="note" role="status">{e.note}</p>{/if}
 
     {#if e.tier !== 'pro'}
-      <p class="price"><b>{e.price}</b> once, for life, on one PC; it can move to another.</p>
+      <p class="price"><b>{e.price}</b> once, for life, on one {computer}; it can move to another.</p>
       {#if e.buying}
         <p class="note" role="status">Waiting for your payment in the browser; Pro turns on by itself once it is paid. Closed the page? Buy Pro opens it again.</p>
       {/if}
@@ -86,29 +87,34 @@
       </form>
       {#if elsewhere}
         <p class="note">
-          Move Pro here if the other PC is gone or Windows was reinstalled. It can move once every 30 days, and the other PC
-          turns Free.
+          Move Pro here if the other {computer} is gone or {isMac ? 'macOS' : 'Windows'} was reinstalled. It can move once every
+          30 days, and the other {computer} turns Free.
         </p>
         <div class="actions">
           <button type="button" disabled={busy} onclick={() => void turnOn(true)}>Move Pro here</button>
         </div>
       {/if}
     {:else if freeing}
-      <p>This PC turns Free, and the key can then turn Pro on on another PC.</p>
+      <p>This {computer} turns Free, and the key can then turn Pro on on another {computer}.</p>
       <div class="actions">
-        <button type="button" disabled={busy} onclick={() => void free()}>Free this PC</button>
+        <button type="button" disabled={busy} onclick={() => void free()}>Free this {computer}</button>
         <button type="button" disabled={busy} onclick={() => (freeing = false)}>Cancel</button>
       </div>
     {:else}
-      <p class="note">Moving to a new PC? Free this one first, then enter the key there.</p>
+      <p class="note">Moving to a new {computer}? Free this one first, then enter the key there.</p>
       <div class="actions">
-        <button type="button" disabled={busy} onclick={() => (freeing = true)}>Free this PC…</button>
+        <button type="button" disabled={busy} onclick={() => (freeing = true)}>Free this {computer}…</button>
       </div>
     {/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <p class="note">
-      With a key, Clokrix tells its checkout this PC's name, processor, graphics card, and Windows and Clokrix
-      versions, with the key and a one-way code for the PC. Nothing else about it is sent.
+      {#if isMac}
+        With a key, Clokrix tells its checkout this Mac's name, chip, graphics, and macOS and Clokrix versions, with the key
+        and a one-way code for the Mac. Nothing else about it is sent.
+      {:else}
+        With a key, Clokrix tells its checkout this PC's name, processor, graphics card, and Windows and Clokrix
+        versions, with the key and a one-way code for the PC. Nothing else about it is sent.
+      {/if}
     </p>
   {/if}
 </Card>

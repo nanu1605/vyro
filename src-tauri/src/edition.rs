@@ -19,6 +19,8 @@ use tauri::{AppHandle, Emitter, Manager};
 /// Emitted with an [`Edition`] when it changes.
 pub const EDITION_EVENT: &str = "edition-changed";
 const FILE: &str = "edition.json";
+/// A Mac's app (3.1), whose notes say "Mac".
+const MAC: bool = cfg!(target_os = "macos");
 /// A purchase opened in the browser is waited for this long.
 const BUY_WINDOW: i64 = 30 * 60;
 /// How often a purchase is asked after, while waited for.
@@ -313,8 +315,16 @@ fn recheck(app: &AppHandle, state: &EditionState, now: i64) {
     }
     let note = match checkout.check(&key, &state.pc, Some(&about)) {
         Ok(Standing::Here) => None,
-        Ok(Standing::Moved) => Some("Pro moved to another PC with this key."),
-        Ok(Standing::Released) => Some("Pro was freed on this PC."),
+        Ok(Standing::Moved) => Some(if MAC {
+            "Pro moved to another Mac with this key."
+        } else {
+            "Pro moved to another PC with this key."
+        }),
+        Ok(Standing::Released) => Some(if MAC {
+            "Pro was freed on this Mac."
+        } else {
+            "Pro was freed on this PC."
+        }),
         Ok(Standing::Revoked) => Some("This key's payment was refunded."),
         Ok(Standing::Cancelled) => Some("This key was cancelled by its seller."),
         Ok(Standing::NoKey) => Some("The checkout no longer knows this key."),
@@ -345,7 +355,8 @@ fn activate(app: &AppHandle, key: &str, move_here: bool) -> Result<(), String> {
         .activate(key, &state.pc, move_here, Some(&about))
         .map_err(|e| match e {
             Refusal::MovedRecently { until: Some(t) } => format!(
-                "Pro moved to another PC less than 30 days ago; it can move again in {} days.",
+                "Pro moved to another {} less than 30 days ago; it can move again in {} days.",
+                edition::COMPUTER,
                 ((t - unix_now()) / DAY).max(1)
             ),
             e => e.to_string(),

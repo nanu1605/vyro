@@ -27,19 +27,39 @@ pub const CHECK_EVERY: i64 = 7 * DAY;
 /// owner, 2026-11-16). The checkout charges by the buyer's connection, and offers the other.
 pub const PRICE_USD: &str = "$100";
 pub const PRICE_INR: &str = "₹10,000";
+/// Pro for Mac (3.1; the owner, 2026-12-21: "15000", then "$180 elsewhere").
+pub const PRICE_USD_MAC: &str = "$180";
+pub const PRICE_INR_MAC: &str = "₹15,000";
 
-/// The price to name on a PC whose Windows is set to `country` (ISO 3166).
+/// What this computer is called in the app's words: "PC", or "Mac" (3.1).
+pub const COMPUTER: &str = if cfg!(target_os = "macos") {
+    "Mac"
+} else {
+    "PC"
+};
+
+/// The price to name on this computer, set to `country` (ISO 3166): Pro for Mac's on a Mac.
 pub fn price_for(country: Option<&str>) -> &'static str {
-    if country.is_some_and(|c| c.trim().eq_ignore_ascii_case("IN")) {
-        PRICE_INR
-    } else {
-        PRICE_USD
+    price_of(country, PLATFORM == Some("mac"))
+}
+
+/// Pro's price in `country`, for Windows or (`mac`) for a Mac.
+pub fn price_of(country: Option<&str>, mac: bool) -> &'static str {
+    let india = country.is_some_and(|c| c.trim().eq_ignore_ascii_case("IN"));
+    match (india, mac) {
+        (true, false) => PRICE_INR,
+        (false, false) => PRICE_USD,
+        (true, true) => PRICE_INR_MAC,
+        (false, true) => PRICE_USD_MAC,
     }
 }
 
 /// The country Windows is set to (Settings → Time & language → Region → Country or region), as
-/// ISO 3166; "IN" from India's location number (113) where only that is kept.
+/// ISO 3166; "IN" from India's location number (113) where only that is kept. On a Mac (3.1),
+/// the region macOS is set to.
 pub fn home_country() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return clokrix_mac::sys::appearance::region();
     #[cfg(windows)]
     {
         use crate::winutil::{Key, HKEY_CURRENT_USER};
@@ -48,7 +68,7 @@ pub fn home_country() -> Option<String> {
             .filter(|n| !n.trim().is_empty())
             .or_else(|| (geo.string("Nation")?.trim() == "113").then(|| "IN".to_owned()))
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         None
     }
@@ -476,16 +496,23 @@ mod tests {
 
     #[test]
     fn names_rupees_in_india_and_dollars_elsewhere() {
-        assert_eq!(price_for(Some("IN")), "₹10,000");
-        assert_eq!(price_for(Some(" in ")), "₹10,000");
+        assert_eq!(price_of(Some("IN"), false), "₹10,000");
+        assert_eq!(price_of(Some(" in "), false), "₹10,000");
         for c in [Some("US"), Some("GB"), Some(""), None] {
-            assert_eq!(price_for(c), "$100");
+            assert_eq!(price_of(c, false), "$100");
         }
         let s = Stored::default();
         assert_eq!(
-            edition(&s, 0, &pc(), None, true, price_for(Some("IN"))).price,
+            edition(&s, 0, &pc(), None, true, price_of(Some("IN"), false)).price,
             "₹10,000"
         );
+        // Pro for Mac (3.1): ₹15,000 in India, $180 elsewhere; this computer's own.
+        assert_eq!(price_of(Some("IN"), true), "₹15,000");
+        assert_eq!(price_of(Some("US"), true), "$180");
+        assert_eq!(price_of(None, true), "$180");
+        let mac = cfg!(target_os = "macos");
+        assert_eq!(price_for(Some("IN")), price_of(Some("IN"), mac));
+        assert_eq!(COMPUTER, if mac { "Mac" } else { "PC" });
     }
 
     #[test]

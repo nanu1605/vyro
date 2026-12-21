@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { buyPro, editionSeen } from '../ipc';
   import { edition } from '../edition.svelte';
+  import { computer, isMac } from '../platform';
 
   interface Props {
     /** Opens Settings → Clokrix Pro, where a key goes in. */
@@ -25,15 +26,23 @@
 
 <dialog bind:this={dialog} class="ended" aria-labelledby="ended-title" oncancel={() => void done()}>
   <h2 id="ended-title">Your Clokrix Pro trial has ended</h2>
-  <p>
-    Clokrix Free keeps the Dashboard. Pro keeps everything else: Health and alerts, fan control and GPU tuning, History and
-    the Benchmark, every part of this PC, widgets, the overlay and the phone app.
-  </p>
-  <p>
-    Fan control and GPU tuning are off (fans on the BIOS, the GPU at stock), with your settings kept for when Pro is on
-    again. History kept recording.
-  </p>
-  <p class="price"><b>{edition.e?.price ?? '$100'}</b> once, for life, on this PC.</p>
+  {#if isMac}
+    <p>
+      Clokrix Free keeps the Dashboard. Pro keeps everything else: Health and alerts, History and the Benchmark, every part
+      of this Mac, widgets and the phone app.
+    </p>
+    <p>History kept recording.</p>
+  {:else}
+    <p>
+      Clokrix Free keeps the Dashboard. Pro keeps everything else: Health and alerts, fan control and GPU tuning, History and
+      the Benchmark, every part of this PC, widgets, the overlay and the phone app.
+    </p>
+    <p>
+      Fan control and GPU tuning are off (fans on the BIOS, the GPU at stock), with your settings kept for when Pro is on
+      again. History kept recording.
+    </p>
+  {/if}
+  <p class="price"><b>{edition.e?.price ?? (isMac ? '$180' : '$100')}</b> once, for life, on this {computer}.</p>
   <div class="actions">
     <button type="button" class="primary" disabled={!edition.e?.canBuy} onclick={() => void done(async () => void (edition.e = await buyPro()))}>
       Buy Pro

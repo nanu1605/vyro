@@ -1,7 +1,17 @@
 //! macOS's appearance (3.1): the accent colour chosen in System Settings → Appearance, and
-//! whether Accessibility → Display asks for less transparency.
+//! whether Accessibility → Display asks for less transparency; and the region the Mac is set to,
+//! which Pro's price is named for.
 
 use objc2_app_kit::{NSColor, NSColorSpace, NSWorkspace};
+use objc2_foundation::NSLocale;
+
+/// The region macOS is set to (System Settings → General → Language & Region), as ISO 3166.
+pub fn region() -> Option<String> {
+    NSLocale::currentLocale()
+        .regionCode()
+        .map(|r| r.to_string())
+        .filter(|r| !r.trim().is_empty())
+}
 
 /// Whether "Reduce transparency" is on (System Settings → Accessibility → Display).
 pub fn reduce_transparency() -> bool {

@@ -2,6 +2,7 @@
 // `?edition=ended` (Free, the trial's end not said yet); Pro otherwise. Buy Pro is paid a few
 // seconds later; any key that looks like one is taken.
 
+import { isMac } from './platform';
 import type { Edition } from './bindings/Edition';
 
 const DAY = 86_400;
@@ -9,7 +10,8 @@ const now = () => Math.floor(Date.now() / 1000);
 const listeners = new Set<(e: Edition) => void>();
 
 function initial(): Edition {
-  const base: Edition = { tier: 'pro', trialEnds: null, key: null, note: null, buying: false, canBuy: true, endedUnseen: false, price: '$100' };
+  // A Mac's Pro is $180 (3.1).
+  const base: Edition = { tier: 'pro', trialEnds: null, key: null, note: null, buying: false, canBuy: true, endedUnseen: false, price: isMac ? '$180' : '$100' };
   const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('edition');
   if (asked === 'trial') return { ...base, tier: 'trial', trialEnds: now() + 5 * DAY + 3600 };
   if (asked === 'free') return { ...base, tier: 'free', trialEnds: now() - 2 * DAY };

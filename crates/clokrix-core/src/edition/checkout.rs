@@ -49,14 +49,18 @@ impl std::fmt::Display for Refusal {
             Self::Cancelled => f.write_str(
                 "This key was cancelled by its seller, so it no longer turns Pro on. Write to them if you think it should not be.",
             ),
-            Self::InUse => f.write_str(
-                "This key is Pro on another PC. Free it there (Settings → Clokrix Pro → Free this PC), or move Pro here.",
+            Self::InUse => write!(
+                f,
+                "This key is Pro on another {c}. Free it there (Settings → Clokrix Pro → Free this {c}), or move Pro here.",
+                c = super::COMPUTER
             ),
-            Self::MovedRecently { .. } => {
-                f.write_str("Pro moved to another PC less than 30 days ago; it can move again 30 days after that.")
-            }
+            Self::MovedRecently { .. } => write!(
+                f,
+                "Pro moved to another {} less than 30 days ago; it can move again 30 days after that.",
+                super::COMPUTER
+            ),
             Self::Collected => f.write_str("This purchase's key was already collected. Enter it in Settings → Clokrix Pro."),
-            Self::NotHere => f.write_str("This key is not Pro on this PC."),
+            Self::NotHere => write!(f, "This key is not Pro on this {}.", super::COMPUTER),
             Self::Busy => f.write_str("The checkout was asked too often from here. Try again in a minute."),
             Self::Other(status, e) => write!(f, "The checkout answered {status}: {e}"),
         }

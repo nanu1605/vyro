@@ -41,6 +41,7 @@ mod live {
         assert!(local.is_some_and(|(d, h, m, s)| d < 7 && h < 24 && m < 60 && s < 61));
         println!("accent: {:?}", appearance::accent_colour());
         println!("reduce transparency: {}", appearance::reduce_transparency());
+        println!("region: {:?}", appearance::region());
         // No window has this number: no picture, and an answer within the wait.
         let started = std::time::Instant::now();
         println!("screen recording allowed: {}", behind::allowed());
