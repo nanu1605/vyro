@@ -12,7 +12,7 @@ and alerts, with direct sensor access (no third-party monitoring app or library)
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 3.1.0. New in 3.1: [Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple
+**Status:** 3.1.1. New in 3.1: [Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple
 silicon and macOS 14 or later, with Pro for Mac as a licence of its own. New in 3.0: [a new look
 made of glass](#looks-layouts-and-your-pc), always on, with the apps behind showing through as
 much as you choose and any accent colour on a circle, Windows' own or the one glowing in the

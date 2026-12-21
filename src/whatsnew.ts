@@ -21,6 +21,16 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.1.1',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'Clokrix for Mac, ready to download',
+        text: 'The website’s Mac page now gives Clokrix for Mac to download. Nothing else changes in this update.',
+      },
+    ],
+  },
+  {
     version: '3.1.0',
     items: [
       {

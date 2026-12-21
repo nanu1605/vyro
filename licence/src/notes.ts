@@ -7,6 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
+    "version": "3.1.1",
+    "items": [
+      {
+        "title": "Clokrix for Mac, ready to download",
+        "text": "The website’s Mac page now gives Clokrix for Mac to download. Nothing else changes in this update."
+      }
+    ]
+  },
+  {
     "version": "3.1.0",
     "items": [
       {
