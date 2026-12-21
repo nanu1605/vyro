@@ -3,15 +3,7 @@
 use std::ffi::CStr;
 use std::mem::size_of;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Volume {
-    pub mount: String,
-    pub fs: String,
-    pub total: u64,
-    /// What programs can still write (APFS volumes share their container's free space).
-    pub free: u64,
-    pub read_only: bool,
-}
+pub use crate::os::Volume;
 
 fn text(b: &[libc::c_char]) -> String {
     // SAFETY: statfs's names are NUL-terminated within their arrays.

@@ -272,15 +272,22 @@ pub fn pc_id(machine_guid: &str) -> String {
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Windows' id for this installation (`HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`); off
-/// Windows, `/etc/machine-id`, for tests and examples.
+/// Windows' id for this installation (`HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`); on
+/// a Mac (3.1), its hardware's (`IOPlatformUUID`); elsewhere `/etc/machine-id`, for tests and
+/// examples. [`pc_id`] hashes it before it goes anywhere.
 pub fn machine_guid() -> Option<String> {
     #[cfg(windows)]
     {
         use crate::winutil::{Key, HKEY_LOCAL_MACHINE};
         Key::open(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography")?.string("MachineGuid")
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        clokrix_mac::sys::iokit::platform()
+            .and_then(|p| p.get("IOPlatformUUID")?.as_str().map(str::to_owned))
+            .filter(|s| !s.is_empty())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         std::fs::read_to_string("/etc/machine-id")
             .ok()

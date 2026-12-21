@@ -407,13 +407,18 @@ impl LocalEngine {
         }
     }
 
-    /// The real providers on Windows (the simulator with `CLOKRIX_SIM=1`); the simulator
-    /// elsewhere.
+    /// The real providers on Windows and on a Mac (3.1) (the simulator with `CLOKRIX_SIM=1`);
+    /// the simulator elsewhere.
     pub fn default_providers(clients: &ClientPids) -> Vec<Box<dyn Provider>> {
         #[cfg(windows)]
         if std::env::var_os("CLOKRIX_SIM").is_none_or(|v| v != "1") {
             log::info!("sensors: live providers");
             return crate::live::providers(Arc::clone(clients));
+        }
+        #[cfg(target_os = "macos")]
+        if std::env::var_os("CLOKRIX_SIM").is_none_or(|v| v != "1") {
+            log::info!("sensors: live Mac providers");
+            return crate::mac::providers(Arc::clone(clients));
         }
         let _ = clients;
         log::info!("sensors: simulated");

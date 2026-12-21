@@ -8,6 +8,7 @@
 pub mod battery;
 pub mod gpu;
 pub mod memory;
+pub mod os;
 pub mod perf;
 pub mod smc;
 #[cfg(target_os = "macos")]

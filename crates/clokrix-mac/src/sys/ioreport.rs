@@ -10,6 +10,7 @@ use objc2_core_foundation::{
 };
 
 use super::cf;
+pub use crate::perf::Channel;
 use crate::perf::State;
 
 type Subscription = *mut c_void;
@@ -59,25 +60,17 @@ extern "C" {
     fn CFRelease(cf: *const c_void);
 }
 
-/// One channel's change over the interval.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Channel {
-    pub group: String,
-    pub subgroup: String,
-    pub name: String,
-    pub unit: String,
-    /// A counter's change (energy): set for channels without states.
-    pub value: i64,
-    /// Time in each state (clocks): empty for counters.
-    pub states: Vec<State>,
-}
-
 /// A subscription to some of IOReport's groups.
 pub struct Reporter {
     sub: Subscription,
     subbed: CFRetained<CFMutableDictionary>,
     last: Option<CFRetained<CFDictionary>>,
 }
+
+// SAFETY: a subscription and its dictionaries are CoreFoundation objects, whose reference counts
+// are thread-safe; the reporter is used by one thread at a time (the sensors' poller, after being
+// made on the thread that starts it), never shared.
+unsafe impl Send for Reporter {}
 
 impl Drop for Reporter {
     fn drop(&mut self) {

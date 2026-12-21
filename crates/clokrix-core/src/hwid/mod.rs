@@ -32,12 +32,15 @@ pub fn collect() -> HardwareId {
 
     #[cfg(windows)]
     collect_windows(&mut hw);
+    #[cfg(target_os = "macos")]
+    crate::mac::hardware(&mut hw);
 
     hw
 }
 
 /// Rated (base, boost) CPU clock in MHz from CPUID, else SMBIOS. Cheap: no WMI or event log.
 pub fn rated_cpu_mhz() -> (Option<f64>, Option<f64>) {
+    #[cfg_attr(not(any(windows, target_arch = "x86_64")), allow(unused_mut))]
     let mut hw = HardwareId::default();
     #[cfg(target_arch = "x86_64")]
     apply_cpuid(&mut hw, &cpuid::read_live());

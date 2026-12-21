@@ -134,7 +134,12 @@ pub fn collect(hypervisor_present: Option<bool>) -> SystemInfo {
         info.startup_apps = win::startup_apps();
         info.power_events = win::power_events(POWER_EVENT_LIMIT);
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        info.security.hypervisor_present = hypervisor_present;
+        crate::mac::system(&mut info);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         info.os.name = Some(std::env::consts::OS.to_owned());
         info.security.hypervisor_present = hypervisor_present;

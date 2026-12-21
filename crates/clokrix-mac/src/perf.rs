@@ -22,6 +22,19 @@ pub fn table_mhz(data: &[u8]) -> Vec<f64> {
     freqs.into_iter().map(|f| f as f64 / per_mhz).collect()
 }
 
+/// One IOReport channel's change over an interval.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Channel {
+    pub group: String,
+    pub subgroup: String,
+    pub name: String,
+    pub unit: String,
+    /// A counter's change (energy): set for channels without states.
+    pub value: i64,
+    /// Time in each state (clocks): empty for counters.
+    pub states: Vec<State>,
+}
+
 /// A state's name and its time in the interval (IOReport's residency, in its own units).
 #[derive(Debug, Clone, PartialEq)]
 pub struct State {

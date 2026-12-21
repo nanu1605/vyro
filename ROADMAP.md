@@ -7314,8 +7314,20 @@ phone wheel, the lighting, and Windows settings.
       here for Apple silicon): IORegistry entries and properties, the SMC's user client (read
       only), IOReport subscriptions, mach's ticks and page counts, sysctl, libproc, `getifaddrs`
       and `getfsstat`. CI's Mac job also runs a test that reads that Mac and prints it.
-- [ ] The core's providers from these, in the snapshot's and the registry's names, and a
-      machine id for Pro.
+- [x] **The core's Mac providers** (`clokrix_core::mac`), in the names the Windows ones use:
+      each core's load from its ticks and each cluster's clock from IOReport (efficiency cores
+      numbered first), the CPU's and GPU's power from IOReport's energy, their temperatures the
+      hottest of the SMC's sensors for each, the GPU's load and memory in use, fans read only,
+      the whole Mac's power (`PSTR`); memory as Activity Monitor counts it, with swap; the 25
+      busiest processes (CPU in percent of the whole Mac) and Clokrix's own; each interface's
+      rates across its 32-bit counters wrapping; the volumes Finder shows, every 10 s. Tested on
+      Linux with constructed readings (6 tests), among them a Mac without SMC or IOReport, as
+      GitHub's virtual ones may be. The sources gain `Smc` and `IoReport`.
+- [x] **My PC and System on a Mac**: the chip, its performance and efficiency cores, memory, the
+      model (`hw.model`) and the GPU with its cores; macOS's version and build, and when it
+      started. **Pro's id for a Mac** is its hardware's own (`IOPlatformUUID`), hashed as
+      Windows' is before anything is sent.
+- [ ] Battery health on a Mac (the 3.0 card), the GPU benchmark through Metal.
 
 ### Step 2: the app on the Mac
 

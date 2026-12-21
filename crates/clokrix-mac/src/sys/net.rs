@@ -2,15 +2,7 @@
 
 use std::ffi::CStr;
 
-/// An interface's counters, as read now.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Iface {
-    pub name: String,
-    pub up: bool,
-    /// Bytes received and sent since it came up. 32-bit counters: they wrap at 4 GiB.
-    pub rx: u32,
-    pub tx: u32,
-}
+pub use crate::os::Iface;
 
 /// Every interface but the loopback, with its counters.
 pub fn interfaces() -> Vec<Iface> {

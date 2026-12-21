@@ -36,6 +36,8 @@ pub mod ipc;
 pub mod lighting;
 #[cfg(windows)]
 pub mod live;
+#[cfg(any(target_os = "macos", test))]
+pub mod mac;
 pub mod network;
 pub mod pawnio;
 pub mod poller;

@@ -4,16 +4,7 @@
 use std::ffi::c_void;
 use std::mem::size_of;
 
-/// A process as read now.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Proc {
-    pub pid: i32,
-    pub name: String,
-    /// CPU time since it started, in nanoseconds; `None` where macOS keeps it from us.
-    pub cpu_ns: Option<u64>,
-    /// Memory it has resident, in bytes.
-    pub resident: Option<u64>,
-}
+pub use crate::os::Proc;
 
 fn name_of(pid: i32) -> String {
     let mut buf = [0u8; 256];

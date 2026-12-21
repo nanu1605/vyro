@@ -6,12 +6,12 @@ use std::ptr::{null_mut, NonNull};
 use objc2_core_foundation::{CFDictionary, CFMutableDictionary, CFRetained};
 use objc2_io_kit::{
     io_iterator_t, io_object_t, kIOMainPortDefault, IOIteratorNext, IOObjectRelease,
-    IORegistryEntryCreateCFProperties, IORegistryEntryFromPath, IORegistryEntryGetName,
-    IOServiceGetMatchingServices, IOServiceMatching,
+    IORegistryEntryCreateCFProperties, IORegistryEntryCreateCFProperty, IORegistryEntryFromPath,
+    IORegistryEntryGetName, IOServiceGetMatchingServices, IOServiceMatching,
 };
 
 use super::cf;
-use crate::value::Dict;
+use crate::value::{Dict, Value};
 
 /// An IORegistry entry, released when dropped.
 pub struct Entry(io_object_t);
@@ -36,6 +36,14 @@ impl Entry {
         // SAFETY: created for us above.
         let d: CFRetained<CFMutableDictionary> = unsafe { CFRetained::from_raw(out) };
         Some(cf::dict(&d))
+    }
+
+    /// One property, as a plain value: cheaper than all of them, for a reading taken each tick.
+    pub fn prop(&self, key: &str) -> Option<Value> {
+        let k = cf::string(key);
+        // SAFETY: returns a copy of the property that we own, or nothing.
+        let v = unsafe { IORegistryEntryCreateCFProperty(self.0, Some(&k), None, 0) }?;
+        cf::value(&v)
     }
 
     /// The entry's name in the service plane.

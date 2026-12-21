@@ -78,6 +78,10 @@ pub enum Source {
     /// PresentMon frame capture.
     PresentMon,
     App,
+    /// A Mac's System Management Controller (3.1).
+    Smc,
+    /// A Mac's IOReport counters (3.1).
+    IoReport,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
