@@ -7579,8 +7579,11 @@ phone wheel, the lighting, and Windows settings.
         (this session cannot read that repository). No key in either job's log.
       - 3.1.0 stays Windows' only (its release has the MSI, its manifest and checksums); Windows
         PCs on it are offered 3.1.1.
-- [ ] **The website's notes** show 3.1.1's after the checkout's next deploy (the one deployed is
-      from 08426c1), on the owner's go.
+- [x] **The website's notes** for 3.1.1: the owner, asked "Deploy the website so its What's new
+      page shows 3.1.1?": "Deploy the website". Licence run 50819478060 from `main` (0508f3b;
+      since 08426c1 only `licence/src/notes.ts` changed there): every step passed, 112 checkout
+      tests, version 617fbc1d-7413-4040-be22-2c9e8b763da9 at 14:14 UTC (7:44 pm IST), no key in
+      the log (the passphrase only as `***`). The relay is not deployed (unchanged since 3.0).
 - [ ] **The owner, on the MacBook:** the field check (`docs/field-check-3.1.md`) from the
       website's Mac page; pictures of macOS's two first-open messages for that page; the
       certificate (`docs/signing.md`) whenever they want macOS to keep Screen Recording across
