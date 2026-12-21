@@ -352,7 +352,7 @@
     margin: 0;
     z-index: 1000;
     box-sizing: border-box;
-    overflow: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     /* Room for a long list's scroll bar from the start, so it never narrows the options. */
     scrollbar-gutter: stable;

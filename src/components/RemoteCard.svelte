@@ -954,13 +954,12 @@
   /* One tab at a time (2.5). */
   .tabs {
     display: flex;
-    /* One row, scrolled sideways when narrow, so the lens runs along it (3.0). */
+    /* One row, so the lens runs along it (3.0); in a narrow window the tabs share its width and
+       their words wrap, so it never scrolls sideways (3.2). */
     flex-wrap: nowrap;
     gap: 2px;
     width: fit-content;
     max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
     margin-bottom: 1rem;
     padding: 3px;
     border: 1px solid var(--line);
@@ -972,8 +971,9 @@
     box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
   }
   .tabs [role='tab'] {
-    flex: none;
-    padding: 0.32rem 0.85rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0.32rem clamp(0.4rem, 2cqi, 0.85rem);
     border: 0;
     border-radius: 999px;
     background: transparent;

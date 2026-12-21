@@ -171,7 +171,7 @@
   }
   .scroll {
     max-height: 70vh;
-    overflow: auto;
+    overflow: hidden auto;
     container-type: inline-size;
   }
   table {

@@ -227,6 +227,18 @@ body {
   box-shadow: 0 0 0 0.35rem var(--glass-plate);
 }
 
+/* Nothing scrolls sideways (the owner, 3.2: "The horizontal scroll should not be there in
+   clokrix"). A long name (a drive's, an adapter's address, a program's path) wraps inside its
+   card or column instead of making it wider; headings and buttons break a word only when it is
+   longer than their whole line. What scrolls down only scrolls down. */
+.main,
+dialog {
+  overflow-wrap: anywhere;
+}
+:is(.main, dialog) :is(th, button, h1, h2, h3, h4, legend, label) {
+  overflow-wrap: break-word;
+}
+
 /* Scrollbars that sit back. */
 * {
   scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;

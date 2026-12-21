@@ -75,7 +75,20 @@ is released. Keep System Settings open beside Clokrix to compare.
 2. "Look for updates": after a while, the same list System Settings → General → Software Update
    gives.
 
-## 7. What to send back
+## 7. On the PC
+
+The same version on Windows, for what you reported in 3.1.2:
+
+1. Settings → Gaming and overlay: "Profile" is highlighted, whole, and its word is bright. Choose
+   Games, then Overlay: the highlight slides to each. The same in Appearance, under "The accent
+   follows" and "Behind the window".
+2. No strip down the window's right edge, in any view. In a long view (System) the scroll bar is
+   thin and at the very edge.
+3. Every view, at your usual size and in a narrow window: nothing moves sideways, with the wheel
+   tilted or two fingers on a touchpad either. Long names wrap.
+4. Settings: the search field is in the middle, over the tiles.
+
+## 8. What to send back
 
 For each step: done as written, or what happened instead (a screenshot of the card helps). Also
 send the words of macOS's two permission messages and of its password window. The website's Mac

@@ -31,7 +31,12 @@ export const NOTES: Release[] = [
       {
         icon: 'power',
         title: 'macOS asks first',
-        text: 'What only an administrator changes, energy and DNS, comes after macOS’s own password window. Login items, Light or Dark and the Trash go through System Events and Finder, which macOS asks you about once. Brightness, Night Shift and Bluetooth open their page in System Settings. On Windows nothing changes in this update.',
+        text: 'What only an administrator changes, energy and DNS, comes after macOS’s own password window. Login items, Light or Dark and the Trash go through System Events and Finder, which macOS asks you about first. Brightness, Night Shift and Bluetooth open their page in System Settings.',
+      },
+      {
+        icon: 'screen',
+        title: 'Clearer choices, nothing sideways',
+        text: 'In Settings and everywhere else, the highlight now sits on what you chose, whole, and the chosen word is bright. The search in Settings is in the middle. Nothing scrolls sideways, however long the name of a drive, a device or a program: it wraps instead. And the strip down the window’s right edge, kept for a scroll bar, is gone.',
       },
     ],
   },

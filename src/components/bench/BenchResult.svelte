@@ -254,7 +254,7 @@
   }
   .table-wrap {
     max-width: 100%;
-    overflow-x: auto;
+    overflow-x: clip;
   }
   .bench {
     display: grid;

@@ -182,9 +182,12 @@ input.switch:disabled {
   opacity: 0.5;
 }
 
-/* Segmented control: a row of buttons with aria-pressed (PC / GPU / Thermal map). */
+/* Segmented control: a row of buttons with one chosen: aria-pressed (PC / GPU / Thermal map), or
+   aria-selected where they are tabs (a Settings window's parts, Health's). */
 .segmented {
   display: inline-flex;
+  /* In a narrow place its buttons share the room, and their words wrap. */
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
@@ -192,18 +195,20 @@ input.switch:disabled {
   background: var(--panel);
 }
 .segmented button {
-  padding: 0.32rem 0.85rem;
+  min-width: 0;
+  padding: 0.32rem clamp(0.5rem, 2vw, 0.85rem);
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--muted);
+  font: inherit;
   font-size: 0.82rem;
   cursor: pointer;
 }
 .segmented button:hover {
   color: var(--text);
 }
-.segmented button[aria-pressed='true'] {
+.segmented button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']) {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent-line);
   color: var(--text);
@@ -220,7 +225,7 @@ input.switch:disabled {
 :root[data-glass='on'] .segmented button {
   border-radius: 999px;
 }
-:root[data-glass='on'] .segmented button[aria-pressed='true'] {
+:root[data-glass='on'] .segmented button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']) {
   box-shadow:
     inset 0 1px 0 var(--glass-rim),
     inset 0 0 0 1px var(--accent-line),

@@ -402,7 +402,7 @@
   }
   .table-wrap {
     margin-top: 0.5rem;
-    overflow-x: auto;
+    overflow-x: clip;
   }
   table {
     width: 100%;

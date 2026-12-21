@@ -115,7 +115,7 @@
     width: min(36rem, calc(100vw - 2rem));
     max-height: calc(100vh - 3rem);
     padding: 1.3rem 1.4rem 1.1rem;
-    overflow-y: auto;
+    overflow: hidden auto;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel);

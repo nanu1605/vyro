@@ -36,6 +36,17 @@ function motionNow(): Motion {
   return m === 'off' || m === 'reduced' ? m : 'full';
 }
 
+/** How large `node` shows against its layout: 1, or a transform's scale around it. The layout's
+ * width comes from the computed style, which keeps fractions (offsetWidth rounds them). */
+export function shownScale(shown: number, node: HTMLElement): number {
+  const css = getComputedStyle(node);
+  let width = parseFloat(css.width);
+  if (css.boxSizing !== 'border-box')
+    for (const side of [css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth]) width += parseFloat(side) || 0;
+  const k = shown / width;
+  return Number.isFinite(k) && k > 0 ? k : 1;
+}
+
 /** The same spring at both ends: the lens moves without stretching. */
 const CALM = { k: TRAIL.k, c: 2 * Math.sqrt(TRAIL.k) };
 
@@ -58,13 +69,18 @@ export function lens(node: HTMLElement, options: LensOptions = {}): { update(o: 
 
   const along = () => (o.axis ?? 'x') === 'x';
 
-  /** A button's box relative to the row, scrolled content included. */
+  /** A button's box relative to the row, scrolled content included, in the row's own layout: a
+   * window growing open from its tile (Sheet.svelte) shows the row at half its size for a moment,
+   * and nothing measures it again once it has grown (3.2: the lens stayed half as big). */
   function box(b: Element): { start: number; length: number; at: number; size: number } {
     const r = b.getBoundingClientRect();
     const n = node.getBoundingClientRect();
-    const x = r.left - n.left - node.clientLeft + node.scrollLeft;
-    const y = r.top - n.top - node.clientTop + node.scrollTop;
-    return along() ? { start: x, length: r.width, at: y, size: r.height } : { start: y, length: r.height, at: x, size: r.width };
+    const k = shownScale(n.width, node);
+    const x = (r.left - n.left) / k - node.clientLeft + node.scrollLeft;
+    const y = (r.top - n.top) / k - node.clientTop + node.scrollTop;
+    const w = r.width / k;
+    const h = r.height / k;
+    return along() ? { start: x, length: w, at: y, size: h } : { start: y, length: h, at: x, size: w };
   }
 
   function paint(): void {

@@ -252,7 +252,7 @@
     font-weight: 400;
   }
   .scroll {
-    overflow-x: auto;
+    overflow-x: clip;
     container-type: inline-size;
   }
   table {

@@ -324,7 +324,7 @@
       top: 0.5rem;
       align-self: start;
       max-height: calc(100vh - 1rem);
-      overflow-y: auto;
+      overflow: hidden auto;
     }
   }
   @media (max-width: 1099px) {

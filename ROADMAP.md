@@ -7796,7 +7796,48 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
     Clokrix had kept "allowed" for good, so opening System after an update would have raised macOS's
     question with no click. Now it is kept for one version (`src/mac-permission.ts`).
   - Only the MacBook can show macOS asking (`docs/field-check-3.2.md`, System, step 3).
-- [ ] **CI with the entitlement**, its Mac job too.
+- [x] **CI with the entitlement** (run 50897818777, a56689b): every job green. The Mac job
+      (157110399511) built and signed the app with it.
+- [x] **The owner's four bugs** (2026-12-21, with three screenshots of 3.1.2 on Windows):
+  - "all the horizontal selection profiles, the selected profile is not highlighted properly as
+    shown in the screenshots."
+    - A Settings window grows open from half its size, and the highlight (the lens) was measured
+      then: 32 px on a 64 px button, and never measured again. It is now measured in the row's own
+      layout (`lens-action.ts`), whatever the window's scale.
+    - Where the row is tabs, the chosen one's words were as grey as the others': bright now.
+  - "The horizontal scroll should not be there in clokrix"
+    - The strip down the right edge in the third screenshot was room kept for a scroll bar, which
+      the page's glass did not cover. The page is now the whole window wide, and a thin scroll bar
+      lies over its margin, only where there is more to see.
+    - What scrolls down could also move sideways (`overflow-y: auto` allows both), and a real PC's
+      long names made tables and cards wider than the window. Names wrap now, and nothing moves
+      sideways: tables, lists, windows, menus and the phone's tabs.
+  - "Settings page, the search setting option should be center aligned." The field and what it
+    finds are in the middle, one tile wide.
+  - "The website should be fully animated, so the gamers should be attracted from the website."
+    (below).
+  - **Why the sweep had passed:** its preview turns the animation down, headless browsers hide
+    scroll bars, and its names are short. It now checks each highlight against what is chosen,
+    opens Settings' windows with the animation on, puts a long name after every name in every view
+    at four widths, and runs once with scroll bars. On the code before, those checks find 53
+    problems; on this, none.
+- [x] **The website, moving** (`licence/src/look.ts`, `motion.ts`, `home.ts`):
+  - The look is the logo's: near-black, white, magenta and cyan. Headings come in split and lock.
+    The display font is Chakra Petch (SIL Open Font License, `licence/src/fonts/OFL.txt`), served
+    from the website itself.
+  - Home: a night road behind the Dashboard's speedometers, which start as a car's do; "Hold to put
+    it under load" drives them, the frames and the road. Then two lanes at the same average, one
+    stuttering, with their 1% lows counted as Clokrix counts them (60 and 58, 60 and 11); the app's
+    screenshots in a window that turns; fans, keys, a phone wheel and an overlay to play with.
+  - Features, Mac and What's new have the road and come in as you go. The policy pages, the
+    checkout and its thank-you page wear the same look, with their words as they were.
+  - Pause motion on every moving page; still from the start where the system asks for less motion,
+    and all of it readable without a script. Every reading is said to be a made-up PC's.
+  - One script of its own under the page's nonce, no library, nothing sent and nothing kept in the
+    browser, so the Privacy page stays true; a test holds it to that.
+  - Checked here: axe on 12 pages at two widths, moving and still; about 2.5 ms of script a frame
+    (5 ms in the busiest part), none when paused or off the screen.
+- [ ] **CI with these**, then the website deployed on the owner's go.
 - [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 

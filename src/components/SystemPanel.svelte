@@ -226,7 +226,7 @@
     margin: 0;
   }
   .table-wrap {
-    overflow-x: auto;
+    overflow-x: clip;
   }
   table {
     width: 100%;

@@ -832,7 +832,8 @@
   /* The tiles fill the page's width (2.5). Their columns, and their size (SettingsTile), go by the
      page's own width, not the window's, so a full sidebar or a rail counts. Six tiles make 3 × 2,
      2 × 3 or 6 × 1: never a half-empty row. A column is never under about 22rem, which the
-     longest state line needs. The search field and its results are one tile wide. */
+     longest state line needs. The search field and its results are one tile wide, in the middle
+     (3.2, the owner: "the search setting option should be center aligned"). */
   .settings {
     --tile-gap: clamp(0.9rem, 1.1cqi, 1.4rem);
     display: grid;
@@ -842,6 +843,8 @@
   .find,
   .results {
     --col: 100%;
+    justify-self: center;
+    width: 100%;
     max-width: var(--col);
   }
   .find {
@@ -939,6 +942,7 @@
     margin: 0;
     color: var(--muted);
     font-size: 0.85rem;
+    text-align: center;
   }
 
   /* In a group's window. */

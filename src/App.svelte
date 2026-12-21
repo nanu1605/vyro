@@ -749,14 +749,22 @@
 {/if}
 
 <style>
-  /* The window's width doesn't change as a view grows past it (2.0.2): the views' cards are fitted
-     to the width, and a scroll bar coming and going would fit them again. */
+  /* The page's width doesn't change as a view grows past the window (2.0.2): the views' cards are
+     fitted to the width, and a scroll bar coming and going would fit them again. So the page is
+     always the whole window wide, and the (thin) scroll bar, only there when there is more to
+     see, lies over the page's right margin. Until 3.2 its room was kept free instead, and showed
+     as a strip down the window's right edge that the page's glass did not cover. */
   :global(html) {
-    scrollbar-gutter: stable;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+  :global(body) {
+    overflow-x: clip;
   }
   .shell {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+    width: 100vw;
     min-height: 100vh;
   }
   .main {

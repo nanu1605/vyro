@@ -126,7 +126,7 @@
     flex-direction: column;
     gap: 0.75rem;
     max-height: calc(100vh - var(--topbar-h) - 2rem);
-    overflow-y: auto;
+    overflow: hidden auto;
     scrollbar-width: thin;
   }
   header {

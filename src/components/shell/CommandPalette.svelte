@@ -271,7 +271,7 @@
   .list {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     padding: 0.4rem;
   }
   .opt {

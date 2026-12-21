@@ -62,7 +62,7 @@
 <style>
   .table-wrap {
     position: relative;
-    overflow-x: auto;
+    overflow-x: clip;
     container-type: inline-size;
   }
   table {

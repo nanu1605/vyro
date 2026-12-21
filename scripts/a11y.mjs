@@ -24,7 +24,9 @@
 // with none of Windows' only, Settings' windows, and its search finding a Mac's settings by a
 // Mac's names and none a Mac leaves out. Since 3.2 also: a Mac's own settings, each card clean,
 // a change listed with its Undo, the login items and the Trash asked for only on a click, and the
-// updates Software Update offers.
+// updates Software Update offers. Since 3.2 also: the highlight in a row sits on what is chosen, in
+// a window growing open too; every view with long real names stays inside the window; and the page
+// is the whole window wide, scroll bar or not.
 // The phone app itself is swept by scripts/relay-e2e.mjs.
 // Runs against the browser preview
 // (sample data, two GPUs as on the owner's PC) of a finished build:
@@ -201,22 +203,52 @@ async function axe(page, where) {
 }
 
 /**
+ * The lens sits on the chosen button, as big as it, in every row that has one (3.2: opened in a
+ * window growing from half its size, it stayed half as big, the owner's report). A lens still
+ * moving is given time to land.
+ */
+async function lensOnChosen(page, where) {
+  const off = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.has-lens')].flatMap((row) => {
+        const lens = row.querySelector(':scope > .lens');
+        const chosen = row.querySelector('[aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]');
+        if (!lens || !chosen || !row.getClientRects().length || !chosen.getClientRects().length) return [];
+        const [l, c] = [lens.getBoundingClientRect(), chosen.getBoundingClientRect()];
+        const d = [l.left - c.left, l.top - c.top, l.width - c.width, l.height - c.height].map(Math.round);
+        return d.some((x) => Math.abs(x) > 1) ? [`the highlight on "${chosen.textContent.trim().slice(0, 30)}" is off by ${d.join(', ')} px`] : [];
+      }),
+    );
+  let found = await off();
+  for (let i = 0; i < 15 && found.length; i++) {
+    await page.waitForTimeout(100);
+    found = await off();
+  }
+  checks++;
+  for (const f of found) problem(where, f);
+}
+
+/**
  * Nothing scrolls sideways (2.0.2: the owner asked for no horizontal scrolling anywhere): not the window,
  * measured with the frame's clip lifted so what it hides still counts, and no area in it (a table
  * in a card, a dialog's list) from 480 px, the narrowest the window gets (tauri.conf.json), or at
- * any width with `inner`.
+ * any width with `inner`. An area that only scrolls down (3.2) counts what its side hides, too.
+ * The rows' lenses are checked with it.
  */
 async function noSidewaysScroll(page, where, inner = (page.viewportSize()?.width ?? 0) >= 480) {
   const found = await page.evaluate((inner) => {
     const main = document.querySelector('.main');
     const clip = main?.style.overflowX ?? '';
     if (main) main.style.overflowX = 'visible';
-    const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    // The page clips its sides (App.svelte), so what a view does wide shows on the frame itself.
+    const extra = Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, main ? main.scrollWidth - main.clientWidth : 0);
     if (main) main.style.overflowX = clip;
     const out = extra > 1 ? [`scrolls sideways by ${extra} px`] : [];
     if (inner)
       for (const el of document.querySelectorAll('body *')) {
-        if (!el.clientWidth || el.scrollWidth - el.clientWidth <= 1 || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
+        if (!el.clientWidth || el.scrollWidth - el.clientWidth <= 1) continue;
+        const css = getComputedStyle(el);
+        if (!/auto|scroll/.test(css.overflowX + css.overflowY) && !el.matches('.table-wrap, .scroll')) continue;
         const name = el.getAttribute('aria-label') ?? [...el.classList].filter((c) => !c.startsWith('svelte-')).join('.');
         out.push(`${el.tagName.toLowerCase()} "${name}" scrolls sideways by ${el.scrollWidth - el.clientWidth} px`);
       }
@@ -224,6 +256,7 @@ async function noSidewaysScroll(page, where, inner = (page.viewportSize()?.width
   }, inner);
   checks++;
   for (const f of found) problem(where, f);
+  await lensOnChosen(page, where);
 }
 
 async function open(browser, url, { width, theme, motion = 'no-preference', init, accent = 'theme', glassKind = 'frosted', transparency = 50 } = {}) {
@@ -1081,6 +1114,119 @@ async function sweepNarrow(browser) {
     }
     await ctx.close();
   }
+}
+
+// --- Real names (3.2): every view with a long name in it. ---------------------------------------
+// The preview's own names are short, so tables and cards that a real PC's drives, adapters,
+// devices and programs made wider passed here. Each view with a long name (constructed) after
+// every name and value in it, not after the fixed words of its labels and badges.
+
+const LONG_NAME = ' Samsung_SSD_990_PRO_with_Heatsink_4TB C:\\Device\\HarddiskVolume3 fe80::1c3a:9ff:fe2b:7d41%17';
+const FIXED_WORDS = 'button,label,h1,h2,h3,legend,th,svg,.top,header,summary,.state,.pill,.verdict,.basis,.health,.cat,.num,.spread,.cmp,.when,.conf,.v,.act,.charging,.sr-only,.band,.trend-word,.unit';
+
+async function sweepLongNames(browser, width, query, tabs) {
+  const { ctx, page } = await open(browser, BASE, { width, theme: 'dark', init: SEED_WIDGETS });
+  await page.goto(`${BASE}/${query}`);
+  await page.waitForTimeout(1200);
+  for (const t of tabs) {
+    await tab(page, t);
+    await page.evaluate(() => document.querySelectorAll('.main details:not([open]) > summary').forEach((s) => s.click()));
+    await page.waitForTimeout(200);
+    // Put in, measured and taken out in one go: a new reading writes its own words again.
+    const found = await page.evaluate(
+      ([long, fixed]) => {
+        const main = document.querySelector('.main');
+        const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        const put = [];
+        while (walk.nextNode()) {
+          const n = walk.currentNode;
+          if (/[A-Za-z]{4}/.test(n.data) && !n.parentElement.closest(fixed)) put.push([n, n.data]);
+        }
+        for (const [n, was] of put) n.data = was + long;
+        const clip = main.style.overflowX;
+        main.style.overflowX = 'visible';
+        const out = main.scrollWidth - main.clientWidth > 1 ? [`the view is ${main.scrollWidth - main.clientWidth} px too wide`] : [];
+        main.style.overflowX = clip;
+        for (const el of main.querySelectorAll('*')) {
+          if (!el.clientWidth || el.scrollWidth - el.clientWidth <= 1) continue;
+          const css = getComputedStyle(el);
+          if (/auto|scroll/.test(css.overflowX + css.overflowY) || el.matches('.table-wrap, .scroll'))
+            out.push(`${el.tagName.toLowerCase()} in ${el.closest('[id]')?.id} is ${el.scrollWidth - el.clientWidth} px too wide`);
+        }
+        for (const [n, was] of put) n.data = was;
+        return { out, put: put.length };
+      },
+      [LONG_NAME, FIXED_WORDS],
+    );
+    checks++;
+    for (const f of found.out) problem(`${t} · long names ${width}px${query}`, f);
+  }
+  await ctx.close();
+}
+
+// --- The scroll bar (3.2): the page is the window's whole width, with and without one. ----------
+// Headless browsers hide scroll bars, so the room the page kept for one never showed here: on a PC
+// it was a strip down the right edge without the page's glass (the owner's screenshot).
+
+async function sweepScrollBar(launch) {
+  const browser = await launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
+    await page.goto(`${BASE}/?behind`);
+    await page.waitForTimeout(1200);
+    for (const [t, long] of [['Settings', false], ['System', true]]) {
+      const where = `Scroll bar · ${t}`;
+      await tab(page, t);
+      await page.waitForTimeout(400);
+      const got = await page.evaluate(() => {
+        scrollTo({ left: 200, behavior: 'instant' });
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:absolute;width:100px;height:50px;overflow:scroll';
+        document.body.append(probe);
+        const bar = probe.offsetWidth - probe.clientWidth;
+        probe.remove();
+        return { bar, left: scrollX, shell: document.querySelector('.shell').getBoundingClientRect().width, body: document.body.getBoundingClientRect().width, window: innerWidth, down: document.documentElement.scrollHeight > innerHeight };
+      });
+      checks++;
+      if (!got.bar) problem(where, 'no scroll bars in this browser: nothing was checked');
+      if (got.down !== long) problem(where, `scrolls down: ${got.down}`);
+      if (got.left) problem(where, `moved sideways by ${got.left} px`);
+      if (Math.abs(got.shell - got.window) > 1) problem(where, `the page is ${got.shell} px wide in a ${got.window} px window`);
+      if (!long && Math.abs(got.body - got.window) > 1) problem(where, `a strip of ${got.window - got.body} px at the right`);
+    }
+    await ctx.close();
+  } finally {
+    await browser.close();
+  }
+}
+
+// --- The highlight in a window that grows open (3.2). -------------------------------------------
+// The preview's game turns the animation down, and windows fade in instead; with it all on, as on
+// the Desktop profile, they grow from half their size. Opened twice: the second time nothing loads.
+
+async function sweepHighlight(browser) {
+  const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  await tab(page, 'Settings');
+  for (const name of ['Gaming and overlay', 'Appearance', 'Phone and remote', 'Gaming and overlay', 'Appearance']) {
+    await page.evaluate(() => (document.documentElement.dataset.motion = 'full'));
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await page.locator('dialog.sheet[open] .has-lens').first().waitFor();
+    await page.waitForTimeout(600);
+    const where = `Settings · ${name}, growing open`;
+    await lensOnChosen(page, where);
+    checks++;
+    const lit = await page.locator('dialog.sheet[open] .has-lens').first().evaluate((row) => {
+      const css = (q) => getComputedStyle(row.querySelector(q)).color;
+      return css('[aria-pressed="true"],[aria-selected="true"]') !== css('[aria-pressed="false"],[aria-selected="false"]');
+    });
+    if (!lit) problem(where, 'the chosen one reads like the others');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.sheet[open]'));
+    await page.waitForTimeout(200);
+  }
+  await ctx.close();
 }
 
 // --- Resizing (2.0.2): the window narrowed and widened again. -----------------------------------
@@ -2074,6 +2220,9 @@ try {
     await sweepKeyboard(browser);
     await sweepCards(browser);
     await sweepNarrow(browser);
+    await Promise.all([sweepLongNames(browser, 1600, '', TABS), sweepLongNames(browser, 900, '', TABS), sweepLongNames(browser, 500, '', TABS), sweepLongNames(browser, 1440, '?mac', MAC_TABS)]);
+    await sweepHighlight(browser);
+    await sweepScrollBar((o) => chromium.launch(o));
     await sweepResize(browser);
     await sweepSections(browser);
     await sweepLinks(browser);
