@@ -221,7 +221,18 @@ pub struct Activation {
     pub pc: String,
     pub edition: String,
     pub issued: i64,
+    /// `mac` for Clokrix Pro for Mac (3.1); none on Windows' activations.
+    #[serde(default)]
+    pub platform: Option<String>,
 }
+
+/// The computer this app is for, as the checkout names it (3.1): `mac` on a Mac; none on
+/// Windows, whose activations have always had none.
+pub const PLATFORM: Option<&str> = if cfg!(target_os = "macos") {
+    Some("mac")
+} else {
+    None
+};
 
 /// The public key built in (base64url, 32 bytes), if this build has one.
 pub fn public_key(text: Option<&str>) -> Option<[u8; 32]> {
@@ -241,7 +252,8 @@ pub fn verify(token: &str, key: &[u8; 32], pc: &str) -> Option<Activation> {
         .verify(&payload, &sig)
         .ok()?;
     let a: Activation = serde_json::from_slice(&payload).ok()?;
-    (a.v == 1 && a.edition == "pro" && a.pc == pc).then_some(a)
+    // A key turns Pro on on its own product's computers only.
+    (a.v == 1 && a.edition == "pro" && a.pc == pc && a.platform.as_deref() == PLATFORM).then_some(a)
 }
 
 /// What this PC is now: Pro with an activation for it, else the trial while it lasts, else Free.
@@ -347,6 +359,32 @@ mod tests {
 
     fn pc() -> String {
         "ab".repeat(32)
+    }
+
+    #[test]
+    fn a_macs_activation_turns_pro_on_on_a_mac_only() {
+        use ring::signature::KeyPair as _;
+        // A constructed key pair, made only for this test (3.1).
+        let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
+        let key: [u8; 32] = pair.public_key().as_ref().try_into().unwrap();
+        let sign = |json: String| {
+            let sig = pair.sign(json.as_bytes());
+            format!(
+                "{}.{}",
+                URL_SAFE_NO_PAD.encode(&json),
+                URL_SAFE_NO_PAD.encode(sig.as_ref())
+            )
+        };
+        let pc = pc();
+        let win = sign(format!(
+            r#"{{"v":1,"lic":"l","pc":"{pc}","edition":"pro","issued":1}}"#
+        ));
+        let mac = sign(format!(
+            r#"{{"v":1,"lic":"l","pc":"{pc}","edition":"pro","issued":1,"platform":"mac"}}"#
+        ));
+        let on_a_mac = cfg!(target_os = "macos");
+        assert_eq!(verify(&win, &key, &pc).is_some(), !on_a_mac);
+        assert_eq!(verify(&mac, &key, &pc).is_some(), on_a_mac);
     }
 
     #[test]

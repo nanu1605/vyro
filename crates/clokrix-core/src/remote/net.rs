@@ -119,8 +119,15 @@ pub fn local_addresses() -> Vec<LocalAddr> {
     }
 }
 
-/// This PC's name, as the local network knows it.
+/// This PC's name, as the local network knows it; a Mac's (3.1) without its `.local`.
 pub fn pc_name() -> String {
+    #[cfg(target_os = "macos")]
+    if let Some(h) = clokrix_mac::sys::host::sysctl_text("kern.hostname") {
+        let h = h.trim().trim_end_matches(".local").to_owned();
+        if !h.is_empty() {
+            return h;
+        }
+    }
     for var in ["COMPUTERNAME", "HOSTNAME"] {
         if let Some(n) = std::env::var_os(var) {
             let n = n.to_string_lossy().trim().to_owned();

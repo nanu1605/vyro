@@ -276,7 +276,8 @@ fn collect(app: &AppHandle, state: &EditionState, c: &Claim) {
 }
 
 /// What the checkout is told of this PC (2.6, docs/pro.md "What is sent"): its name as Windows
-/// shows it, its processor and graphics card, and its Windows and Clokrix versions.
+/// shows it, its processor and graphics card, and its Windows and Clokrix versions; of a Mac
+/// (3.1), its name, chip and graphics, and its macOS and Clokrix versions.
 fn about(app: &AppHandle) -> edition::About {
     let hw = app
         .try_state::<crate::engine::Engine>()
@@ -285,7 +286,7 @@ fn about(app: &AppHandle) -> edition::About {
         Some(&clokrix_core::remote::net::pc_name()),
         hw.as_ref().and_then(|h| h.cpu.brand.as_deref()),
         hw.as_ref().and_then(|h| edition::main_gpu(&h.gpus)),
-        clokrix_core::sysinfo::windows_version().as_deref(),
+        clokrix_core::sysinfo::os_version().as_deref(),
         Some(env!("CARGO_PKG_VERSION")),
     )
 }

@@ -57,6 +57,16 @@ pub fn windows_build() -> u32 {
     0
 }
 
+/// The system's name and version, for what the checkout is told of the computer: Windows' as
+/// Settings shows it, or a Mac's as "macOS 15.2" (3.1).
+pub fn os_version() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return clokrix_mac::sys::host::sysctl_text("kern.osproductversion")
+        .map(|v| format!("macOS {v}"));
+    #[cfg(not(target_os = "macos"))]
+    windows_version()
+}
+
 /// Windows' name and version as Settings shows them, e.g. "Windows 11 Pro 25H2" (2.6: told the
 /// checkout with a key). Quick: the registry only. `None` off Windows or where it cannot be read.
 pub fn windows_version() -> Option<String> {

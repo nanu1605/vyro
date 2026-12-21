@@ -7382,6 +7382,13 @@ phone wheel, the lighting, and Windows settings.
 - [x] **The dashboard**: a Mac tag on a Mac's key, how many are for Mac among the tiles, a
       Product column in the CSV, and Give a key's "For" (Windows or Mac); a given Mac key's bill
       names it and it turns Pro on on a Mac only (tested).
+- [x] **The app buys and turns on its own product**: a Mac's app opens `/buy?...&p=mac`, says
+      `platform: "mac"` when it activates, and takes only an activation signed for a Mac;
+      Windows' app takes only one without a platform, as every activation so far is (tested on
+      Linux with a constructed key pair; CI's Mac job runs the same test the other way round). A
+      key for the other computer says which it is for, and that the other is a purchase of its
+      own. What the checkout is told of a Mac: its name (`kern.hostname`, without `.local`), chip,
+      graphics, and its macOS and Clokrix versions.
 - [ ] The legal pages with both prices, and the website's Mac download (deployed with 3.1).
 
 ### Step 5: records

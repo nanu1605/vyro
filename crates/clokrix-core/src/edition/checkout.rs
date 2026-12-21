@@ -27,6 +27,9 @@ pub enum Refusal {
     NotHere,
     /// Asked too often from this address: wait a minute.
     Busy,
+    /// The key is for the other kind of computer (3.1): a Mac's key on Windows, or Windows' on a
+    /// Mac.
+    OtherProduct { mac_key: bool },
     /// Anything else the checkout said.
     Other(u16, String),
 }
@@ -36,6 +39,12 @@ impl std::fmt::Display for Refusal {
         match self {
             Self::Unreachable(e) => write!(f, "Can't reach Clokrix's checkout: {e}"),
             Self::NoKey => f.write_str("That is not a Clokrix Pro key. Check it against the one you were given."),
+            Self::OtherProduct { mac_key: true } => f.write_str(
+                "That key is for Clokrix Pro for Mac, so it turns Pro on on a Mac only. Clokrix Pro for Windows is a purchase of its own.",
+            ),
+            Self::OtherProduct { mac_key: false } => f.write_str(
+                "That key is for Clokrix Pro for Windows, so it turns Pro on on a Windows PC only. Clokrix Pro for Mac is a purchase of its own.",
+            ),
             Self::Revoked => f.write_str("This key's payment was refunded, so it no longer turns Pro on."),
             Self::Cancelled => f.write_str(
                 "This key was cancelled by its seller, so it no longer turns Pro on. Write to them if you think it should not be.",
@@ -78,6 +87,8 @@ struct Wrong {
     until: Option<i64>,
     /// Who turned a key off: "owner" for its seller (2.6); a refund says nothing.
     by: Option<String>,
+    /// With `other-product` (3.1): what the key is for.
+    product: Option<String>,
 }
 
 fn refusal(status: u16, body: &str) -> Refusal {
@@ -85,6 +96,7 @@ fn refusal(status: u16, body: &str) -> Refusal {
         error: None,
         until: None,
         by: None,
+        product: None,
     });
     match w.error.as_deref() {
         // A key typed wrong is refused before it is looked up.
@@ -96,6 +108,9 @@ fn refusal(status: u16, body: &str) -> Refusal {
         Some("moved-recently") => Refusal::MovedRecently { until: w.until },
         Some("collected") => Refusal::Collected,
         Some("not-here") => Refusal::NotHere,
+        Some("other-product") => Refusal::OtherProduct {
+            mac_key: w.product.as_deref() == Some("mac"),
+        },
         Some(e) => Refusal::Other(status, e.to_owned()),
         None => Refusal::Other(status, body.chars().take(120).collect()),
     }
@@ -108,9 +123,13 @@ impl Checkout {
         }
     }
 
-    /// The page that pays, for the purchase `claim` (opened in the browser).
+    /// The page that pays, for the purchase `claim` (opened in the browser); on a Mac (3.1),
+    /// Clokrix Pro for Mac's.
     pub fn buy_url(&self, claim: &str) -> String {
-        format!("{}/buy?c={claim}", self.base)
+        match super::PLATFORM {
+            Some(p) => format!("{}/buy?c={claim}&p={p}", self.base),
+            None => format!("{}/buy?c={claim}", self.base),
+        }
     }
 
     fn call(
@@ -154,6 +173,10 @@ impl Checkout {
         let mut body = json!({ "key": key, "pc": pc, "move": move_here });
         if let Some(a) = about.filter(|a| !a.is_empty()) {
             body["about"] = json!(a);
+        }
+        // A Mac says so (3.1); Windows' app says nothing, as before.
+        if let Some(p) = super::PLATFORM {
+            body["platform"] = json!(p);
         }
         let a = self.call("POST", "/activate", Some(&body))?;
         if a.status != 200 {
@@ -266,7 +289,12 @@ mod tests {
         assert_eq!(c.claim(code), Err(Refusal::Collected));
         let asked = t.join().unwrap();
         assert!(asked[0].starts_with(&format!("GET /claim/{code} HTTP/1.1")));
-        assert!(c.buy_url(code).ends_with(&format!("/buy?c={code}")));
+        // A Mac's app (3.1) buys Clokrix Pro for Mac.
+        let tail = match crate::edition::PLATFORM {
+            Some(p) => format!("/buy?c={code}&p={p}"),
+            None => format!("/buy?c={code}"),
+        };
+        assert!(c.buy_url(code).ends_with(&tail));
     }
 
     #[test]
@@ -328,18 +356,43 @@ mod tests {
             serde_json::from_str(asked[i].split("\r\n\r\n").nth(1).unwrap()).unwrap()
         };
         assert!(asked[0].starts_with("POST /activate HTTP/1.1"));
+        // A Mac's app (3.1) also says its platform; Windows' says nothing more.
+        let with_platform = |mut v: serde_json::Value| {
+            if let Some(p) = crate::edition::PLATFORM {
+                v["platform"] = json!(p);
+            }
+            v
+        };
         assert_eq!(
             body(0),
-            json!({ "key": key, "move": false, "pc": pc, "about": {
+            with_platform(json!({ "key": key, "move": false, "pc": pc, "about": {
                 "name": "DESK TOP 1", "cpu": "AMD Ryzen 7 7800X3D",
-                "windows": "Windows 11 Pro 25H2", "app": "2.6.0" } })
+                "windows": "Windows 11 Pro 25H2", "app": "2.6.0" } }))
         );
         // Nothing of the PC when there is nothing to tell.
-        assert_eq!(body(1), json!({ "key": key, "move": false, "pc": pc }));
+        assert_eq!(
+            body(1),
+            with_platform(json!({ "key": key, "move": false, "pc": pc }))
+        );
         assert!(asked[2].contains(r#""move":true"#));
         assert_eq!(body(3)["about"]["name"], "DESK TOP 1");
         assert_eq!(body(4), json!({ "key": key, "pc": pc }));
         assert!(asked[5].starts_with("POST /release "));
+    }
+
+    #[test]
+    fn a_key_for_the_other_computer_says_which_it_is_for() {
+        assert_eq!(
+            refusal(409, r#"{"error":"other-product","product":"mac"}"#),
+            Refusal::OtherProduct { mac_key: true }
+        );
+        assert_eq!(
+            refusal(409, r#"{"error":"other-product","product":"windows"}"#),
+            Refusal::OtherProduct { mac_key: false }
+        );
+        assert!(Refusal::OtherProduct { mac_key: true }
+            .to_string()
+            .contains("Clokrix Pro for Mac"));
     }
 
     #[test]
