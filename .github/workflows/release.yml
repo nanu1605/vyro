@@ -561,8 +561,9 @@ jobs:
         run: |
           set -euo pipefail
           pnpm --dir licence install --frozen-lockfile
+          # wrangler runs in licence/ (pnpm --dir), so it is given each file's full path.
           put() {
-            pnpm --dir licence exec wrangler r2 object put "clokrix-downloads/$1" --file "$2" --content-type "$3" --remote
+            pnpm --dir licence exec wrangler r2 object put "clokrix-downloads/$1" --file "$PWD/$2" --content-type "$3" --remote
           }
           dmg=$(ls release-mac/*.dmg | head -1)
           upd=$(ls release-mac/*.app.tar.gz | head -1)
