@@ -839,6 +839,23 @@ describe('the website', () => {
     expect(v3).toContain('until 16 December 2026, 7:45 pm IST.');
   });
 
+  it('has a page for the Mac: what it does and not, its price where you are, and how to open it (3.1)', async () => {
+    const at = (country: string) => ({ ...from(), 'CF-IPCountry': country });
+    const india = await (await fetch(`${base}/mac`, { headers: at('IN') })).text();
+    expect(india).toContain('<h1>Clokrix for Mac</h1>');
+    expect(india).toContain('href="/download/mac">Download for Mac</a>');
+    expect(india).toContain('href="/buy?p=mac">Buy Pro for Mac, ₹15,000</a>');
+    expect(india).toContain('choose Open Anyway');
+    expect(india).toContain('GPU tuning and fan control');
+    const us = await (await fetch(`${base}/mac`, { headers: at('US') })).text();
+    expect(us).toContain('Buy Pro for Mac, $180');
+    expect(us).toContain('₹15,000 in India, including all taxes, and $180 elsewhere');
+    // Each page's bar leads to it, and the home page's question about a Mac too.
+    const home = await (await fetch(`${base}/`, { headers: at('IN') })).text();
+    expect(home).toContain('<a href="/mac">Mac</a>');
+    expect(home).toContain('Yes: <a href="/mac">Clokrix for Mac</a>');
+  });
+
   it('puts the policies next to the payment too', async () => {
     const page = await (await fetch(`${base}/buy`, { headers: from() })).text();
     expect(page).toContain('Pay $100');
@@ -915,6 +932,38 @@ describe('downloads and updates (2.5.2)', () => {
       expect(await sums.text()).toContain(MSI);
     } finally {
       await b.delete(['latest.json', `${TAG}/${MSI}`, `${TAG}/SHA256SUMS.txt`]);
+    }
+  });
+
+  it('give a Mac its disk image once a release has one (3.1)', async () => {
+    const DMG = 'Clokrix_9.9.9_aarch64.dmg';
+    const UPDATE = 'Clokrix_9.9.9_aarch64.app.tar.gz';
+    const b = await bucket();
+    await b.put('latest.json', JSON.stringify(manifest));
+    try {
+      // Windows' release alone: no Mac yet.
+      const none = await fetch(`${base}/download/mac`, { headers: from(), redirect: 'manual' });
+      expect(none.status).toBe(404);
+      expect(await none.text()).toBe('No Mac release yet.');
+      await b.put(`${TAG}/${DMG}`, bytes);
+      await b.put(`${TAG}/${UPDATE}`, bytes);
+      const both = { ...manifest.platforms, 'darwin-aarch64': { signature: 'constructed', url: `https://clokrix.example.test/download/${TAG}/${UPDATE}` } };
+      await b.put('latest.json', JSON.stringify({ ...manifest, platforms: both }));
+      const mac = await fetch(`${base}/download/mac`, { headers: from(), redirect: 'manual' });
+      expect(mac.status).toBe(302);
+      expect(mac.headers.get('location')).toBe(`${base}/download/${TAG}/${DMG}`);
+      // Windows' button still gives the MSI.
+      const win = await fetch(`${base}/download`, { headers: from(), redirect: 'manual' });
+      expect(win.headers.get('location')).toBe(`${base}/download/${TAG}/${MSI}`);
+      const image = await fetch(`${base}/download/${TAG}/${DMG}`, { headers: from() });
+      expect(image.headers.get('content-type')).toBe('application/x-apple-diskimage');
+      expect(image.headers.get('content-disposition')).toBe(`attachment; filename="${DMG}"`);
+      expect(new Uint8Array(await image.arrayBuffer())).toEqual(bytes);
+      const update = await fetch(`${base}/download/${TAG}/${UPDATE}`, { headers: from() });
+      expect(update.headers.get('content-type')).toBe('application/gzip');
+      await update.arrayBuffer();
+    } finally {
+      await b.delete(['latest.json', `${TAG}/${DMG}`, `${TAG}/${UPDATE}`]);
     }
   });
 

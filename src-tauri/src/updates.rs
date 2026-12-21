@@ -250,7 +250,8 @@ pub async fn check_for_updates(app: AppHandle) -> Result<UpdateStatus, String> {
 }
 
 /// Downloads, verifies and runs the installer. On success the installer takes over and Clokrix
-/// exits (the MSI starts it again).
+/// exits (the MSI starts it again); on a Mac (3.1) the update replaces the app where it is, and
+/// Clokrix starts again as the new one.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Updates>();
@@ -266,6 +267,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         .download_and_install(|_, _| {}, || {})
         .await
         .map_err(|e| describe(&e));
+    #[cfg(target_os = "macos")]
+    if result.is_ok() {
+        app.restart();
+    }
     // Only reached when it failed (a started installer ends this process).
     if let Err(e) = &result {
         log::warn!("update install: {e}");

@@ -43,6 +43,19 @@ name: Release
 # the newest installer. The manifest names the newest release only, so a copy several versions
 # behind goes straight to it: each installer is the whole of Clokrix. RELEASES_REPO still gets
 # each release, for copies before 2.5.2, which read it: keep it public until they have updated.
+#
+# Clokrix for Mac (3.1) is built after Windows', from the same commit, by the job "mac": a disk
+# image for first installs and the update for installed copies (Apple silicon), added to the
+# same release, website folder and `latest.json` (as `darwin-aarch64`). Optional, to sign it
+# with the owner's own certificate (docs/signing.md), both or neither:
+#   secret   MACOS_CERTIFICATE                   the certificate and its key, a .p12 in base64
+#   secret   MACOS_CERTIFICATE_PASSWORD          the .p12's password
+#   variable MACOS_SIGNING_IDENTITY              the certificate's name, as Keychain Access shows it
+# Without them the Mac app is signed ad hoc: it opens the same way, but macOS asks for Screen
+# Recording again after each update (the accent following the window behind needs it). Not
+# notarised (no Apple Developer account: the owner's choice), so a first install is allowed once
+# in Privacy & Security, as the website's Mac page says. The website's /download/mac needs the
+# checkout (Licence) from 3.1, deployed before the release.
 
 on:
   workflow_dispatch:
@@ -65,6 +78,13 @@ jobs:
   release:
     name: Build and publish (Windows)
     runs-on: windows-latest
+    # For the Mac's job, which follows (3.1).
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      host: ${{ steps.version.outputs.host }}
+      site: ${{ steps.version.outputs.site }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -337,7 +357,8 @@ jobs:
             pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
             platforms = @{ 'windows-x86_64' = $platform; 'windows-x86_64-msi' = $platform }
           } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 release\latest.json
-          Get-ChildItem release -File | ForEach-Object {
+          # The manifest changes when the Mac's update joins it (3.1), so it is not summed.
+          Get-ChildItem release -File -Exclude latest.json | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii release\SHA256SUMS.txt
           Get-Content release\SHA256SUMS.txt | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
@@ -405,3 +426,179 @@ jobs:
           gh release create $env:TAG (Get-ChildItem release -File).FullName @extra `
             --title "Clokrix $($env:TAG.Substring(1))" --generate-notes --target $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+
+  mac:
+    name: Build and publish (Mac)
+    # After Windows': the same commit and tag; its manifest gains the Mac's update (3.1).
+    needs: release
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+      HOST_REPO: ${{ needs.release.outputs.host }}
+      SITE: ${{ needs.release.outputs.site }}
+      PRERELEASE: ${{ needs.release.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Only release builds carry the updater (updates.rs). Signed with the owner's certificate
+      # when it is set, else ad hoc (tauri.macos.conf.json).
+      - name: Updater and signing configuration
+        env:
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY || secrets.UPDATER_PUBKEY }}
+          IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+          HAS_CERT: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' }}
+        run: |
+          if [ -n "$SITE" ]; then
+            endpoint="https://$SITE/updates/latest.json"
+          else
+            endpoint="https://github.com/$HOST_REPO/releases/latest/download/latest.json"
+          fi
+          if [ -n "$IDENTITY" ] && [ "$HAS_CERT" = true ]; then
+            identity="$IDENTITY"
+            said="signed as $IDENTITY"
+          elif [ -n "$IDENTITY" ] || [ "$HAS_CERT" = true ]; then
+            echo "::error::set MACOS_SIGNING_IDENTITY and the secrets MACOS_CERTIFICATE and MACOS_CERTIFICATE_PASSWORD together (docs/signing.md)"
+            exit 1
+          else
+            identity="-"
+            said="signed ad hoc: macOS asks for Screen Recording again after each update (docs/signing.md)"
+          fi
+          ENDPOINT="$endpoint" IDENTITY="$identity" python3 -c '
+          import json, os
+          json.dump({
+              "bundle": {"createUpdaterArtifacts": True, "macOS": {"signingIdentity": os.environ["IDENTITY"]}},
+              "plugins": {"updater": {"pubkey": os.environ["UPDATER_PUBKEY"].strip(), "endpoints": [os.environ["ENDPOINT"]]}},
+          }, open("src-tauri/tauri.release.conf.json", "w"))
+          '
+          echo "Mac app $said" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the app, its disk image and its update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CERT: ${{ secrets.MACOS_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          CLOKRIX_RELAY_URL: ${{ vars.CLOKRIX_RELAY_URL }}
+          CLOKRIX_LICENCE_URL: ${{ vars.CLOKRIX_LICENCE_URL }}
+          CLOKRIX_LICENCE_PUBKEY: ${{ vars.CLOKRIX_LICENCE_PUBKEY }}
+        run: |
+          # Tauri puts the certificate in a keychain of its own for the build, when it is given.
+          if [ -n "$CERT" ]; then
+            export APPLE_CERTIFICATE="$CERT" APPLE_CERTIFICATE_PASSWORD="$CERT_PASSWORD"
+          fi
+          pnpm tauri build --config src-tauri/tauri.release.conf.json
+
+      - name: What the app carries (the relay, Pro's checkout, its signature)
+        env:
+          CLOKRIX_RELAY_URL: ${{ vars.CLOKRIX_RELAY_URL }}
+          CLOKRIX_LICENCE_URL: ${{ vars.CLOKRIX_LICENCE_URL }}
+          CLOKRIX_LICENCE_PUBKEY: ${{ vars.CLOKRIX_LICENCE_PUBKEY }}
+        run: |
+          bin=target/release/clokrix
+          for v in "$CLOKRIX_LICENCE_URL" "$CLOKRIX_LICENCE_PUBKEY"; do
+            grep -qF -- "$v" "$bin" || { echo "::error::the Mac app does not carry Clokrix Pro's checkout settings"; exit 1; }
+          done
+          if [ -n "$CLOKRIX_RELAY_URL" ]; then
+            grep -qF -- "$CLOKRIX_RELAY_URL" "$bin" || { echo "::error::the Mac app does not carry the relay address"; exit 1; }
+          fi
+          app=$(ls -d target/release/bundle/macos/*.app | head -1)
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Disk image, update, manifest and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-mac windows
+          dmg=$(ls target/release/bundle/dmg/*.dmg | head -1)
+          upd=$(ls target/release/bundle/macos/*.app.tar.gz | head -1)
+          size=$(stat -f %z "$dmg")
+          if [ "$size" -ge $((60 * 1024 * 1024)) ]; then
+            echo "::error::the disk image is $size bytes, over the 60 MB budget"
+            exit 1
+          fi
+          cp "$dmg" release-mac/
+          # The update's file is named after the app alone; here its name says its version and Mac.
+          name="Clokrix_${VERSION}_aarch64.app.tar.gz"
+          cp "$upd" "release-mac/$name"
+          sig=$(tr -d '\r\n' < "$upd.sig")
+          if [ -n "$SITE" ] && [ -z "$PRERELEASE" ]; then
+            url="https://$SITE/download/$TAG/$name"
+          else
+            url="https://github.com/$HOST_REPO/releases/download/$TAG/$name"
+          fi
+          # Windows' manifest, as its job published it, with the Mac's update added.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir windows
+          SIG="$sig" URL="$url" python3 -c '
+          import json, os
+          m = json.load(open("windows/latest.json", encoding="utf-8-sig"))
+          if m["version"] != os.environ["VERSION"]:
+              raise SystemExit("the manifest is for " + m["version"] + ", not " + os.environ["VERSION"])
+          m["platforms"]["darwin-aarch64"] = {"signature": os.environ["SIG"], "url": os.environ["URL"]}
+          json.dump(m, open("release-mac/latest.json", "w"), indent=2)
+          '
+          (cd release-mac && shasum -a 256 "$(basename "$dmg")" "$name" > SHA256SUMS-mac.txt)
+          tee -a "$GITHUB_STEP_SUMMARY" < release-mac/SHA256SUMS-mac.txt
+
+      # As for Windows: the disk image, the update and their checksums first, the manifest last;
+      # then the website is asked for them as a Mac would.
+      - name: Publish the Mac's downloads on the company's website
+        if: needs.release.outputs.site != '' && needs.release.outputs.prerelease == ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          pnpm --dir licence install --frozen-lockfile
+          put() {
+            pnpm --dir licence exec wrangler r2 object put "clokrix-downloads/$1" --file "$2" --content-type "$3" --remote
+          }
+          dmg=$(ls release-mac/*.dmg | head -1)
+          upd=$(ls release-mac/*.app.tar.gz | head -1)
+          put "$TAG/$(basename "$dmg")" "$dmg" application/x-apple-diskimage
+          put "$TAG/$(basename "$upd")" "$upd" application/gzip
+          put "$TAG/SHA256SUMS-mac.txt" release-mac/SHA256SUMS-mac.txt 'text/plain; charset=utf-8'
+          put latest.json release-mac/latest.json application/json
+          curl -fsS "https://$SITE/updates/latest.json" -o served.json
+          python3 -c '
+          import json, os
+          m = json.load(open("served.json"))
+          mac = m.get("platforms", {}).get("darwin-aarch64", {})
+          if m.get("version") != os.environ["VERSION"] or not mac.get("url", "").endswith(".app.tar.gz"):
+              raise SystemExit("the website does not offer this release to Macs")
+          if "windows-x86_64" not in m["platforms"]:
+              raise SystemExit("the website no longer offers Windows its update")
+          '
+          if ! curl -fsSL "https://$SITE/download/mac" -o from-website.dmg; then
+            echo "::error::https://$SITE/download/mac gives no disk image: deploy the checkout (Licence) from 3.1 first"
+            exit 1
+          fi
+          if [ "$(shasum -a 256 < from-website.dmg | cut -d' ' -f1)" != "$(shasum -a 256 < "$dmg" | cut -d' ' -f1)" ]; then
+            echo "::error::https://$SITE/download/mac does not give this release's disk image"
+            exit 1
+          fi
+          echo "Downloads: https://$SITE/download/mac gives $(basename "$dmg"); updates offer $VERSION to Macs" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Add the Mac's downloads to the public releases repository
+        if: vars.RELEASES_REPO != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          gh release upload "$TAG" release-mac/* --repo "$HOST_REPO" --clobber
+          gh release edit "$TAG" --repo "$HOST_REPO" --notes "Clokrix $VERSION for Windows 10/11 (x64) and for Mac (Apple silicon, macOS 14 or later). Install the MSI or open the disk image; installed copies update themselves."
+
+      - name: Add the Mac's downloads to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" release-mac/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -7301,6 +7301,27 @@ phone wheel, the lighting, and Windows settings.
 - [x] **The Mac's icon** (`src-tauri/icons/icon.icns`), 16 to 1024 px, made by
       `scripts/icons.mjs` with the rest: the tile 824 of 1024 across with a soft shadow below, as
       macOS draws app icons. The other icons came out byte for byte the same.
+- [x] **The Mac's notices** (`scripts/third_party.py`): `THIRD_PARTY_NOTICES-mac.md` and
+      `THIRD_PARTY_LICENSES-mac.md` from the crates built for Apple silicon (388, the objc2
+      bindings among them; the same five MPL crates as Windows', all Tauri's own), which the Mac
+      app carries under the usual names; Windows' files came out the same. No PawnIO there:
+      its modules are built in on Windows only. CI's Mac job checks what the app carries.
+- [x] **Signed ad hoc by default** (`signingIdentity: "-"`): a bundle without a signature can be
+      called damaged by macOS on Apple silicon once downloaded; signed ad hoc it is allowed with
+      Open Anyway. CI checks the signature.
+- [x] **A Mac job in the release** (`release.yml`, the job `mac`, after Windows' from the same
+      commit): the `.dmg` and the update (`Clokrix_<version>_aarch64.app.tar.gz`, signed for the
+      updater with the same key as Windows'), checked to carry the relay and Pro's checkout,
+      under the same 60 MB budget. Windows' `latest.json` gains `darwin-aarch64`; the files go to
+      the website's folder for the release (the manifest last, then the website is asked for
+      both as a Mac would) and to the GitHub releases, with `SHA256SUMS-mac.txt`. Windows' own
+      checksums leave out the manifest, which the Mac's job changes. Signed with the owner's
+      certificate when `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD` and
+      `MACOS_SIGNING_IDENTITY` are set (`docs/signing.md` has the steps), else ad hoc, and its
+      summary says which. The shell and Python steps were checked here; the job itself runs only
+      in a release.
+- [x] **Updates on a Mac** (`updates.rs`): the update replaces the app where it is and returns,
+      where Windows' installer ends Clokrix, so on a Mac Clokrix then starts again as the new one.
 
 ### Step 1: the core reads a Mac
 
@@ -7437,7 +7458,15 @@ phone wheel, the lighting, and Windows settings.
       key for the other computer says which it is for, and that the other is a purchase of its
       own. What the checkout is told of a Mac: its name (`kern.hostname`, without `.local`), chip,
       graphics, and its macOS and Clokrix versions.
-- [ ] The legal pages with both prices, and the website's Mac download (deployed with 3.1).
+- [x] **The website's Mac page** (`/mac`, `licence/src/home.ts`): what Clokrix does on a Mac and
+      what it can't, Pro for Mac's price where the visitor is, and how to open it the first time
+      (Privacy & Security → Open Anyway, as it is not notarised); `Download for Mac` and `Buy Pro
+      for Mac`. Each page's bar has Mac, and the home page's question about a Mac answers yes.
+      In words only: pictures of macOS's own messages are for the owner's field check to take.
+- [x] **`/download/mac`** (`downloads.ts`): the newest disk image, the `.dmg` in the folder of
+      the release whose Mac update the manifest names; "No Mac release yet." before one.
+      `/download` stays Windows'. Tested (111 checkout tests).
+- [ ] The legal pages with both prices and the Mac's data. Nothing here is deployed before 3.1.
 
 ### Step 5: records
 

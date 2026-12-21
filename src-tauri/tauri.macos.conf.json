@@ -12,10 +12,15 @@
       "icons/icon.icns"
     ],
     "resources": {
-      "../crates/clokrix-core/pawnio/COPYING": null
+      "../crates/clokrix-core/pawnio/COPYING": null,
+      "../THIRD_PARTY_NOTICES.md": null,
+      "../THIRD_PARTY_LICENSES.md": null,
+      "../THIRD_PARTY_NOTICES-mac.md": "THIRD_PARTY_NOTICES.md",
+      "../THIRD_PARTY_LICENSES-mac.md": "THIRD_PARTY_LICENSES.md"
     },
     "macOS": {
-      "minimumSystemVersion": "14.0"
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
     }
   }
 }

@@ -90,3 +90,45 @@ Get-AuthenticodeSignature .\Clokrix_2.0.0_x64_en-US.msi | Format-List Status, Si
 ```
 
 `Status` is `Valid`. The same for `C:\Program Files\Clokrix\clokrix.exe` once installed.
+
+## Clokrix for Mac (3.1)
+
+Clokrix for Mac is not notarised: that needs an Apple Developer account, which the owner chose
+not to have ("I have a MacBook, but the developer account is not needed."). So macOS asks once,
+on the first open, to allow it in System Settings → Privacy & Security (the website's Mac page
+says how), whatever it is signed with.
+
+What signing does change is whether macOS keeps its permissions across updates. Screen
+Recording, which the accent following the window behind needs, belongs to the app's signature:
+
+- **Signed ad hoc** (the default, `tauri.macos.conf.json`): each build has a signature of its
+  own, so after each update macOS asks for Screen Recording again.
+- **Signed with the owner's own certificate**: every build has the same identity, so the
+  permission stays. A certificate made on the owner's MacBook does this; it costs nothing.
+
+### Making the certificate (once, on the MacBook)
+
+1. Open Keychain Access (Applications → Utilities). In its menu: Keychain Access → Certificate
+   Assistant → Create a Certificate…
+2. Name: `Clokrix`. Identity Type: Self-Signed Root. Certificate Type: Code Signing. Tick "Let
+   me override defaults", Continue, and set Validity Period to 3650 days, so it lasts ten years;
+   then Continue through the other pages as they are, and Create.
+3. In Keychain Access, under login → My Certificates, right-click `Clokrix` (it has a key beside
+   it) → Export "Clokrix"… File Format: Personal Information Exchange (.p12). Save it, and give
+   it a password.
+4. In Terminal, in the folder it was saved to: `base64 -i Clokrix.p12 | pbcopy` (this copies it).
+5. On GitHub, the repository → Settings → Secrets and variables → Actions:
+   - Secrets → New repository secret `MACOS_CERTIFICATE`: paste.
+   - Secrets → New repository secret `MACOS_CERTIFICATE_PASSWORD`: the .p12's password.
+   - Variables → New repository variable `MACOS_SIGNING_IDENTITY`: `Clokrix`.
+6. Keep the .p12 and its password somewhere safe, and delete the copy from Downloads. Every
+   release must be signed with this same certificate: a new one makes macOS treat Clokrix as a
+   new app, and ask for Screen Recording once more.
+
+The release (`release.yml`, the job "mac") then signs with it, and says so in its summary; with
+none of the three set it signs ad hoc, and with only some of them it stops.
+
+### Checking a Mac release
+
+In Terminal: `codesign -dv --verbose=2 /Applications/Clokrix.app`. Signed with the certificate,
+it lists `Authority=Clokrix`; ad hoc, `Signature=adhoc`.

@@ -10,7 +10,7 @@
 
 import { EARLIER, type LegalPath } from './earlier';
 import { esc, page } from './page';
-import { features, home, SITE_STYLE, siteNav, whatsNew } from './home';
+import { features, home, mac, SITE_STYLE, siteNav, whatsNew } from './home';
 import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
@@ -40,7 +40,7 @@ export const UPDATED: Record<LegalPath, string> = {
 };
 
 /** The website's paths, each with its page. */
-export const SITE_PAGES = ['/', '/features', '/whats-new', '/terms', '/privacy', '/refunds', '/delivery', '/contact'] as const;
+export const SITE_PAGES = ['/', '/features', '/whats-new', '/mac', '/terms', '/privacy', '/refunds', '/delivery', '/contact'] as const;
 export type SitePath = (typeof SITE_PAGES)[number];
 
 export function isSitePage(path: string): path is SitePath {
@@ -304,6 +304,7 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
   '/': { title: 'Clokrix: a hardware monitor for Windows', body: (s, c) => home(s.name, c) },
   '/features': { title: 'Clokrix: features', body: () => features() },
   '/whats-new': { title: 'Clokrix: what’s new', body: () => whatsNew() },
+  '/mac': { title: 'Clokrix for Mac', body: (_s, c) => mac(c) },
   '/terms': { title: 'Clokrix: terms of sale', body: terms },
   '/privacy': { title: 'Clokrix: privacy', body: privacy },
   '/refunds': { title: 'Clokrix: refunds and cancellation', body: refunds },
@@ -315,7 +316,7 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
 export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency): string {
   const p = PAGES[path];
   // The home page and Features are as wide as the screen allows; each page has the website's bar.
-  const own = path === '/' || path === '/features' || path === '/whats-new';
+  const own = path === '/' || path === '/features' || path === '/whats-new' || path === '/mac';
   const body = own ? p.body(s, c) : `${siteNav(path)}\n${p.body(s, c)}`;
   const wide = path === '/' || path === '/features';
   return page({ title: p.title, body, nonce, seller: s.name, wide: !wide, full: wide, index: true, style: SITE_STYLE });

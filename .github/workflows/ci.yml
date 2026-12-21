@@ -222,6 +222,17 @@ jobs:
           CLOKRIX_LICENCE_URL: ${{ vars.CLOKRIX_LICENCE_URL }}
           CLOKRIX_LICENCE_PUBKEY: ${{ vars.CLOKRIX_LICENCE_PUBKEY }}
         run: pnpm tauri build
+      - name: What the app carries (the Mac's notices, no PawnIO, its signature)
+        run: |
+          app=$(ls -d target/release/bundle/macos/*.app | head -1)
+          res="$app/Contents/Resources"
+          grep -q "Clokrix for" "$res/THIRD_PARTY_NOTICES.md" || { echo "::error::the app does not carry the Mac's notices"; exit 1; }
+          grep -q "objc2-screen-capture-kit" "$res/THIRD_PARTY_NOTICES.md" || { echo "::error::the Mac's notices miss its own crates"; exit 1; }
+          test -f "$res/THIRD_PARTY_LICENSES.md" || { echo "::error::the app does not carry the licence texts"; exit 1; }
+          if [ -e "$res/COPYING-PawnIO-modules" ]; then echo "::error::the Mac app carries PawnIO's text, but no PawnIO"; exit 1; fi
+          # Signed ad hoc (tauri.macos.conf.json), so a download opens after Open Anyway.
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -E "^(Identifier|Signature|TeamIdentifier)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Collect the Mac build
         run: |
           mkdir -p dist-mac

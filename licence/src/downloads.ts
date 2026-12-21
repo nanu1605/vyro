@@ -5,6 +5,8 @@
 // this serves them:
 //   GET /download                  the newest installer (a redirect to it), for the website's
 //                                  Download button
+//   GET /download/mac              the newest Mac disk image (3.1): the .dmg in the folder of the
+//                                  release whose Mac update the manifest names
 //   GET /download/<tag>/<file>     a release's installer or checksums (tag: vX.Y.Z)
 //   GET /updates/latest.json       what installed copies' updater reads: the newest version, its
 //                                  installer's address and the installer's update signature
@@ -29,10 +31,11 @@ function plain(status: number, text: string, extra: Record<string, string> = {})
   });
 }
 
-/** The installer's path (`/download/<tag>/<file>`) the manifest names, if it names one here. */
-export function installerPath(manifest: unknown): string | null {
+/** The installer's path (`/download/<tag>/<file>`) the manifest names, if it names one here; for
+ * `platform` (3.1: `darwin-aarch64`, the Mac's update), else Windows'. */
+export function installerPath(manifest: unknown, platform = 'windows-x86_64'): string | null {
   const m = manifest as { platforms?: Record<string, { url?: unknown }> } | null;
-  const url = m?.platforms?.['windows-x86_64']?.url;
+  const url = m?.platforms?.[platform]?.url;
   if (typeof url !== 'string') return null;
   let path: string;
   try {
@@ -46,6 +49,8 @@ export function installerPath(manifest: unknown): string | null {
 
 function contentType(file: string): string {
   if (file.endsWith('.msi')) return 'application/x-msi';
+  if (file.endsWith('.dmg')) return 'application/x-apple-diskimage';
+  if (file.endsWith('.tar.gz')) return 'application/gzip';
   if (file.endsWith('.json')) return 'application/json';
   if (file.endsWith('.txt')) return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
@@ -71,7 +76,7 @@ export async function download(req: Request, bucket: R2Bucket | undefined): Prom
   const path = new URL(req.url).pathname;
   if (req.method !== 'GET' && req.method !== 'HEAD') return plain(405, 'Not allowed', { Allow: 'GET, HEAD' });
 
-  if (path === '/updates/latest.json' || path === '/download') {
+  if (path === '/updates/latest.json' || path === '/download' || path === '/download/mac') {
     const m = bucket ? await bucket.get(MANIFEST) : null;
     // Before the first release is here, both say so. The releases repository has been private
     // since 2026-11-20 (the owner: "I have made both the repositories private.").
@@ -85,11 +90,18 @@ export async function download(req: Request, bucket: R2Bucket | undefined): Prom
     }
     let to: string | null = null;
     try {
-      to = installerPath(JSON.parse(text));
+      to = installerPath(JSON.parse(text), path === '/download/mac' ? 'darwin-aarch64' : 'windows-x86_64');
     } catch {
       to = null;
     }
-    if (!to) return plain(404, 'No release yet.');
+    if (to && path === '/download/mac') {
+      // The update is the app itself; the disk image beside it is what a first install opens.
+      const tag = to.split('/')[2]!;
+      const listed = bucket ? await bucket.list({ prefix: `${tag}/` }) : null;
+      const dmg = listed?.objects.map((o) => o.key).find((k) => k.endsWith('.dmg') && FILE.test(k.slice(tag.length + 1)));
+      to = dmg ? `/download/${dmg}` : null;
+    }
+    if (!to) return plain(404, path === '/download/mac' ? 'No Mac release yet.' : 'No release yet.');
     // Here, on whichever address was asked: the file is on every one.
     return new Response(null, { status: 302, headers: { Location: new URL(to, req.url).toString(), 'Cache-Control': 'no-store' } });
   }
@@ -106,7 +118,7 @@ export async function download(req: Request, bucket: R2Bucket | undefined): Prom
     'X-Content-Type-Options': 'nosniff',
     'Accept-Ranges': 'bytes',
   });
-  if (file.endsWith('.msi')) headers.set('Content-Disposition', `attachment; filename="${file}"`);
+  if (file.endsWith('.msi') || file.endsWith('.dmg')) headers.set('Content-Disposition', `attachment; filename="${file}"`);
 
   if (req.method === 'HEAD') {
     const o = await bucket.head(key);

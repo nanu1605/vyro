@@ -11,12 +11,15 @@ import { MAIL_ART } from './mail';
 
 /** The newest installer, from this website (downloads.ts). */
 const DOWNLOAD = '/download';
+/** The newest Mac disk image (3.1). */
+const DOWNLOAD_MAC = '/download/mac';
 
 /** The bar at the top of every website page. */
 export function siteNav(current: string): string {
   const links: Array<[string, string]> = [
     ['/features', 'Features'],
     ['/whats-new', 'What’s new'],
+    ['/mac', 'Mac'],
     [DOWNLOAD, 'Download'],
     ['/buy', 'Buy Pro'],
   ];
@@ -46,7 +49,10 @@ const FAQ: Array<[string, string]> = [
   ['Can I get my money back?', `Yes: a full refund if you ask within ${REFUND_DAYS} days. See <a href="/refunds">Refunds</a>.`],
   ['Does it change Windows settings by itself?', 'Never. It changes one only when you do, lists each change with what it was before and an Undo, and asks Windows for a restore point before the first change each day that needs administrator rights.'],
   ['What does it send, and where?', 'Only what <a href="/privacy">Privacy</a> lists, which says what each part sends and keeps.'],
-  ['Is there a Mac version?', 'Clokrix for Mac is on its way, for Macs with Apple silicon.'],
+  [
+    'Is there a Mac version?',
+    `Yes: <a href="/mac">Clokrix for Mac</a>, for Macs with Apple silicon on macOS 14 or later. Pro for Mac is its own licence, ${shownPrice('INR', 'mac')} in India and ${shownPrice('USD', 'mac')} elsewhere.`,
+  ],
 ];
 
 export function home(sellerName: string, c: Currency): string {
@@ -61,7 +67,8 @@ export function home(sellerName: string, c: Currency): string {
     <a class="button" href="${DOWNLOAD}">Download for Windows</a>
     <a class="button quiet" href="/buy">Buy Pro, ${price}</a>
   </div>
-  <p class="muted">Free to try: every PC gets Pro for 7 days from Clokrix’s first start, no card needed.</p>
+  <p class="muted">Free to try: every PC gets Pro for 7 days from Clokrix’s first start, no card needed. On a Mac? See
+  <a href="/mac">Clokrix for Mac</a>.</p>
 </header>
 <figure class="hero-shot">${shot('dashboard', true)}</figure>
 <section class="cards" aria-labelledby="what">
@@ -157,6 +164,62 @@ ${FEATURES.map(
 </section>`,
 ).join('\n')}
 <div class="actions"><a class="button" href="${DOWNLOAD}">Download for Windows</a><a class="button quiet" href="/buy">Buy Pro</a></div>`;
+}
+
+const MAC_HAS = [
+  'The Dashboard, Health, Insights and the Performance Score with how to raise it, History, and a weekly report on Monday mornings.',
+  'The chip’s load, clocks, temperatures and power, its fans’ speeds where it has fans, memory, storage, network, displays, devices and processes, as macOS gives them.',
+  'Battery health on a MacBook: what the battery still holds of its first capacity, week by week.',
+  'The Benchmark for the processor, memory and storage, desktop widgets, and the phone app to look and change.',
+  'Glass: macOS’s own vibrancy (Frosted) or Clear, how much shows through, any accent colour, macOS’s accent, or the colour of what is behind the window.',
+  'It lives in the menu bar, and starts at login if you choose.',
+];
+
+const MAC_HAS_NOT = [
+  'GPU tuning and fan control: macOS keeps them to itself. Fan speeds are read.',
+  'Game frame rates and the game overlay: macOS gives other apps no frame rate.',
+  'The phone wheel and RGB lighting: their drivers and tools are Windows’ only.',
+  'The Benchmark’s graphics test, and settings of the computer’s own: on Windows only, for now.',
+];
+
+/** Clokrix for Mac (3.1): what it does and does not, its price, and how to open it the first time. */
+export function mac(c: Currency): string {
+  const price = shownPrice(c, 'mac');
+  return `${siteNav('/mac')}
+<h1>Clokrix for Mac</h1>
+<p class="lead">For Macs with Apple silicon (M1 and later) on macOS 14 Sonoma or later: Clokrix’s readings, health and
+insights in the same window of glass.</p>
+<div class="actions">
+  <a class="button" href="${DOWNLOAD_MAC}">Download for Mac</a>
+  <a class="button quiet" href="/buy?p=mac">Buy Pro for Mac, ${price}</a>
+</div>
+<p class="muted">Free to try: every Mac gets Pro for 7 days from Clokrix’s first start, no card needed.</p>
+<section aria-labelledby="mac-has">
+  <h2 id="mac-has">What it does on a Mac</h2>
+  <ul>${MAC_HAS.map((i) => `<li>${i}</li>`).join('')}</ul>
+</section>
+<section aria-labelledby="mac-not">
+  <h2 id="mac-not">What it can’t do on a Mac</h2>
+  <ul>${MAC_HAS_NOT.map((i) => `<li>${i}</li>`).join('')}</ul>
+</section>
+<section aria-labelledby="mac-open">
+  <h2 id="mac-open">Opening it the first time</h2>
+  <p>Clokrix for Mac is not notarised by Apple, so macOS asks you to allow it once:</p>
+  <ol>
+    <li>Open the downloaded disk image and drag Clokrix to Applications.</li>
+    <li>Open Clokrix from Applications. macOS says it could not check it for malicious software: close that message.</li>
+    <li>Open System Settings → Privacy &amp; Security. Under Security, next to the line about Clokrix, choose Open Anyway,
+    then confirm with your password or Touch ID.</li>
+  </ol>
+  <p>From then on it opens like any other app, and updates itself. macOS asks for Screen Recording only if you choose an
+  accent that follows the window behind Clokrix: it looks at that part of the screen for its colour, and keeps nothing.</p>
+</section>
+<section aria-labelledby="mac-pro">
+  <h2 id="mac-pro">Pro for Mac</h2>
+  <p>${shownPrice('INR', 'mac')} in India, including all taxes, and ${shownPrice('USD', 'mac')} elsewhere: once, for life, with
+  every update, on one Mac at a time. It is a licence of its own: a key for Windows does not turn Pro on on a Mac, nor a
+  Mac’s on a PC.</p>
+</section>`;
 }
 
 /** "3.0.0" as "3.0", "2.6.6" as it is. */
