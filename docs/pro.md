@@ -75,6 +75,28 @@ A key is Pro on one PC at a time:
     works once every 30 days.
 - **Refund:** a refunded payment's key stops working (Razorpay's webhook tells the checkout).
 
+## Pro for Mac (3.1)
+
+Clokrix for Mac is a purchase of its own, with its own key (the owner, 2026-12-21: "15000",
+then "$180 elsewhere"): **₹15,000 in India** (including all taxes; GST comes out of it as for
+Windows: ₹12,711.86 and ₹2,288.14 of GST) and **$180 elsewhere**, once, for life, on one Mac
+at a time. Windows' Pro stays ₹10,000 and $100.
+
+- **Buying:** a Mac's Buy Pro opens the checkout with `p=mac`; the page names Clokrix Pro for
+  Mac and its price, and the order carries the product. The website's Mac page buys it too.
+- **The key knows its product:** the ledger keeps each licence's `product` (`windows` for every
+  key sold before 3.1). A Mac's app says `platform: "mac"` when it activates; the checkout
+  refuses a key of the other product (`other-product`), and the app says which computer the key
+  is for. A Mac's activation is signed with `platform: "mac"`, and the app turns Pro on only
+  with its own platform's activation (`edition::PLATFORM`): a Windows activation, which has no
+  platform, never turns a Mac Pro, nor a Mac's a PC.
+- **One Mac:** as for a PC. The Mac's id is a one-way hash of its hardware UUID
+  (`IOPlatformUUID`); what it sends is its name on the network, chip, graphics, and macOS and
+  Clokrix versions (privacy page, 21 December 2026).
+- **Invoices, bills and credit notes** name the product (`Clokrix Pro for Mac: lifetime licence
+  for one Mac`); GST works as for Windows.
+- **The dashboard** marks each Mac key, counts each product, and Give a key asks which one.
+
 ## Keys given, not sold (2.5.5)
 
 The seller can give a key without a sale, for the owner's own PCs or for testers (the owner,

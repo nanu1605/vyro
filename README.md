@@ -5,62 +5,62 @@
   </picture>
 </h1>
 
-**Clokrix** (Vyro until 2.2) is a low-footprint Windows hardware monitor: animated CPU/GPU
-speedometers, per-subsystem sensors, history, health and alerts, with direct sensor access (no
-third-party monitoring app or library).
+**Clokrix** (Vyro until 2.2) is a low-footprint hardware monitor for Windows and, from 3.1, for
+Macs with Apple silicon: animated CPU/GPU speedometers, per-subsystem sensors, history, health
+and alerts, with direct sensor access (no third-party monitoring app or library).
 
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 3.0.0. New in 3.0: [a new look made of glass](#looks-layouts-and-your-pc), always
-on, with the apps behind showing through as much as you choose and any accent colour on a
-circle, Windows' own or the one glowing in the window behind; a selection that slides and
-stretches like glass; Settings' windows a part at a time, a card per game, a past benchmark run
-in its own window, Health a part at a time, and [how to raise your Performance
-Score](#insights-performance-score-and-alerts-10); [Windows settings from
-Clokrix](#windows-settings-from-clokrix-30), each change with an Undo; battery health and why
-the PC restarted; [a weekly report](#weekly-report-30); and a tour of the new look. New in 2.6
-(Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard,
-mouse and other lights in the colour glowing most on the screen, through OpenRGB, which 2.6.1
-sets up for you, from 2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge
-RK61 by Clokrix itself, with smoother fades; 2.6.5 also draws its own dropdown lists, as
-Windows' own closed at once on some PCs; and [the phone
-wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with pedals that the PC plays
-as an Xbox controller in driving games, which 2.6.6 can keep plugged in for games started first.
-New in 2.2: the new name, Clokrix, and its logo; an
-installed Vyro updates to it and keeps its settings and history ([the relay](docs/remote.md#the-relays-new-address-22) has
-a new address, so phones pair again once). Live CPU, GPU, board, fan, voltage, RAM, storage and
-network sensors on Windows (low-level ones through PawnIO, read by the Clokrix Sensor Service),
-history, System Health, alerts, game frame rates (PresentMon), tray and an MSI installer. New in
-2.0: [notifications on your phone](#notifications-20) with the app closed (alerts, low
-batteries, game summaries and the PC going quiet), and [GPU tuning](#gpu-tuning-16) for AMD
-Radeon and Intel Arc cards too. New in 1.7: the [phone app](#phone-app-from-anywhere-14) shows
-the PC's screen and uses it, for a phone you allow, straight to the PC where it can and a
-picture at a time through the relay where it cannot, in full screen and in HD or SD; the phone's
-voice reaches the PC as a clip to paste or as its microphone; and the app is redesigned. New in
-1.6: [GPU tuning](#gpu-tuning-16) for NVIDIA RTX 20 to RTX 50 cards, with presets made for the
-card, your own settings, a stability test and "Find my best". New in 1.5: the [phone
-app](#phone-app-from-anywhere-14) shows what runs on the PC, its devices and Health, and, if you
-allow it on the PC, changes it: end a program, shut down, restart, sleep or lock, wake another
-PC, switch profiles, run a benchmark or diagnostics. New in 1.4.1: Bluetooth Connect and
-Disconnect that work for headphones and speakers, a device's connection as Windows Settings
-shows it, and a low battery on the Dashboard. New in 1.4: a [phone
-app](#phone-app-from-anywhere-14) for Android and iPhone shows the PC's readings from any
-network, through the Clokrix relay, encrypted end to end. Also new in 1.4: every device named as
-Windows Settings names it, the batteries of Logitech, PlayStation and Xbox wireless devices,
-Connect and Disconnect for Bluetooth devices, and an accent of any colour. 1.2: [desktop
-widgets](#desktop-widgets-11-12) stay in view through Show desktop, snap to the screen's edges
-and to each other, can let clicks through, and come in three new kinds (Network, Game FPS, Top
-processes); My PC shows its airflow as smoke lines; and Dashboard cards pack without blank
-space. 1.1 added a new look (a sidebar, a command palette and the whole width of the window), a
-livelier 3-D My PC with a laptop model, desktop widgets and a smoother overlay graph. 1.0 added
-Insights with a Performance Score, alerts with several conditions and actions, a benchmark,
-one-click diagnostics and reports, themes, a dashboard builder, a My PC view, a Devices tab and
-a phone companion (the sections marked (1.0) below). 0.3 added automatic game profiles, a
-configurable in-game overlay and a replay of each game session (see [Gaming](#gaming)). 0.2
-added fan and pump control, so far only on the MSI B650M GAMING PLUS WIFI (MS-7E24). See
-[`ROADMAP.md`](ROADMAP.md) for what is verified on which hardware. Contributions:
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+**Status:** 3.1.0. New in 3.1: [Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple
+silicon and macOS 14 or later, with Pro for Mac as a licence of its own. New in 3.0: [a new look
+made of glass](#looks-layouts-and-your-pc), always on, with the apps behind showing through as
+much as you choose and any accent colour on a circle, Windows' own or the one glowing in the
+window behind; a selection that slides and stretches like glass; Settings' windows a part at a
+time, a card per game, a past benchmark run in its own window, Health a part at a time, and [how
+to raise your Performance Score](#insights-performance-score-and-alerts-10); [Windows settings
+from Clokrix](#windows-settings-from-clokrix-30), each change with an Undo; battery health and
+why the PC restarted; [a weekly report](#weekly-report-30); and a tour of the new look. New in
+2.6 (Pro): [ambient lighting](#ambient-lighting-26), your RGB keyboard, mouse and other lights
+in the colour glowing most on the screen, through OpenRGB, which 2.6.1 sets up for you, from
+2.6.4 through MSI Center's Mystic Light, and from 2.6.5 a Royal Kludge RK61 by Clokrix itself,
+with smoother fades; 2.6.5 also draws its own dropdown lists, as Windows' own closed at once on
+some PCs; and [the phone wheel](#the-phone-wheel-26), a phone you allow as a steering wheel with
+pedals that the PC plays as an Xbox controller in driving games, which 2.6.6 can keep plugged in
+for games started first. New in 2.2: the new name, Clokrix, and its logo; an installed Vyro
+updates to it and keeps its settings and history ([the
+relay](docs/remote.md#the-relays-new-address-22) has a new address, so phones pair again once).
+Live CPU, GPU, board, fan, voltage, RAM, storage and network sensors on Windows (low-level ones
+through PawnIO, read by the Clokrix Sensor Service), history, System Health, alerts, game frame
+rates (PresentMon), tray and an MSI installer. New in 2.0: [notifications on your
+phone](#notifications-20) with the app closed (alerts, low batteries, game summaries and the PC
+going quiet), and [GPU tuning](#gpu-tuning-16) for AMD Radeon and Intel Arc cards too. New in
+1.7: the [phone app](#phone-app-from-anywhere-14) shows the PC's screen and uses it, for a phone
+you allow, straight to the PC where it can and a picture at a time through the relay where it
+cannot, in full screen and in HD or SD; the phone's voice reaches the PC as a clip to paste or
+as its microphone; and the app is redesigned. New in 1.6: [GPU tuning](#gpu-tuning-16) for
+NVIDIA RTX 20 to RTX 50 cards, with presets made for the card, your own settings, a stability
+test and "Find my best". New in 1.5: the [phone app](#phone-app-from-anywhere-14) shows what
+runs on the PC, its devices and Health, and, if you allow it on the PC, changes it: end a
+program, shut down, restart, sleep or lock, wake another PC, switch profiles, run a benchmark or
+diagnostics. New in 1.4.1: Bluetooth Connect and Disconnect that work for headphones and
+speakers, a device's connection as Windows Settings shows it, and a low battery on the
+Dashboard. New in 1.4: a [phone app](#phone-app-from-anywhere-14) for Android and iPhone shows
+the PC's readings from any network, through the Clokrix relay, encrypted end to end. Also new in
+1.4: every device named as Windows Settings names it, the batteries of Logitech, PlayStation and
+Xbox wireless devices, Connect and Disconnect for Bluetooth devices, and an accent of any
+colour. 1.2: [desktop widgets](#desktop-widgets-11-12) stay in view through Show desktop, snap
+to the screen's edges and to each other, can let clicks through, and come in three new kinds
+(Network, Game FPS, Top processes); My PC shows its airflow as smoke lines; and Dashboard cards
+pack without blank space. 1.1 added a new look (a sidebar, a command palette and the whole width
+of the window), a livelier 3-D My PC with a laptop model, desktop widgets and a smoother overlay
+graph. 1.0 added Insights with a Performance Score, alerts with several conditions and actions,
+a benchmark, one-click diagnostics and reports, themes, a dashboard builder, a My PC view, a
+Devices tab and a phone companion (the sections marked (1.0) below). 0.3 added automatic game
+profiles, a configurable in-game overlay and a replay of each game session (see
+[Gaming](#gaming)). 0.2 added fan and pump control, so far only on the MSI B650M GAMING PLUS
+WIFI (MS-7E24). See [`ROADMAP.md`](ROADMAP.md) for what is verified on which hardware.
+Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Install
 
@@ -106,6 +106,36 @@ Intel CPUs, the NCT679x and DDR4 on Intel have been checked on one PC so far
 2.4's second ITE chip have not run on such a PC yet
 ([`docs/field-check-2.3.md`](docs/field-check-2.3.md),
 [`docs/field-check-2.4.md`](docs/field-check-2.4.md)).
+
+## Clokrix for Mac (3.1)
+
+On Macs with Apple silicon (M1 and later) and macOS 14 Sonoma or later, the website's Mac page
+(`/mac`) gives the disk image (`Clokrix_<version>_aarch64.dmg`). It reads what macOS gives an app
+without administrator rights, in the app itself (no sensor service):
+
+- **It has:** the Dashboard, Health, Insights and the Performance Score, History and the weekly
+  report; the chip's load, clocks, temperatures and power (the SMC and IOReport), the fans'
+  speeds, memory as Activity Monitor counts it, processes, storage, network and displays; My
+  Mac; battery health on a MacBook; the Benchmark, its GPU part through Metal; desktop widgets;
+  the phone app to look and change. The glass is macOS's own vibrancy (Frosted) or Clear, and
+  turns solid when Accessibility asks for less transparency; the accent can be any colour,
+  macOS's, or the colour behind the window (ScreenCaptureKit, with Screen Recording).
+- **It can't have:** GPU tuning and fan control (macOS keeps them to itself; fan speeds are
+  read), game frame rates and the overlay (macOS gives other apps none), the phone wheel,
+  RGB lighting, or Windows' settings; Clokrix changes none of macOS's in 3.1.
+- **It lives in the menu bar**, and Settings → Start at login adds a launch agent
+  (`~/Library/LaunchAgents/app.clokrix.monitor.plist`) that opens it there.
+- **The first open:** it is not notarised (no Apple Developer account), so macOS asks once: System
+  Settings → Privacy & Security → Open Anyway. It is signed ad hoc, or with the owner's own
+  certificate once it is set up ([`docs/signing.md`](docs/signing.md#clokrix-for-mac-31)), which
+  keeps Screen Recording allowed across updates.
+- **Updates** come from the same manifest as Windows' (`darwin-aarch64`); the update replaces the
+  app where it is, and Clokrix starts again.
+- **Pro for Mac** is its own purchase and key ([`docs/pro.md`](docs/pro.md#pro-for-mac-31)).
+
+Every CI run that changes Rust code also builds the app on GitHub's Mac and keeps its disk image
+3 days, as `clokrix-mac-<commit>`. What a real MacBook shows is
+[`docs/field-check-3.1.md`](docs/field-check-3.1.md).
 
 ## Free and Pro (2.5)
 

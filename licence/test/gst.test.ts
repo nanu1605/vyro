@@ -281,6 +281,9 @@ describe('the invoice\'s email', () => {
   it('names Clokrix Pro for Mac on its invoice, refund and email (3.1)', () => {
     const inv = makeInvoice({ seq: 3, issued: 1_797_000_000, test: false, seller, bill: india('23'), total: 1_500_000, currency: 'INR', payment: 'pay_M', order: null, product: 'mac' });
     expect(inv.product).toBe('mac');
+    // ₹15,000 is ₹12,711.86 and ₹2,288.14 of GST, as docs/pro.md says.
+    expect(inv.tax.taxable).toBe(1_271_186);
+    expect(inv.tax.lines.reduce((a, l) => a + l.amount, 0)).toBe(228_814);
     expect(Buffer.from(invoicePdf(inv)).toString('latin1')).toContain('(Clokrix Pro for Mac: lifetime licence for one Mac)');
     const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
     expect(m.subject).toBe(`Your Clokrix Pro for Mac invoice ${inv.number}`);

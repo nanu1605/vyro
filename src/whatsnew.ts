@@ -21,6 +21,21 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.1.0',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'Clokrix for Mac',
+        text: 'Clokrix now runs on Macs with Apple silicon, on macOS 14 or later: the chip’s load, clocks, temperatures and power, its fans, memory, storage and network, health and insights, battery health, the Benchmark, widgets and the phone app, in the same window of glass. Pro for Mac is a licence of its own; the website’s Mac page says what it does and what it can’t.',
+      },
+      {
+        icon: 'gauge',
+        title: 'At home on a Mac',
+        text: 'On a Mac, Clokrix lives in the menu bar and can start when you log in. Its Frosted glass is macOS’s own, it turns solid when macOS is asked for less transparency, and its accent can follow macOS’s or the window behind it, which needs Screen Recording.',
+      },
+    ],
+  },
+  {
     version: '3.0.0',
     items: [
       {

@@ -7491,9 +7491,32 @@ phone wheel, the lighting, and Windows settings.
       served page byte for byte. Checkout tests: 112. A side-by-side of old and new for the owner
       to approve before the deploy. Nothing here is deployed before 3.1.
 
+- [x] **The Mac's price in the app**: the Mac read no region and named Windows' `$100`. It reads
+      macOS's region (`NSLocale`'s `regionCode`) and names Pro for Mac's ₹15,000 or $180
+      (`edition::price_of`, tested); the checkout's refusals, the app's notes and Settings → Clokrix
+      Pro, the Pro lock and the trial's end say "Mac" and macOS there, and leave out fan control,
+      GPU tuning and the overlay; the preview as a Mac shows $180.
+
 ### Step 5: records
 
-- [ ] README, `docs/pro.md`, `docs/signing.md`'s certificate steps, `docs/field-check-3.1.md`.
+- [x] **CI** on 8733b50 (run 50765008442), every job green. The Mac job checked what the app
+      carries (the Mac's notices, no PawnIO's), verified its signature (`Signature=adhoc`), and
+      took a real picture under a window on GitHub's Mac with Screen Recording allowed (128×96,
+      in 494 ms).
+- [x] **Notes for 3.1.0** (`src/whatsnew.ts`, copied to the website's `licence/src/notes.ts`):
+      Clokrix for Mac, and at home on a Mac. A Mac's What's new starts there.
+- [x] **Version 3.1.0** (`scripts/set-version.py`), for Windows and the Mac alike.
+- [x] **README** (the status, and a section on the Mac: what it has and can't have, the menu
+      bar, the first open, updates, Pro for Mac), **`docs/pro.md`** (Pro for Mac: the price and
+      its GST, the product on keys and activations, the other product refused, the dashboard),
+      **`docs/signing.md`** (the certificate's steps), and **`docs/field-check-3.1.md`** for the
+      owner's MacBook (install and first open, the readings against macOS's own, the glass, the
+      accent and Screen Recording, the menu bar and login, the Benchmark, Pro for Mac once the
+      checkout is deployed, and updates after the release). A checkout test now checks Pro for
+      Mac's GST split (₹12,711.86 and ₹2,288.14).
+- [ ] **The owner:** approve the legal pages (the side-by-side); then deploy the checkout from
+      3.1 (the release's Mac job checks `/download/mac`); then "release 3.1". Optional, before
+      the release: the certificate (`docs/signing.md`). The field check, at the owner's choice.
 
 ## Risks
 
