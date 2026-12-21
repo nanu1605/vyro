@@ -42,6 +42,21 @@ mod live {
         println!("accent: {:?}", appearance::accent_colour());
         println!("reduce transparency: {}", appearance::reduce_transparency());
         println!("region: {:?}", appearance::region());
+        // The benchmark's GPU work through Metal, briefly, where there is a Metal GPU.
+        let gpu = metal::device_name();
+        println!("Metal GPU: {gpu:?}");
+        if gpu.is_some() {
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let mut m = metal::Metal::open().expect("the Mac's Metal GPU");
+            let gflops = m.compute(0.2, &stop).expect("FP32 work");
+            let gbs = m.bandwidth(0.2, &stop).expect("copy work");
+            println!("FP32 {gflops:.0} GFLOPS, copy {gbs:.0} GB/s");
+            assert!(gflops > 0.0 && gbs > 0.0);
+            assert_eq!(
+                m.check().expect("hash work").len(),
+                crate::gpubench::CHECK_N as usize
+            );
+        }
         // No window has this number: no picture, and an answer within the wait.
         let started = std::time::Instant::now();
         println!("screen recording allowed: {}", behind::allowed());
