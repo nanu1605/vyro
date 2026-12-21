@@ -45,6 +45,47 @@ mod live {
         println!("screen recording allowed: {}", behind::allowed());
         assert!(behind::under(u32::MAX).is_none());
         println!("no picture for no window, in {:?}", started.elapsed());
+        // Where Screen Recording is allowed (GitHub's Macs), a picture under another app's window.
+        if behind::allowed() {
+            let at = |r: objc2_core_foundation::CGRect| crate::behind::Frame {
+                x: r.origin.x,
+                y: r.origin.y,
+                w: r.size.width,
+                h: r.size.height,
+            };
+            // SAFETY: ScreenCaptureKit's getters, on live objects. A window on a display.
+            let window = behind::on_screen().and_then(|c| {
+                let displays: Vec<_> = unsafe { c.displays() }
+                    .iter()
+                    .map(|d| at(unsafe { d.frame() }))
+                    .collect();
+                unsafe { c.windows() }
+                    .iter()
+                    .find(|w| {
+                        let f = at(unsafe { w.frame() });
+                        f.w >= 64.0
+                            && f.h >= 64.0
+                            && displays
+                                .iter()
+                                .any(|d| crate::behind::source_rect(f, *d).is_some())
+                    })
+                    .map(|w| unsafe { w.windowID() })
+            });
+            println!("a window to look under: {window:?}");
+            if let Some(id) = window {
+                let started = std::time::Instant::now();
+                let p = behind::under(id);
+                println!(
+                    "the picture under it: {:?}, in {:?}",
+                    p.as_ref()
+                        .map(|p| (p.width, p.height, p.pitch, p.bgra.len())),
+                    started.elapsed()
+                );
+                let p = p.expect("a picture under a window, with Screen Recording allowed");
+                assert!(p.width.max(p.height) == 128 && p.pitch >= p.width as usize * 4);
+                assert!(p.bgra.len() >= p.pitch * (p.height as usize - 1) + p.width as usize * 4);
+            }
+        }
         let procs = procs::list(host::timebase());
         println!(
             "processes: {} ({} readable)",

@@ -67,7 +67,7 @@ fn frame(r: CGRect) -> Frame {
 }
 
 /// The windows, displays and apps on screen now.
-fn on_screen() -> Option<Retained<SCShareableContent>> {
+pub(crate) fn on_screen() -> Option<Retained<SCShareableContent>> {
     let (tx, rx) = mpsc::sync_channel(1);
     let done = RcBlock::new(move |content: *mut SCShareableContent, _: *mut NSError| {
         // SAFETY: the content, if any, is a live object; retained for the waiting thread.
