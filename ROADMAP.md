@@ -7646,6 +7646,9 @@ The settings follow as 3.2.
       only logged the address on any build but Windows', so on a Mac Buy Pro opened no checkout.
       It now runs macOS's own `/usr/bin/open`, for an HTTPS page or a System Settings page only
       (`edition::openable`, tested).
+- [x] **CI on da518c2** (run 50838107975, both fixes above): every job green, the Mac job on its
+      first try. GitHub's Mac now gives the startup volume its disk: `disk0`, "Apple Inc. VirtIO
+      Block Media", internal, SSD, SMART Not Supported.
 - [x] **Records:**
   - 3.1.2's note, also copied to the website's notes.
   - The version, 3.1.2; README's status.
