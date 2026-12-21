@@ -45,11 +45,18 @@ About an hour. For each step, note what you see, especially anything that differ
 3. **Processes:** the top ones against Activity Monitor, by CPU.
 4. **My Mac / System:** the chip, its cores, memory and macOS version against System Information
    and About This Mac.
-5. **Storage:** the startup disk's size and free space against Finder or Disk Utility.
-6. **Network:** Wi-Fi's traffic while the video plays.
-7. **Fans** (a MacBook Pro or a desktop Mac): their speeds, plausibly low when cool. A MacBook Air
+5. **Storage:** the startup disk's size and free space against Finder or Disk Utility. From
+   3.1.2 its card names the Mac's own drive (Disk Utility → the drive's name, its connection and
+   SMART status); an external drive plugged in gets a card of its own.
+6. **Network:** Wi-Fi's traffic while the video plays. From 3.1.2 the list is the Mac's own:
+   Wi-Fi (and Ethernet where it has one) as System Settings → Network names them, with the
+   address, router and DNS servers System Settings → Network → Details shows. The network's
+   name is left out (it needs Location access).
+7. **Displays** (3.1.2): the built-in screen and any monitor with the names System Settings →
+   Displays gives them, their resolution, refresh rate and where they sit in the arrangement.
+8. **Fans** (a MacBook Pro or a desktop Mac): their speeds, plausibly low when cool. A MacBook Air
    has none, and shows none.
-8. **Battery** (a MacBook): charge, cycles, and Devices → battery health against System
+9. **Battery** (a MacBook): charge, cycles, and Devices → battery health against System
    Settings → Battery → Battery Health (Maximum Capacity).
 
 ## 3. The glass

@@ -7,9 +7,12 @@
 
 pub mod battery;
 pub mod behind;
+pub mod disks;
+pub mod displays;
 pub mod gpu;
 pub mod gpubench;
 pub mod memory;
+pub mod netinfo;
 pub mod os;
 pub mod perf;
 pub mod smc;

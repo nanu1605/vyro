@@ -7589,6 +7589,65 @@ phone wheel, the lighting, and Windows settings.
       certificate (`docs/signing.md`) whenever they want macOS to keep Screen Recording across
       updates.
 
+### 3.1.2 — a Mac's own drives, network and displays
+
+The owner (2026-12-21), after 3.1.1: "add macOS settings to Clokrix". Looking at how Windows'
+settings reach the views, a 3.1 bug showed: every build that is not Windows answered with the
+browser preview's made-up lists (`display::sample()`, `network::sample()`,
+`storage::sample()`, `devices::sample()`). On a real Mac, then:
+- Storage showed a "C: Windows" NVMe drive and a Seagate hard disk.
+- Network showed a Realtek Ethernet adapter and a MediaTek Wi-Fi card.
+- Displays showed two monitors on a "Simulated GPU".
+- The same lists also reached:
+  - Health's drive checks and the score's drive inputs;
+  - the hardware-changes baseline;
+  - the phone's device list and its wake-up address;
+  - the storage benchmark's drive name.
+
+Asked how to ship the fix and the settings, the owner answered:
+- the fix: "3.1.2 first (Recommended)";
+- settings only an administrator changes: "macOS password prompt (Recommended)";
+- the ones that ask macOS's System Events or Finder: "Include them (Recommended)".
+
+The settings follow as 3.2.
+
+- [x] **Displays** (`clokrix-mac` `displays.rs`, `sys/displays.rs`):
+  - CoreGraphics gives each active display's id, built-in or not, main or not, place, mode
+    (points, pixels and refresh rate), modes, rotation, size and EDID vendor and product.
+  - AppKit gives the names macOS shows (`NSScreen.localizedName`), read on the main thread.
+  - The panel's resolution is the mode macOS marks native, else the largest unscaled one.
+  - The scale is pixels over points; the manufacturer comes from the EDID letters.
+- [x] **Drives** (`disks.rs`, `sys/disks.rs`): one per volume Finder shows, with the ids the
+      live readings already use (`disk<N>`). Each volume and its physical disk are described by
+      `diskutil info -plist` (macOS's own command, read with the `plist` crate Tauri already
+      brings): model, connection, SSD, removable, SMART status. Verified is good, Failing is bad,
+      and anything else is unknown, with the reason.
+- [x] **Network adapters** (`netinfo.rs`, `sys/netinfo.rs`):
+  - The hardware ports System Settings lists (`networksetup -listallhardwareports`).
+  - Each port's state, addresses, MAC, MTU and speed from `getifaddrs`.
+  - The router from `route -n get default`, DNS from `scutil --dns`.
+  - Wi-Fi's channel, band, standard, signal, rate and security from CoreWLAN
+    (`objc2-core-wlan`, Zlib, Apache or MIT; in the Mac's notices).
+  - The network's name needs Location access, so it is left out and the card says so.
+  - Wi-Fi and Ethernet are always listed; Thunderbolt ports and the bridge only while connected.
+- [x] **No made-up devices:** a Mac lists no peripherals (the phone and the notices see none),
+      and offers no wake-up address. Health's drive checks, the score and the benchmark's
+      drive name read the real drives.
+- [x] **The hardware-changes baseline** made from the samples (both made-up adapters present) is
+      replaced once on a Mac, without listing changes or later "missing" notes
+      (`changes::forget_samples`, tested both ways).
+- [x] **Tests:**
+  - Linux runs the parsers on answers in each command's own layout and the conversions on
+    constructed displays, volumes and ports (all labelled constructed).
+  - CI's Mac job prints GitHub's Mac's displays, startup volume and disk, ports, addresses, route,
+    DNS and Wi-Fi.
+  - On a Mac, a core test checks the lists hold the startup volume and nothing from the preview.
+- [x] **Records:**
+  - 3.1.2's note, also copied to the website's notes.
+  - The version, 3.1.2; README's status.
+  - `docs/field-check-3.1.md`: Storage, Network and Displays against Disk Utility and System
+    Settings.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

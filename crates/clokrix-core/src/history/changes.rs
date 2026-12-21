@@ -33,6 +33,15 @@ impl History {
         ts: i64,
     ) -> Result<Vec<HardwareChange>> {
         let prev = self.known()?;
+        // A Mac's baseline from before 3.1.2 (the preview's made-up lists) is replaced once,
+        // without listing changes.
+        #[cfg(target_os = "macos")]
+        let prev = prev.map(|mut k| {
+            if changes::forget_samples(&mut k, &inventory, ts) {
+                log::info!("hardware changes: the baseline made from sample lists was replaced");
+            }
+            k
+        });
         let (mut found, known) = changes::record(prev, inventory, ts);
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM pc_inventory", [])?;

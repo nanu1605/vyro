@@ -1,0 +1,139 @@
+//! A Mac's displays as CoreGraphics gives them (3.1.2), as plain values.
+
+/// One display mode: its size in points (what macOS calls "looks like"), in pixels, and its
+/// refresh rate (0 where macOS gives none, as for some built-in screens).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mode {
+    pub width: u32,
+    pub height: u32,
+    pub pixel_width: u32,
+    pub pixel_height: u32,
+    pub hz: f64,
+    /// macOS marks it as the panel's own resolution (`kDisplayModeNativeFlag`).
+    pub native: bool,
+}
+
+impl Mode {
+    /// A Retina ("HiDPI") mode: more pixels than points.
+    pub fn hidpi(&self) -> bool {
+        self.pixel_width > self.width
+    }
+}
+
+/// An active display.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Display {
+    /// Its `CGDirectDisplayID`.
+    pub id: u32,
+    pub builtin: bool,
+    pub main: bool,
+    /// Where it sits in the arrangement, in points: x, y, width, height.
+    pub bounds: [f64; 4],
+    pub mode: Option<Mode>,
+    /// The modes it offers, HiDPI ones included.
+    pub modes: Vec<Mode>,
+    /// Degrees clockwise.
+    pub rotation: f64,
+    /// Its physical size in millimetres; zeros where macOS doesn't know it.
+    pub size_mm: (f64, f64),
+    /// The EDID's manufacturer and product numbers (0 where there are none).
+    pub vendor: u32,
+    pub model: u32,
+}
+
+impl Display {
+    /// The panel's own resolution in pixels: the mode macOS marks as native, else the largest
+    /// that isn't scaled (a scaled Retina mode can draw more pixels than the panel has).
+    pub fn native(&self) -> Option<(u32, u32)> {
+        let all = || self.modes.iter().chain(self.mode.as_ref());
+        all()
+            .find(|m| m.native)
+            .or_else(|| {
+                all()
+                    .filter(|m| !m.hidpi())
+                    .max_by_key(|m| u64::from(m.pixel_width) * u64::from(m.pixel_height))
+            })
+            .map(|m| (m.pixel_width, m.pixel_height))
+    }
+}
+
+/// The EDID's three-letter manufacturer id from CoreGraphics' vendor number (`GSM` for LG,
+/// `APP` for Apple); `None` for 0 or a number that isn't three letters.
+pub fn pnp_id(vendor: u32) -> Option<String> {
+    if vendor == 0 || vendor > 0x7FFF {
+        return None;
+    }
+    let letters = [(vendor >> 10) & 0x1F, (vendor >> 5) & 0x1F, vendor & 0x1F];
+    if letters.iter().any(|&c| !(1..=26).contains(&c)) {
+        return None;
+    }
+    Some(
+        letters
+            .iter()
+            .map(|&c| char::from(b'A' - 1 + c as u8))
+            .collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mode(width: u32, height: u32, pixel_width: u32, pixel_height: u32) -> Mode {
+        Mode {
+            width,
+            height,
+            pixel_width,
+            pixel_height,
+            hz: 60.0,
+            native: false,
+        }
+    }
+
+    #[test]
+    fn manufacturer_letters() {
+        // LG's EDID id is 0x1E6D, Apple's 0x0610.
+        assert_eq!(pnp_id(0x1E6D).as_deref(), Some("GSM"));
+        assert_eq!(pnp_id(0x0610).as_deref(), Some("APP"));
+        assert_eq!(pnp_id(0), None);
+        // A letter of 0 or above 26 is not a PNP id.
+        assert_eq!(pnp_id(0x7FFF), None);
+        assert_eq!(pnp_id(0x0021), None);
+    }
+
+    #[test]
+    fn the_largest_mode_is_native() {
+        // A constructed 14-inch MacBook Pro: looks like 1512 × 982 on a 3024 × 1964 panel.
+        let d = Display {
+            id: 1,
+            builtin: true,
+            main: true,
+            bounds: [0.0, 0.0, 1512.0, 982.0],
+            mode: Some(mode(1512, 982, 3024, 1964)),
+            modes: vec![
+                mode(1512, 982, 3024, 1964),
+                mode(1800, 1169, 3600, 2338),
+                mode(1024, 665, 2048, 1330),
+            ],
+            rotation: 0.0,
+            size_mm: (302.0, 196.0),
+            vendor: 0x0610,
+            model: 0xA050,
+        };
+        // No mode marked native: the largest unscaled one.
+        assert_eq!(d.native(), None);
+        let mut d = d;
+        d.modes.push(mode(3024, 1964, 3024, 1964));
+        assert_eq!(d.native(), Some((3024, 1964)));
+        // The one macOS marks wins.
+        d.modes[0].native = true;
+        assert_eq!(d.native(), Some((3024, 1964)));
+        d.modes.push(Mode {
+            native: true,
+            ..mode(1728, 1117, 3456, 2234)
+        });
+        assert_eq!(d.native(), Some((3024, 1964)));
+        assert!(d.mode.unwrap().hidpi());
+        assert!(!mode(1920, 1080, 1920, 1080).hidpi());
+    }
+}

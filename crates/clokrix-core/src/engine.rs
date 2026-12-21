@@ -452,6 +452,10 @@ impl LocalEngine {
                 if !sim {
                     return crate::storage::collect();
                 }
+                #[cfg(target_os = "macos")]
+                if !sim {
+                    return crate::mac::lists::drives();
+                }
                 crate::storage::sample()
             }),
             stability: Box::new(move |since| {
@@ -563,6 +567,11 @@ impl EngineApi for LocalEngine {
         #[cfg(windows)]
         if !Self::simulated() {
             return Ok(crate::storage::collect());
+        }
+        // A Mac's own volumes (3.1.2; until then the preview's made-up drives).
+        #[cfg(target_os = "macos")]
+        if !Self::simulated() {
+            return Ok(crate::mac::lists::drives());
         }
         Ok(crate::storage::sample())
     }

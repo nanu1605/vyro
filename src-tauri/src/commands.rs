@@ -112,7 +112,43 @@ pub(crate) fn collect_displays() -> Vec<DisplayInfo> {
     clokrix_core::display::collect()
 }
 
-#[cfg(not(windows))]
+/// A Mac's own displays (3.1.2; until then the preview's made-up ones showed here).
+#[cfg(target_os = "macos")]
+pub(crate) fn collect_displays() -> Vec<DisplayInfo> {
+    clokrix_core::mac::lists::displays(&display_names())
+}
+
+/// The app, for what AppKit answers only on the main thread.
+#[cfg(target_os = "macos")]
+pub(crate) static MAIN: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// The displays' names from AppKit: here when on the main thread, else asked of it (briefly:
+/// a busy main thread leaves the names out rather than holding the list up).
+#[cfg(target_os = "macos")]
+fn display_names() -> Vec<(u32, String)> {
+    use clokrix_core::mac::lists::display_names_here;
+    if let Some(names) = display_names_here() {
+        return names;
+    }
+    let Some(app) = MAIN.get() else {
+        return Vec::new();
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    if app
+        .run_on_main_thread(move || {
+            let _ = tx.send(display_names_here());
+        })
+        .is_err()
+    {
+        return Vec::new();
+    }
+    rx.recv_timeout(std::time::Duration::from_secs(2))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn collect_displays() -> Vec<DisplayInfo> {
     clokrix_core::display::sample()
 }
@@ -138,7 +174,13 @@ pub(crate) fn collect_devices() -> Devices {
     clokrix_core::devices::collect()
 }
 
-#[cfg(not(windows))]
+/// A Mac lists no peripherals yet (3.1.2: none made up either); Devices says what shows there.
+#[cfg(target_os = "macos")]
+pub(crate) fn collect_devices() -> Devices {
+    Devices::default()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn collect_devices() -> Devices {
     clokrix_core::devices::sample()
 }
@@ -241,7 +283,13 @@ pub(crate) fn collect_network() -> Vec<NetAdapterInfo> {
     clokrix_core::network::collect()
 }
 
-#[cfg(not(windows))]
+/// A Mac's own adapters (3.1.2).
+#[cfg(target_os = "macos")]
+pub(crate) fn collect_network() -> Vec<NetAdapterInfo> {
+    clokrix_core::mac::lists::network()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn collect_network() -> Vec<NetAdapterInfo> {
     clokrix_core::network::sample()
 }

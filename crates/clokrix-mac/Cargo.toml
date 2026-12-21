@@ -10,18 +10,24 @@ publish = false
 # The readings' types and their decoding build everywhere and are tested on Linux too; the calls
 # into macOS build only on a Mac. MIT, Apache-2.0 or Zlib crates only, those Tauri already uses on
 # a Mac where they serve.
+[dependencies]
+# `diskutil info -plist`'s answers (3.1.2); the version Tauri already brings.
+plist = { version = "1.10.1", default-features = false }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.189"
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFString", "CFNumber", "CFData", "CFDictionary", "CFArray"] }
 objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc"] }
 # macOS's accent colour (NSColor), as Tauri's own dependency has it.
 objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSColor", "NSColorSpace", "NSWorkspace", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSColor", "NSColorSpace", "NSGraphics", "NSScreen", "NSWorkspace", "objc2-core-foundation"] }
 # The picture behind Clokrix's window, for the accent that follows it (ScreenCaptureKit).
 objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "SCShareableContent", "SCStream", "SCScreenshotManager"] }
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGDataProvider", "CGImage", "CGWindow"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSError", "NSLocale", "NSString"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGDataProvider", "CGDirectDisplay", "CGDisplayConfiguration", "CGError", "CGImage", "CGWindow", "libc"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSLocale", "NSString", "NSValue"] }
 block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+# Wi-Fi's channel, band, standard and signal (3.1.2).
+objc2-core-wlan = { version = "0.3.2", default-features = false, features = ["std", "CWChannel", "CWInterface", "CWWiFiClient", "CoreWLANTypes"] }
 # The benchmark's GPU workloads (Metal).
 objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLAllocation", "MTLArgument", "MTLBuffer", "MTLCommandBuffer", "MTLCommandEncoder", "MTLCommandQueue", "MTLComputeCommandEncoder", "MTLComputePipeline", "MTLDepthStencil", "MTLDevice", "MTLLibrary", "MTLPixelFormat", "MTLRenderCommandEncoder", "MTLRenderPass", "MTLRenderPipeline", "MTLResource", "MTLTexture", "MTLTypes"] }
 

@@ -204,6 +204,10 @@ fn wake_target(app: &AppHandle) -> Option<clokrix_core::actions::wake::WakeTarge
 
 /// This PC's wired, physical adapter, a connected one first.
 fn wired_adapter() -> Option<clokrix_core::info::NetAdapterInfo> {
+    // A Mac is not offered for waking from the phone (3.1.2: before, a made-up adapter was).
+    if cfg!(target_os = "macos") {
+        return None;
+    }
     let mut wired: Vec<_> = crate::commands::collect_network()
         .into_iter()
         .filter(|a| {

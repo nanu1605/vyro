@@ -8924,6 +8924,31 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## 147. MIT (standard text; the package ships none)
 
+Used by: objc2-core-wlan 0.3.2
+
+~~~~text
+MIT License
+
+Copyright (c) the objc2-core-wlan authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~~
+
+## 148. MIT (standard text; the package ships none)
+
 Used by: objc2-foundation 0.3.2
 
 ~~~~text
@@ -8947,7 +8972,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 148. MIT (standard text; the package ships none)
+## 149. MIT (standard text; the package ships none)
 
 Used by: objc2-io-kit 0.3.2
 
@@ -8972,7 +8997,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 149. MIT (standard text; the package ships none)
+## 150. MIT (standard text; the package ships none)
 
 Used by: objc2-io-surface 0.3.2
 
@@ -8997,7 +9022,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 150. MIT (standard text; the package ships none)
+## 151. MIT (standard text; the package ships none)
 
 Used by: objc2-metal 0.3.2
 
@@ -9022,7 +9047,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 151. MIT (standard text; the package ships none)
+## 152. MIT (standard text; the package ships none)
 
 Used by: objc2-osa-kit 0.3.2
 
@@ -9047,7 +9072,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 152. MIT (standard text; the package ships none)
+## 153. MIT (standard text; the package ships none)
 
 Used by: objc2-screen-capture-kit 0.3.2
 
@@ -9072,7 +9097,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 153. MIT (standard text; the package ships none)
+## 154. MIT (standard text; the package ships none)
 
 Used by: objc2-web-kit 0.3.2
 
@@ -9097,7 +9122,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 154. LICENSE-MIT
+## 155. LICENSE-MIT
 
 Used by: opaque-debug 0.3.1
 
@@ -9129,7 +9154,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 155. LICENSE.txt
+## 156. LICENSE.txt
 
 Used by: option-ext 0.2.0, selectors 0.36.1
 
@@ -9509,7 +9534,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ~~~~
 
-## 156. LICENSE-MIT
+## 157. LICENSE-MIT
 
 Used by: osakit 0.3.1
 
@@ -9541,7 +9566,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 157. LICENSE-MIT
+## 158. LICENSE-MIT
 
 Used by: p256 0.13.2, primeorder 0.13.6
 
@@ -9573,7 +9598,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 158. LICENSE-MIT
+## 159. LICENSE-MIT
 
 Used by: p384 0.13.1
 
@@ -9605,7 +9630,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 159. LICENSE
+## 160. LICENSE
 
 Used by: phf 0.13.1, phf_generator 0.13.1, phf_macros 0.13.1, phf_shared 0.13.1
 
@@ -9632,7 +9657,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 160. LICENCE
+## 161. LICENCE
 
 Used by: plist 1.10.1
 
@@ -9658,7 +9683,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 161. LICENSE-MIT
+## 162. LICENSE-MIT
 
 Used by: png 0.17.16, png 0.18.1
 
@@ -9690,7 +9715,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 162. LICENSE-MIT
+## 163. LICENSE-MIT
 
 Used by: poly1305 0.8.0
 
@@ -9722,7 +9747,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 163. LICENSE-MIT
+## 164. LICENSE-MIT
 
 Used by: polyval 0.6.2
 
@@ -9754,7 +9779,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 164. LICENSE-Apache
+## 165. LICENSE-Apache
 
 Used by: powerfmt 0.2.0
 
@@ -9962,7 +9987,7 @@ Apache License
    limitations under the License.
 ~~~~
 
-## 165. LICENSE-MIT
+## 166. LICENSE-MIT
 
 Used by: powerfmt 0.2.0
 
@@ -9988,7 +10013,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 166. LICENSE-APACHE
+## 167. LICENSE-APACHE
 
 Used by: ppv-lite86 0.2.21
 
@@ -10196,7 +10221,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 167. LICENSE-MIT
+## 168. LICENSE-MIT
 
 Used by: ppv-lite86 0.2.21
 
@@ -10228,7 +10253,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 168. LICENSE
+## 169. LICENSE
 
 Used by: precomputed-hash 0.1.1
 
@@ -10256,7 +10281,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 169. MIT (standard text; the package ships none)
+## 170. MIT (standard text; the package ships none)
 
 Used by: qrcodegen 1.8.0
 
@@ -10281,7 +10306,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 170. LICENSE-MIT.md
+## 171. LICENSE-MIT.md
 
 Used by: quick-xml 0.42.0
 
@@ -10311,7 +10336,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 171. LICENSE-APACHE
+## 172. LICENSE-APACHE
 
 Used by: rand 0.9.5, rand_chacha 0.9.0
 
@@ -10494,7 +10519,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 ~~~~
 
-## 172. LICENSE-MIT
+## 173. LICENSE-MIT
 
 Used by: rand 0.9.5, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5
 
@@ -10527,7 +10552,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 173. LICENSE-APACHE
+## 174. LICENSE-APACHE
 
 Used by: rand_core 0.6.4, rand_core 0.9.5
 
@@ -10721,7 +10746,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 ~~~~
 
-## 174. LICENSE-MIT.md
+## 175. LICENSE-MIT.md
 
 Used by: raw-window-handle 0.6.2
 
@@ -10749,7 +10774,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 175. LICENSE-ZLIB.md
+## 176. LICENSE-ZLIB.md
 
 Used by: raw-window-handle 0.6.2
 
@@ -10767,7 +10792,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ~~~~
 
-## 176. LICENSE
+## 177. LICENSE
 
 Used by: rcgen 0.14.10
 
@@ -10988,7 +11013,7 @@ Apache License, version 2.0
    END OF TERMS AND CONDITIONS
 ~~~~
 
-## 177. LICENSE-APACHE
+## 178. LICENSE-APACHE
 
 Used by: reqwest 0.13.5
 
@@ -11196,7 +11221,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 178. LICENSE-MIT
+## 179. LICENSE-MIT
 
 Used by: reqwest 0.13.5
 
@@ -11222,7 +11247,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 179. LICENSE
+## 180. LICENSE
 
 Used by: ring 0.17.14
 
@@ -11238,7 +11263,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 ~~~~
 
-## 180. LICENSE-BoringSSL
+## 181. LICENSE-BoringSSL
 
 Used by: ring 0.17.14
 
@@ -11516,7 +11541,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-## 181. LICENSE-other-bits
+## 182. LICENSE-other-bits
 
 Used by: ring 0.17.14
 
@@ -11536,7 +11561,7 @@ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ~~~~
 
-## 182. LICENSE-Apache-2.0_WITH_LLVM-exception
+## 183. LICENSE-Apache-2.0_WITH_LLVM-exception
 
 Used by: rustix 1.1.5
 
@@ -11761,7 +11786,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 ~~~~
 
-## 183. LICENSE-APACHE
+## 184. LICENSE-APACHE
 
 Used by: rustls-pki-types 1.15.1
 
@@ -11969,7 +11994,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 184. LICENSE-MIT
+## 185. LICENSE-MIT
 
 Used by: rustls-pki-types 1.15.1
 
@@ -12001,7 +12026,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 185. LICENSE-MIT
+## 186. LICENSE-MIT
 
 Used by: rustls-platform-verifier 0.7.1
 
@@ -12029,7 +12054,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 186. LICENSE
+## 187. LICENSE
 
 Used by: rustls-webpki 0.103.15
 
@@ -12055,7 +12080,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 ~~~~
 
-## 187. LICENSE-MIT
+## 188. LICENSE-MIT
 
 Used by: same-file 1.0.6
 
@@ -12083,7 +12108,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 188. LICENSE
+## 189. LICENSE
 
 Used by: schemars 0.8.22, schemars 0.9.0, schemars 1.2.2, schemars_derive 0.8.22
 
@@ -12111,7 +12136,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 189. LICENSE-MIT
+## 190. LICENSE-MIT
 
 Used by: scopeguard 1.2.0
 
@@ -12143,7 +12168,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 190. LICENSE-APACHE
+## 191. LICENSE-APACHE
 
 Used by: sctp-proto 0.10.6
 
@@ -12352,7 +12377,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 191. LICENSE-MIT
+## 192. LICENSE-MIT
 
 Used by: sctp-proto 0.10.6
 
@@ -12381,7 +12406,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 192. LICENSE-MIT
+## 193. LICENSE-MIT
 
 Used by: sec1 0.7.3
 
@@ -12413,7 +12438,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 193. LICENSE-MIT
+## 194. LICENSE-MIT
 
 Used by: security-framework 3.7.0, security-framework-sys 2.17.0
 
@@ -12440,7 +12465,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 194. LICENSE-MIT
+## 195. LICENSE-MIT
 
 Used by: serde_spanned 1.1.1, toml 1.1.6+spec-1.1.0, toml_datetime 1.1.1+spec-1.1.0, toml_parser 1.1.3+spec-1.1.0, toml_writer 1.1.2+spec-1.1.0
 
@@ -12466,7 +12491,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 195. LICENSE-MIT
+## 196. LICENSE-MIT
 
 Used by: serde_with 3.23.0, serde_with_macros 3.23.0
 
@@ -12498,7 +12523,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 196. LICENSE-MIT
+## 197. LICENSE-MIT
 
 Used by: serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2
 
@@ -12526,7 +12551,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 197. LICENSE-MIT
+## 198. LICENSE-MIT
 
 Used by: sha1 0.10.7, sha2 0.10.9
 
@@ -12560,7 +12585,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 198. LICENSE-MIT
+## 199. LICENSE-MIT
 
 Used by: signature 2.2.0
 
@@ -12592,7 +12617,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 199. LICENSE.md
+## 200. LICENSE.md
 
 Used by: simd-adler32 0.3.10
 
@@ -12620,7 +12645,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 200. COPYING
+## 201. COPYING
 
 Used by: siphasher 1.0.4
 
@@ -12634,7 +12659,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 ~~~~
 
-## 201. LICENSE
+## 202. LICENSE
 
 Used by: slab 0.4.12
 
@@ -12666,7 +12691,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 202. LICENSE-MIT
+## 203. LICENSE-MIT
 
 Used by: smallvec 1.16.2
 
@@ -12698,7 +12723,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 203. LICENSE-MIT
+## 204. LICENSE-MIT
 
 Used by: spki 0.7.3
 
@@ -12730,7 +12755,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 204. LICENSE-MIT
+## 205. LICENSE-MIT
 
 Used by: stable_deref_trait 1.2.1
 
@@ -12762,7 +12787,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 205. MIT (standard text; the package ships none)
+## 206. MIT (standard text; the package ships none)
 
 Used by: str0m-proto 0.7.0, str0m-rust-crypto 0.6.0
 
@@ -12787,7 +12812,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 206. LICENSE
+## 207. LICENSE
 
 Used by: strsim 0.11.1
 
@@ -12817,7 +12842,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 207. LICENSE
+## 208. LICENSE
 
 Used by: subtle 2.6.1
 
@@ -12853,7 +12878,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-## 208. LICENSE.md
+## 209. LICENSE.md
 
 Used by: svelte 5.57.1 (npm)
 
@@ -12867,7 +12892,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 209. LICENSE-APACHE
+## 210. LICENSE-APACHE
 
 Used by: swift-rs 1.0.8
 
@@ -13075,7 +13100,7 @@ Apache License
    limitations under the License.
 ~~~~
 
-## 210. LICENSE-MIT
+## 211. LICENSE-MIT
 
 Used by: swift-rs 1.0.8
 
@@ -13101,7 +13126,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 211. LICENSE
+## 212. LICENSE
 
 Used by: synstructure 0.13.2, synstructure 0.14.0
 
@@ -13115,7 +13140,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 212. LICENSE-MIT
+## 213. LICENSE-MIT
 
 Used by: system-configuration 0.7.0, system-configuration-sys 0.6.0
 
@@ -13147,7 +13172,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 213. LICENSE.spdx
+## 214. LICENSE.spdx
 
 Used by: tao 0.35.3
 
@@ -13172,7 +13197,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 ~~~~
 
-## 214. LICENSE-MIT
+## 215. LICENSE-MIT
 
 Used by: tar 0.4.46
 
@@ -13204,7 +13229,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 215. LICENSE_MIT
+## 216. LICENSE_MIT
 
 Used by: tauri 2.11.6, tauri-codegen 2.6.3, tauri-macros 2.6.3, tauri-plugin-log 2.9.2, tauri-plugin-notification 2.4.0, tauri-plugin-updater 2.12.0, tauri-runtime 2.11.3, tauri-runtime-wry 2.11.4, tauri-utils 2.9.3, @tauri-apps/api 2.11.1 (npm)
 
@@ -13232,7 +13257,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 216. LICENSE.spdx
+## 217. LICENSE.spdx
 
 Used by: tauri-plugin-log 2.9.2, tauri-plugin-notification 2.4.0, tauri-plugin-single-instance 2.4.5, tauri-plugin-updater 2.12.0
 
@@ -13259,7 +13284,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 ~~~~
 
-## 217. LICENSE_MIT
+## 218. LICENSE_MIT
 
 Used by: tauri-plugin-single-instance 2.4.5
 
@@ -13287,7 +13312,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 218. LICENSE-MIT
+## 219. LICENSE-MIT
 
 Used by: tempfile 3.27.0, xattr 1.6.1
 
@@ -13319,7 +13344,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 219. LICENSE-MIT
+## 220. LICENSE-MIT
 
 Used by: tendril 0.5.1
 
@@ -13351,7 +13376,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 220. LICENSE
+## 221. LICENSE
 
 Used by: three 0.186.1 (npm)
 
@@ -13379,7 +13404,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 221. LICENSE-MIT
+## 222. LICENSE-MIT
 
 Used by: time 0.3.55, time-core 0.1.9, time-macros 0.2.32
 
@@ -13405,7 +13430,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 222. LICENSE-ZLIB.md
+## 223. LICENSE-ZLIB.md
 
 Used by: tinyvec 1.13.3
 
@@ -13423,7 +13448,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ~~~~
 
-## 223. LICENSE
+## 224. LICENSE
 
 Used by: tokio 1.53.1, tokio-util 0.7.19
 
@@ -13451,7 +13476,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 224. LICENSE-APACHE
+## 225. LICENSE-APACHE
 
 Used by: tokio-rustls 0.26.5
 
@@ -13659,7 +13684,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 225. LICENSE-MIT
+## 226. LICENSE-MIT
 
 Used by: tokio-rustls 0.26.5
 
@@ -13691,7 +13716,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 226. LICENSE
+## 227. LICENSE
 
 Used by: tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
 
@@ -13723,7 +13748,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 227. LICENSE
+## 228. LICENSE
 
 Used by: tower-http 0.6.11
 
@@ -13755,7 +13780,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 228. LICENSE
+## 229. LICENSE
 
 Used by: tracing 0.1.44, tracing-attributes 0.1.31, tracing-core 0.1.36
 
@@ -13787,7 +13812,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 229. LICENSE.spdx
+## 230. LICENSE.spdx
 
 Used by: tray-icon 0.24.2
 
@@ -13813,7 +13838,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 ~~~~
 
-## 230. LICENSE
+## 231. LICENSE
 
 Used by: try-lock 0.2.5
 
@@ -13840,7 +13865,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 231. MIT (standard text; the package ships none)
+## 232. MIT (standard text; the package ships none)
 
 Used by: ts-rs 12.0.1, ts-rs-macros 12.0.1
 
@@ -13865,7 +13890,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 232. LICENSE-MIT
+## 233. LICENSE-MIT
 
 Used by: tungstenite 0.28.0
 
@@ -13892,7 +13917,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 233. LICENSE
+## 234. LICENSE
 
 Used by: typenum 1.20.1
 
@@ -13900,7 +13925,7 @@ Used by: typenum 1.20.1
 MIT OR Apache-2.0
 ~~~~
 
-## 234. LICENSE-APACHE
+## 235. LICENSE-APACHE
 
 Used by: typenum 1.20.1
 
@@ -14108,7 +14133,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-## 235. LICENSE-MIT
+## 236. LICENSE-MIT
 
 Used by: typenum 1.20.1
 
@@ -14136,7 +14161,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 236. MIT (standard text; the package ships none)
+## 237. MIT (standard text; the package ships none)
 
 Used by: unic-char-property 0.9.0, unic-char-range 0.9.0, unic-common 0.9.0, unic-ucd-ident 0.9.0, unic-ucd-version 0.9.0
 
@@ -14161,7 +14186,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 237. LICENSE-UNICODE
+## 238. LICENSE-UNICODE
 
 Used by: unicode-ident 1.0.26
 
@@ -14207,7 +14232,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ~~~~
 
-## 238. LICENSE-MIT
+## 239. LICENSE-MIT
 
 Used by: universal-hash 0.5.1
 
@@ -14239,7 +14264,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 239. LICENSE.txt
+## 240. LICENSE.txt
 
 Used by: untrusted 0.7.1, untrusted 0.9.0
 
@@ -14259,7 +14284,7 @@ Used by: untrusted 0.7.1, untrusted 0.9.0
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ~~~~
 
-## 240. LICENSE
+## 241. LICENSE
 
 Used by: urlpattern 0.3.0
 
@@ -14287,7 +14312,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 241. LICENSE-MIT
+## 242. LICENSE-MIT
 
 Used by: utf8_iter 1.0.4
 
@@ -14319,7 +14344,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 242. LICENSE-MIT
+## 243. LICENSE-MIT
 
 Used by: uuid 1.26.1
 
@@ -14352,7 +14377,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 243. LICENSE
+## 244. LICENSE
 
 Used by: want 0.3.1
 
@@ -14378,7 +14403,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-## 244. LICENSE-MIT
+## 245. LICENSE-MIT
 
 Used by: window-vibrancy 0.6.0
 
@@ -14406,7 +14431,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 245. LICENSE.spdx
+## 246. LICENSE.spdx
 
 Used by: window-vibrancy 0.6.0
 
@@ -14432,7 +14457,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 ~~~~
 
-## 246. LICENSE-MIT
+## 247. LICENSE-MIT
 
 Used by: wry 0.55.1
 
@@ -14460,7 +14485,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## 247. LICENSE.spdx
+## 248. LICENSE.spdx
 
 Used by: wry 0.55.1
 
@@ -14487,7 +14512,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 ~~~~
 
-## 248. LICENSE
+## 249. LICENSE
 
 Used by: x25519-dalek 2.0.1
 
@@ -14523,7 +14548,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-## 249. LICENSE-MIT
+## 250. LICENSE-MIT
 
 Used by: yasna 0.6.0
 
@@ -14537,7 +14562,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 250. LICENSE-APACHE
+## 251. LICENSE-APACHE
 
 Used by: zerocopy 0.8.59
 
@@ -14745,7 +14770,7 @@ Apache License
    limitations under the License.
 ~~~~
 
-## 251. LICENSE-BSD
+## 252. LICENSE-BSD
 
 Used by: zerocopy 0.8.59
 
@@ -14776,7 +14801,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-## 252. LICENSE-MIT
+## 253. LICENSE-MIT
 
 Used by: zerocopy 0.8.59
 
@@ -14808,7 +14833,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 253. LICENSE-MIT
+## 254. LICENSE-MIT
 
 Used by: zeroize 1.9.0
 
@@ -14840,7 +14865,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 254. LICENSE-MIT
+## 255. LICENSE-MIT
 
 Used by: zeroize_derive 1.5.0
 
@@ -14872,7 +14897,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-## 255. LICENSE
+## 256. LICENSE
 
 Used by: zlib-rs 0.6.8
 

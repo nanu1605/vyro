@@ -4,11 +4,14 @@
 pub mod appearance;
 pub mod behind;
 mod cf;
+pub mod disks;
+pub mod displays;
 pub mod host;
 pub mod iokit;
 pub mod ioreport;
 pub mod metal;
 pub mod net;
+pub mod netinfo;
 pub mod procs;
 pub mod smc;
 pub mod volumes;
@@ -114,6 +117,36 @@ mod live {
             .any(|p| p.pid == std::process::id() as i32 && p.cpu_ns.is_some()));
         println!("interfaces: {:?}", net::interfaces());
         println!("volumes: {:?}", volumes::list());
+        // 3.1.2: the lists Displays, Storage and Network show (before, made-up ones).
+        let shown = displays::list();
+        for d in &shown {
+            println!(
+                "display {}: built in {}, main {}, at {:?}, mode {:?}, {} modes, native {:?}, \
+                 {:?} mm, vendor {:?}",
+                d.id,
+                d.builtin,
+                d.main,
+                d.bounds,
+                d.mode,
+                d.modes.len(),
+                d.native(),
+                d.size_mm,
+                crate::displays::pnp_id(d.vendor)
+            );
+        }
+        assert!(
+            shown.iter().filter(|d| d.main).count() <= 1,
+            "at most one main display"
+        );
+        let (startup, disk) = disks::volume_and_disk("/").expect("diskutil on the startup volume");
+        println!("startup volume: {startup:?}");
+        println!("its disk: {disk:?}");
+        assert_eq!(startup.mount.as_deref(), Some("/"));
+        println!("hardware ports: {:?}", netinfo::ports());
+        println!("addresses: {:?}", netinfo::addresses());
+        println!("default route: {:?}", netinfo::default_route());
+        println!("DNS: {:?}", netinfo::dns());
+        println!("Wi-Fi: {:?}", netinfo::wifi());
         println!(
             "platform uuid present: {}",
             iokit::platform()

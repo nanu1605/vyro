@@ -3,7 +3,7 @@
 //! is pure so every precedence rule is tested here.
 
 pub mod edid;
-mod pnp;
+pub(crate) mod pnp;
 #[cfg(windows)]
 pub(crate) mod win;
 

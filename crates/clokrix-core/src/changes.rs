@@ -319,6 +319,46 @@ pub fn record(
     }
 }
 
+/// Before 3.1.2 a Mac's baseline was made from the preview's made-up monitors and network
+/// adapters (`display::sample`, `network::sample`). Where it was, those are forgotten and the
+/// ones present now are taken as already seen, so the switch to the Mac's own lists is not
+/// listed as a change. True if the baseline was one of those.
+pub fn forget_samples(known: &mut Known, inventory: &PcInventory, ts: i64) -> bool {
+    let made_up: Vec<String> = crate::network::sample()
+        .iter()
+        .map(|a| format!("net:{}", a.description.trim()))
+        .collect();
+    // Every one of them, as only the sample has: a real PC may well have one of the two.
+    let held = |key: &String| {
+        known.seen.iter().any(|s| s.key == *key) || known.components.iter().any(|c| c.key == *key)
+    };
+    if made_up.is_empty() || !made_up.iter().all(held) {
+        return false;
+    }
+    let swapped =
+        |c: ComponentClass| matches!(c, ComponentClass::Monitor | ComponentClass::Network);
+    known.components.retain(|c| !swapped(c.class));
+    known.seen.retain(|s| !swapped(s.class));
+    let salt = known.salt.clone();
+    for c in sanitize(inventory.clone())
+        .items
+        .into_iter()
+        .filter(|i| swapped(i.class))
+        .map(|i| keyed(i, &salt))
+    {
+        known.seen.push(Seen {
+            class: c.class,
+            key: c.key.clone(),
+            name: c.name.clone(),
+            first: ts,
+            last: ts,
+            missing: false,
+        });
+        known.components.push(c);
+    }
+    true
+}
+
 fn compare(prev: Known, now: Vec<Component>, ts: i64) -> (Vec<HardwareChange>, Known) {
     let mut changes = Vec::new();
     let mut kept = Vec::new();
@@ -1031,6 +1071,46 @@ mod tests {
         let (changes, k) = record(known.take(), pc.inv(), ts);
         *known = Some(k);
         changes
+    }
+
+    #[test]
+    fn a_macs_made_up_baseline_is_replaced_quietly() {
+        // A Mac before 3.1.2: the preview's monitors and adapters in its baseline.
+        let mut pc = Pc::new();
+        pc.displays = crate::display::sample();
+        pc.nics = crate::network::sample();
+        let mut known = start(&pc);
+        assert!(step(&mut known, &pc, DAY).is_empty());
+        // 3.1.2 reads the Mac's own: a built-in screen and Wi-Fi.
+        pc.displays = vec![monitor("A050", "Built-in Retina Display", None)];
+        pc.nics = vec![NetAdapterInfo {
+            id: "en0".into(),
+            name: "Wi-Fi".into(),
+            description: "en0".into(),
+            kind: NetKind::Wifi,
+            connected: true,
+            ..Default::default()
+        }];
+        let mut k = known.take().unwrap();
+        assert!(forget_samples(&mut k, &pc.inv(), 2 * DAY));
+        // Once replaced, it is an ordinary baseline.
+        assert!(!forget_samples(&mut k, &pc.inv(), 2 * DAY));
+        let mut known = Some(k);
+        assert!(step(&mut known, &pc, 2 * DAY).is_empty());
+        // Nothing made up is reported missing later either.
+        assert!(step(&mut known, &pc, 30 * DAY).is_empty());
+        let k = known.unwrap();
+        assert!(k.seen.iter().all(|s| !s.key.contains("Realtek")));
+        assert!(k.seen.iter().any(|s| s.key == "net:en0"));
+    }
+
+    #[test]
+    fn a_real_baseline_is_kept() {
+        let pc = Pc::new();
+        let mut k = start(&pc).unwrap();
+        let before = k.clone();
+        assert!(!forget_samples(&mut k, &pc.inv(), DAY));
+        assert_eq!(k, before);
     }
 
     fn start(pc: &Pc) -> Option<Known> {

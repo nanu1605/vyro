@@ -25,6 +25,7 @@ use crate::snapshot::{
     StorageKind, StorageSnapshot,
 };
 
+pub mod lists;
 #[cfg(target_os = "macos")]
 mod live;
 /// Screen Recording, for the accent that follows the window behind Clokrix's.

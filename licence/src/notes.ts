@@ -7,6 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
+    "version": "3.1.2",
+    "items": [
+      {
+        "title": "Your Mac’s own drives, network and displays",
+        "text": "On a Mac, Storage, Network and Displays now list the Mac’s own drives, network adapters and displays, as macOS gives them. Until now they showed made-up examples by mistake, and Health’s drive checks read those too. On Windows nothing changes in this update."
+      }
+    ]
+  },
+  {
     "version": "3.1.1",
     "items": [
       {

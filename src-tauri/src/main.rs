@@ -77,6 +77,8 @@ fn main() {
     }
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            let _ = commands::MAIN.set(app.handle().clone());
             // The window starts hidden (tauri.conf.json); autostart passes --minimized to stay
             // in the tray.
             let minimized = std::env::args().any(|a| a == clokrix_core::autostart::MINIMIZED_ARG);
