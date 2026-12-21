@@ -14,7 +14,7 @@
 // The seller's accountant approved SAC 998313 (2026-12-15). Not legal advice: they check the rate
 // and these rules.
 
-import { cleanName } from './rules';
+import { cleanName, type Product } from './rules';
 
 /** The SAC the owner gave for Clokrix Pro. */
 export const SAC = '998313';
@@ -387,6 +387,8 @@ export interface Invoice {
   /** A key given free of charge: its bill, in GIVEN_SERIES, priced ₹0 with no tax, and no
    * payment. */
   free?: true;
+  /** Clokrix Pro for Mac (3.1); absent for Windows', as on every invoice before it. */
+  product?: 'mac';
 }
 
 /** The invoice for one sale: `seq` its number in the series of `issued`'s financial year. */
@@ -403,6 +405,7 @@ export function makeInvoice(o: {
   paid?: number;
   /** Given free of charge: priced ₹0, whatever `total` and `currency` say. */
   free?: boolean;
+  product?: Product;
 }): Invoice {
   const fy = financialYear(o.issued);
   const total = o.free ? 0 : o.total;
@@ -438,6 +441,7 @@ export function makeInvoice(o: {
     lut: tax.treatment === 'export-lut' ? (o.seller.lut?.arn ?? null) : null,
     ...(o.paid !== undefined && o.paid < o.issued ? { paid: o.paid } : {}),
     ...(o.free ? { free: true as const } : {}),
+    ...(o.product === 'mac' ? { product: 'mac' as const } : {}),
   };
 }
 
@@ -486,6 +490,8 @@ export interface CreditNote {
   payment: string;
   /** Razorpay's refund, when its word named it. */
   refund: string | null;
+  /** As its invoice's (3.1). */
+  product?: 'mac';
 }
 
 /** The tax in `amount` of a refund against `inv`: split as the invoice's was, at its rates. Each
@@ -520,5 +526,6 @@ export function makeCredit(o: { seq: number; issued: number; inv: Invoice; amoun
     against: { number: o.inv.number, issued: o.inv.issued },
     payment: o.inv.payment,
     refund: o.refund,
+    ...(o.inv.product === 'mac' ? { product: 'mac' as const } : {}),
   };
 }

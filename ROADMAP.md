@@ -7376,9 +7376,11 @@ phone wheel, the lighting, and Windows settings.
       signed with `platform: "mac"`; Windows' are signed as before, so every key sold works as
       it did. Tests (3 new, 108 in all): the page and its orders in both currencies, a Mac key
       on a Mac only and a Windows key on Windows only, the rupee price.
-- [ ] Invoices and emails naming the product, the dashboard's product per key and in Give a
-      key, the legal pages with both prices, and the website's Mac download (deployed with
-      3.1).
+- [x] **Invoices, credit notes, bills and their emails name the product**: "Clokrix Pro for Mac:
+      lifetime licence for one Mac", "Your Clokrix Pro for Mac invoice", reinstalling macOS and
+      another Mac in the key's note; Windows' say exactly as before, no product written (tested).
+- [ ] The dashboard's product per key and in Give a key, the legal pages with both prices, and
+      the website's Mac download (deployed with 3.1).
 
 ### Step 5: records
 

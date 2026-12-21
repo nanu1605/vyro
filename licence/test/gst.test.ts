@@ -278,6 +278,25 @@ describe('the invoice\'s email', () => {
     expect(creditMail(makeCredit({ seq: 1, issued: 1_797_100_000, inv, amount: 1_000_000, refund: 'rfnd_T', seller }), art).html).toContain(`<img src="${art}"`);
   });
 
+  it('names Clokrix Pro for Mac on its invoice, refund and email (3.1)', () => {
+    const inv = makeInvoice({ seq: 3, issued: 1_797_000_000, test: false, seller, bill: india('23'), total: 1_500_000, currency: 'INR', payment: 'pay_M', order: null, product: 'mac' });
+    expect(inv.product).toBe('mac');
+    expect(Buffer.from(invoicePdf(inv)).toString('latin1')).toContain('(Clokrix Pro for Mac: lifetime licence for one Mac)');
+    const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');
+    expect(m.subject).toBe(`Your Clokrix Pro for Mac invoice ${inv.number}`);
+    expect(m.text).toContain('Thank you for buying Clokrix Pro for Mac.');
+    expect(m.text).toContain('after reinstalling macOS, or to move Pro to another Mac');
+    expect(m.html).toContain('after reinstalling macOS');
+    const cn = makeCredit({ seq: 9, issued: 1_797_100_000, inv, amount: 1_500_000, refund: 'rfnd_M', seller });
+    expect(cn.product).toBe('mac');
+    expect(Buffer.from(invoicePdf(cn)).toString('latin1')).toContain('(Refund: Clokrix Pro for Mac: lifetime licence for one Mac)');
+    expect(creditMail(cn).subject).toBe('Your Clokrix Pro for Mac refund: credit note CRN/26-27/00009');
+    // Windows' invoices say as they did, with no product written.
+    const win = makeInvoice({ seq: 4, issued: 1_797_000_000, test: false, seller, bill: india('23'), total: 1_000_000, currency: 'INR', payment: 'pay_W', order: null });
+    expect('product' in win).toBe(false);
+    expect(invoiceMail(win, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD').text).toContain('after reinstalling Windows');
+  });
+
   it('thanks the buyer, names the invoice and gives the key, escaped in HTML', () => {
     const inv = makeInvoice({ seq: 1, issued: 1_797_000_000, test: false, seller, bill: { ...india('23'), name: '<A&B>' }, total: 1_000_000, currency: 'INR', payment: 'pay_T', order: null });
     const m = invoiceMail(inv, 'CLKX-AAAAA-BBBBB-CCCCC-DDDDD');

@@ -6,6 +6,7 @@
 // shows every name as typed.
 
 import { countryName, figure, inWords, istDate, SAC, stateName, type CreditNote, type Invoice } from './gst';
+import { PRODUCTS } from './rules';
 
 const A4 = { w: 595.28, h: 841.89 };
 const LEFT = 48;
@@ -156,6 +157,10 @@ export function invoiceTitle(d: Invoice | CreditNote): string {
 /** A key given free of charge, as its bill says it under the title. */
 export const FREE_LINE = 'Clokrix Pro given free of charge: nothing was charged, and nothing is due';
 
+/** The same for a Mac's key (3.1). */
+export const freeLine = (d: Invoice | CreditNote) =>
+  d.product === 'mac' ? FREE_LINE.replace('Clokrix Pro', PRODUCTS.mac.name) : FREE_LINE;
+
 /** An invoice or a credit note (the refund of one), as a PDF. */
 export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   const p = new Page();
@@ -173,7 +178,7 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   if (inv?.export) {
     y = p.lines(LEFT, y, wrap(inv.export.toUpperCase(), RIGHT - LEFT, 8.5, true), 8.5, true, 11.5);
   }
-  if (free) y = p.lines(LEFT, y, wrap(FREE_LINE.toUpperCase(), RIGHT - LEFT, 8.5, true), 8.5, true, 11.5);
+  if (free) y = p.lines(LEFT, y, wrap(freeLine(d).toUpperCase(), RIGHT - LEFT, 8.5, true), 8.5, true, 11.5);
   p.rule(LEFT, y, RIGHT, 1.2, 0.2);
 
   // The seller, on the left; the invoice's own details, on the right.
@@ -241,7 +246,7 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   p.text(col.amount, head, `Amount (${cur})`, 8.5, true, 'right');
   y += 36;
   p.text(col.n, y, '1', 9.5);
-  p.text(col.desc, y, `${credit ? 'Refund: ' : ''}Clokrix Pro: lifetime licence for one PC`, 9.5, true);
+  p.text(col.desc, y, `${credit ? 'Refund: ' : ''}${PRODUCTS[d.product ?? 'windows'].line}`, 9.5, true);
   p.text(col.sac, y, SAC, 9.5);
   p.text(col.qty, y, '1', 9.5);
   p.text(col.rate, y, figure(d.tax.taxable, cur), 9.5, false, 'right');

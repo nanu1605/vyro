@@ -443,7 +443,9 @@ export class Ledger extends DurableObject<LedgerEnv> {
     const fy = financialYear(now);
     const series = free ? GIVEN_SERIES : test ? TEST_SERIES : SERIES;
     const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
-    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid, free });
+    // Its product (3.1), as the key's.
+    const product = this.sql.exec<{ product: string }>('SELECT product FROM licences WHERE lic = ?', lic).toArray()[0]?.product === 'mac' ? 'mac' : 'windows';
+    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid, free, product });
     this.sql.exec(
       'INSERT INTO invoices (number, series, fy, seq, lic, issued, doc) VALUES (?, ?, ?, ?, ?, ?, ?)',
       inv.number,

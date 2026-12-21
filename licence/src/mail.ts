@@ -9,7 +9,7 @@
 import { esc } from './page';
 import { figure, istDate, type CreditNote, type Invoice } from './gst';
 import { invoiceFile, invoicePdf, isCredit } from './pdf';
-import { REFUND_DAYS } from './rules';
+import { PRODUCTS, REFUND_DAYS } from './rules';
 
 /** Where the Worker serves the emails' moving logo. A new picture takes a new name: whoever
  * fetched this one (an email app, or its image proxy) may keep it a year. */
@@ -93,26 +93,30 @@ export function base64(bytes: Uint8Array): string {
  * under the moving logo at `art`. */
 export function invoiceMail(inv: Invoice, key: string | null, art: string | null = null): { subject: string; text: string; html: string } {
   const paid = `${inv.currency} ${figure(inv.total, inv.currency)}`;
+  // Clokrix Pro, or Clokrix Pro for Mac (3.1).
+  const what = PRODUCTS[inv.product ?? 'windows'];
   const subject = inv.free
-    ? `Your Clokrix Pro key, given free of charge: bill ${inv.number}`
+    ? `Your ${what.name} key, given free of charge: bill ${inv.number}`
     : inv.test
-      ? `Clokrix Pro test payment ${inv.number}`
-      : `Your Clokrix Pro invoice ${inv.number}`;
+      ? `${what.name} test payment ${inv.number}`
+      : `Your ${what.name} invoice ${inv.number}`;
   const lines = [
     `Hello ${inv.bill.name},`,
     '',
     inv.free
-      ? `You have been given Clokrix Pro, free of charge: nothing was charged, and nothing is due. Its bill, ${inv.number}, for ${paid}, is attached.`
+      ? `You have been given ${what.name}, free of charge: nothing was charged, and nothing is due. Its bill, ${inv.number}, for ${paid}, is attached.`
       : inv.test
         ? `This is a test payment, made under Razorpay's Test keys: nothing was charged. Its invoice, ${inv.number}, is attached.`
-        : `Thank you for buying Clokrix Pro. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
+        : `Thank you for buying ${what.name}. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
   ];
   if (key) {
     lines.push(
       '',
       `Your key: ${key}`,
       '',
-      'Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.',
+      inv.product === 'mac'
+        ? 'Keep it: you need it to set Pro up again after reinstalling macOS, or to move Pro to another Mac. In Clokrix: Settings → Clokrix Pro → Enter key.'
+        : 'Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.',
     );
   }
   // A key given was not paid for, so there is nothing to refund.
@@ -128,7 +132,7 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
           para(
             `<span style="display: inline-block; padding: 10px 12px; border: 1px dashed #b9c0cc; border-radius: 8px; font: 600 16px/1.4 Consolas, ui-monospace, monospace;">${esc(key)}</span>`,
           ),
-          para('Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.'),
+          para(esc(lines[6]!)),
         ]
       : []),
     para(esc(ask), 'margin-bottom: 0;'),
@@ -140,7 +144,8 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
 /** A credit note's email: the refund made, the credit note attached, the key off. */
 export function creditMail(cn: CreditNote, art: string | null = null): { subject: string; text: string; html: string } {
   const back = `${cn.currency} ${figure(cn.total, cn.currency)}`;
-  const subject = cn.test ? `Clokrix Pro test refund ${cn.number}` : `Your Clokrix Pro refund: credit note ${cn.number}`;
+  const what = PRODUCTS[cn.product ?? 'windows'].name;
+  const subject = cn.test ? `${what} test refund ${cn.number}` : `Your ${what} refund: credit note ${cn.number}`;
   const said = cn.test
     ? `This is a test refund, made under Razorpay's Test keys: nothing was charged or refunded. Its credit note, ${cn.number}, is attached.`
     : `Your refund of ${back}, against invoice ${cn.against.number}, has been made through Razorpay, to the way you paid. Banks usually show it within 5 to 7 working days. The credit note, ${cn.number}, is attached.`;
