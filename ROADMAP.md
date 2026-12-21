@@ -7661,6 +7661,93 @@ The settings follow as 3.2.
     Physical. Now any but Virtual (an APFS container's) counts, tested with Unknown, and the live
     test prints what `diskutil` says of `disk0`.
 
+## 3.2 — macOS settings in Clokrix
+
+The owner (2026-12-21): "add macOS settings to Clokrix". Asked how, the owner answered:
+- what only an administrator changes: "macOS password prompt (Recommended)";
+- what asks System Events or Finder: "Include them (Recommended)";
+- the bug found on the way, to go first: "3.1.2 first (Recommended)" (above).
+
+Branch `claude/vyro-3.2`, from 3.1.2. As on Windows, each change is checked, read as it was,
+written, read back and kept in "Changes Clokrix made" with its Undo. Nothing changes from the phone.
+How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix").
+
+- [x] **What macOS's own commands say** (`clokrix-mac` `prefs.rs`, tested on Linux with answers in
+      each command's layout):
+  - `pmset -g custom`;
+  - `networksetup -listnetworkserviceorder` and `-getdnsservers`;
+  - launch agents' lists and `launchctl print-disabled`;
+  - System Events' login items;
+  - `last`, without its missing year;
+  - `softwareupdate --list`, `defaults` for the appearance, and `system_profiler` for Bluetooth.
+- [x] **The password window** (`admin.rs`):
+  - fixed tools by full path, every argument single-quoted;
+  - the line handed to a constant script as `argv`, never spliced into it;
+  - cancelling it is "Not changed".
+  - System Events' and Finder's scripts take their values the same way.
+- [x] **Apple's calls** (`sys/`, macOS only, clippy for Apple silicon):
+  - CoreAudio: each device's volume (the main element, else channels 1 and 2), mute and default;
+  - CoreGraphics: a mode by its "looks like" size (Retina first), the main display with the
+    arrangement kept, both permanent;
+  - CoreWLAN: Wi-Fi on or off;
+  - `launchctl enable` and `disable` for your agents.
+- [x] **The core** (`control`):
+  - `Setting` gains `MacEnergy`, `Appearance`, `LoginItem`, `LaunchAgent` and `DefaultSound`, each
+    checked: values in range, an app's full path, a label, a sound id, a network service's name.
+  - A Mac reuses `DisplayMode` (a built-in screen's modes may have no rate), `MainDisplay`,
+    `Volume`, `Mute`, `Dns` and `Radio`.
+  - `asks_password()`: energy and a Mac's DNS.
+  - `ControlError::NotAllowed` with System Settings' Automation page.
+  - `control::mac` reads, applies and lists each card's state.
+  - `restarts::from_boots`: a boot after a shutdown was asked for (a restart within five minutes),
+    one without was unexpected.
+- [x] **The app** (`controls.rs`):
+  - a Mac's writes go to `control::mac`;
+  - `mac_energy`, `mac_startup`, `mac_appearance`, `mac_cleanup`, `mac_empty_trash` and
+    `mac_updates`;
+  - `MAC_SETTINGS_PAGES`, the only System Settings pages it opens;
+  - `~` in Clean up is your home folder;
+  - `Info.plist` gains `NSAppleEventsUsageDescription`, the words macOS shows before Clokrix first
+    controls System Events or Finder.
+- [x] **The page:**
+  - System: Battery (Energy on a desktop Mac), Open at Login, macOS appearance, and Changes
+    Clokrix made.
+  - Displays: Display settings, in "looks like" sizes.
+  - Devices: Volume with "Make default".
+  - Network: Wi-Fi, Bluetooth's page, DNS and Flush DNS.
+  - Storage: Clean up, with the Trash, your temporary files, and the biggest folders in your home
+    folder or Applications.
+  - Health: Restarts and updates.
+  - Login items and the Trash's count are asked for only on a click, then remembered on that Mac.
+  - The Mac cards read again after any change, an Undo too.
+  - Words name macOS and System Settings on a Mac.
+- [x] **The preview's MacBook** (`?mac`) answers every card, and the sweep gains
+      `sweepMacControls` at 1440 and 390 px in both themes:
+  - Low Power Mode changed and undone;
+  - the login items only after "Show them", Light chosen;
+  - "looks like" sizes, AirPods made the default;
+  - Bluetooth's page and Wi-Fi's DNS;
+  - the Trash counted and asking before it is emptied, the home folder's biggest folders;
+  - the updates offered.
+  - Run here with the Mac's other parts: 600 checks clean, after two fixes: the volume row wrapped
+    at phone width, and the preview words a Mac's change as the app does.
+- [x] **On GitHub's Mac:**
+  - `control::mac::this_mac` reads every card in shape.
+  - The live test prints energy, network services and their DNS, agents, appearance, Wi-Fi,
+    Bluetooth, boots and sound.
+  - It sets a volume to what it is and the display to its own mode.
+  - Nothing there asks System Events, Finder or the password window.
+- [x] **Left to System Settings**, each with a button to its page:
+  - brightness, Night Shift and True Tone (no public way on Apple silicon);
+  - Bluetooth on or off (no public way);
+  - choosing a Wi-Fi network (its names need Location access).
+  - Settings' search does not list the views' cards, on Windows either.
+- [x] **Records:** 3.2.0's notes; the website's Mac page (what it has, what stays System
+      Settings'); README; `docs/control-safety.md`; `docs/field-check-3.2.md`; version 3.2.0.
+- [ ] **Push** to `claude/vyro-3.2` (a new branch: the owner's go first), then CI.
+- [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
+- [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on
