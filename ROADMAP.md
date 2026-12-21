@@ -7835,8 +7835,8 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
     and all of it readable without a script. Every reading is said to be a made-up PC's.
   - One script of its own under the page's nonce, no library, nothing sent and nothing kept in the
     browser, so the Privacy page stays true; a test holds it to that.
-  - Checked here: axe on 12 pages at two widths, moving and still; about 2.5 ms of script a frame
-    (5 ms in the busiest part), none when paused or off the screen.
+  - Checked here: axe on 12 pages at two widths, moving and still, clean; 1 to 2 ms of script a
+    frame, none when paused. The sweep, in seven parts: 3,339 checks clean.
 - [ ] **CI with these**, then the website deployed on the owner's go.
 - [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
