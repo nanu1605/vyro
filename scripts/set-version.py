@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CRATES = ("clokrix", "clokrix-core", "clokrix-service")
+CRATES = ("clokrix", "clokrix-core", "clokrix-mac", "clokrix-service")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 

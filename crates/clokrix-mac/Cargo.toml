@@ -1,0 +1,19 @@
+[package]
+name = "clokrix-mac"
+description = "Clokrix's readings on a Mac (3.1): IOKit, the SMC, IOReport, mach and libproc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+# The readings' types and their decoding build everywhere and are tested on Linux too; the calls
+# into macOS build only on a Mac. MIT, Apache-2.0 or Zlib crates only, those Tauri already uses on
+# a Mac where they serve.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.189"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFString", "CFNumber", "CFData", "CFDictionary", "CFArray"] }
+objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc"] }
+
+[lints]
+workspace = true

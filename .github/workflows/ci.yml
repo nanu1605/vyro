@@ -193,7 +193,8 @@ jobs:
     name: Mac app (Apple silicon)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: macos-14
+    # Apple silicon. Not a pinned image: GitHub retired macos-14 ("not supported", 2026-12-21).
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -208,7 +209,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm build
-      - run: cargo clippy -p clokrix-core -p clokrix --all-targets -- -D warnings
+      - run: cargo clippy -p clokrix-mac -p clokrix-core -p clokrix --all-targets -- -D warnings
+      - name: Test the Mac's readings, read on this Mac
+        run: cargo test -p clokrix-mac -- --include-ignored --nocapture
       - name: Test core
         run: cargo test -p clokrix-core
       - name: Test the app's own logic

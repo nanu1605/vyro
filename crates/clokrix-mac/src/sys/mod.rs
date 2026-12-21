@@ -1,0 +1,120 @@
+//! The calls into macOS (3.1). Each reads and turns what macOS gives into the crate's plain
+//! types; none writes, and none needs administrator rights.
+
+mod cf;
+pub mod host;
+pub mod iokit;
+pub mod ioreport;
+pub mod net;
+pub mod procs;
+pub mod smc;
+pub mod volumes;
+
+/// Reads this Mac, for CI's Mac job to show (`--include-ignored --nocapture`). GitHub's Macs are
+/// virtual: they may have no SMC, battery or IOReport counters, so only what every Mac has is
+/// required; the rest is printed as found.
+#[cfg(test)]
+mod live {
+    use super::*;
+
+    #[test]
+    #[ignore = "reads the Mac it runs on"]
+    fn reads_this_mac() {
+        let brand = host::sysctl_text("machdep.cpu.brand_string");
+        println!("CPU: {brand:?}, model {:?}", host::sysctl_text("hw.model"));
+        assert!(brand.is_some());
+        let h = host::Host::new();
+        let ticks = h.cpu_ticks();
+        println!("cores: {}", ticks.len());
+        assert!(!ticks.is_empty());
+        let pages = h.pages().expect("page counts");
+        let page = host::sysctl_u64("hw.pagesize").unwrap_or(16_384);
+        let total = host::sysctl_u64("hw.memsize").expect("memory size");
+        println!("memory: {:?}", crate::memory::summary(&pages, page, total));
+        println!("swap: {:?}, booted {:?}", host::swap(), host::boot_time());
+        println!("timebase: {:?}", host::timebase());
+        let procs = procs::list(host::timebase());
+        println!(
+            "processes: {} ({} readable)",
+            procs.len(),
+            procs.iter().filter(|p| p.cpu_ns.is_some()).count()
+        );
+        assert!(procs
+            .iter()
+            .any(|p| p.pid == std::process::id() as i32 && p.cpu_ns.is_some()));
+        println!("interfaces: {:?}", net::interfaces());
+        println!("volumes: {:?}", volumes::list());
+        println!(
+            "platform uuid present: {}",
+            iokit::platform()
+                .and_then(|p| p.get("IOPlatformUUID").cloned())
+                .is_some()
+        );
+        for g in iokit::services("IOAccelerator") {
+            if let Some(p) = g.props() {
+                println!(
+                    "GPU: {:?} {:?}",
+                    crate::gpu::info(&p),
+                    crate::gpu::stats(&p)
+                );
+            }
+        }
+        for b in iokit::services("AppleSmartBattery") {
+            println!(
+                "battery: {:?}",
+                b.props().as_ref().and_then(crate::battery::from_props)
+            );
+        }
+        match smc::Smc::open() {
+            Some(mut s) => {
+                let keys = s.keys();
+                let temps: Vec<_> = keys
+                    .iter()
+                    .filter(|k| crate::smc::temp_kind(k).is_some())
+                    .filter_map(|k| Some((k.clone(), s.read(k)?)))
+                    .collect();
+                println!(
+                    "SMC: {} keys, temperatures {temps:?}, fans {:?}",
+                    keys.len(),
+                    s.read("FNum")
+                );
+            }
+            None => println!("SMC: none here"),
+        }
+        let pmgr = iokit::services("AppleARMIODevice")
+            .into_iter()
+            .find(|e| e.name().as_deref() == Some("pmgr"));
+        if let Some(p) = pmgr.and_then(|e| e.props()) {
+            for k in [
+                "voltage-states1-sram",
+                "voltage-states5-sram",
+                "voltage-states9",
+            ] {
+                println!(
+                    "{k}: {:?}",
+                    p.get(k)
+                        .and_then(|v| v.as_data())
+                        .map(crate::perf::table_mhz)
+                );
+            }
+        }
+        let groups = [
+            ("Energy Model", None),
+            ("CPU Stats", Some("CPU Complex Performance States")),
+            ("GPU Stats", Some("GPU Performance States")),
+        ];
+        match ioreport::Reporter::new(&groups) {
+            Some(mut r) => {
+                r.delta();
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                for c in r.delta() {
+                    println!(
+                        "IOReport {} / {} / {} [{}]: {} {:?}",
+                        c.group, c.subgroup, c.name, c.unit, c.value, c.states
+                    );
+                }
+            }
+            None => println!("IOReport: no such groups here"),
+        }
+    }
+}

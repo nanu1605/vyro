@@ -7289,12 +7289,13 @@ phone wheel, the lighting, and Windows settings.
 
 ### Step 4 first: CI on a Mac
 
-- [x] **A macOS job in CI** (`Mac app (Apple silicon)`, `macos-14`): clippy for the core and the
-      app, the core's and the app's tests, then the app and its `.dmg` built, kept 3 days as
-      `clokrix-mac-<commit>`. It runs only when a push changes Rust code, `crates/`, `src-tauri/`
-      or `ci.yml` (the owner, on the cost: a macOS minute counts as 10 of the account's Actions
-      minutes: "Only on Rust changes (Recommended)"); by hand it always runs. A Linux job (`What
-      changed`) decides.
+- [x] **A macOS job in CI** (`Mac app (Apple silicon)`, `macos-latest`: GitHub refused `macos-14`
+      as no longer supported): clippy for the Mac crate, the core and the app; the Mac crate's
+      tests, among them its readings on that Mac; the core's and the app's tests; then the app and
+      its `.dmg` built, kept 3 days as `clokrix-mac-<commit>`. It runs only when a push changes
+      Rust code, `crates/`, `src-tauri/` or `ci.yml` (the owner, on the cost: a macOS minute counts
+      as 10 of the account's Actions minutes: "Only on Rust changes (Recommended)"); by hand it
+      always runs. A Linux job (`What changed`) decides.
 - [x] **The Mac's settings** (`src-tauri/tauri.macos.conf.json`, merged over the app's own on a
       Mac): a `.app` and a `.dmg`, macOS 14 at least, no sensor service built, no PawnIO notice.
 - [x] **The Mac's icon** (`src-tauri/icons/icon.icns`), 16 to 1024 px, made by
@@ -7303,8 +7304,18 @@ phone wheel, the lighting, and Windows settings.
 
 ### Step 1: the core reads a Mac
 
-- [ ] CPU, temperatures and fans (SMC), GPU and power (IOReport), memory, processes, battery,
-      storage, network, displays, and a machine id for Pro.
+- [x] **`crates/clokrix-mac`**, the Mac's readings. Its decoders build everywhere and are tested
+      on Linux too (14 tests): the SMC's value types (`flt `, `sp78`, `fpe2`, `ioft`...) and its
+      temperature keys by name (`Tp`, `Te`, `Tf` for the CPU, `Tg` for the GPU); clock tables in
+      hertz (M1 to M3) or kilohertz (M4); load and clock from each state's time; watts from
+      energy counters; each core's load from its ticks; memory as Activity Monitor counts it;
+      the battery (charge, cycles, full charge against new, watts, time left); the GPU's name,
+      cores and how busy it is. Its calls into macOS (`sys`, built only on a Mac, type-checked
+      here for Apple silicon): IORegistry entries and properties, the SMC's user client (read
+      only), IOReport subscriptions, mach's ticks and page counts, sysctl, libproc, `getifaddrs`
+      and `getfsstat`. CI's Mac job also runs a test that reads that Mac and prints it.
+- [ ] The core's providers from these, in the snapshot's and the registry's names, and a
+      machine id for Pro.
 
 ### Step 2: the app on the Mac
 
