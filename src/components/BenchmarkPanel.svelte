@@ -1,5 +1,6 @@
 <script lang="ts">
   import BenchResult from './bench/BenchResult.svelte';
+  import { isMac } from '../platform';
   import Sheet from './glass/Sheet.svelte';
   import {
     deleteBenchmark,
@@ -190,7 +191,7 @@
         <span style="transform: scaleX({Math.max(0, Math.min(1, progress.done))})"></span>
       </div>
       <p class="fine">
-        The CPU and GPU run at full load. Closing the Clokrix window or quitting stops the run; so does any temperature
+        {isMac ? 'The CPU runs' : 'The CPU and GPU run'} at full load. Closing the Clokrix window or quitting stops the run; so does any temperature
         reaching Health's problem limit.
       </p>
       {#if progress.finished.length}
@@ -220,8 +221,13 @@
         {/each}
       </fieldset>
       <p class="fine">
-        Uses {pre?.gpu ?? 'no Direct3D 11 GPU'} and {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB
-        written). Loads the CPU and GPU fully; the Benchmark profile is in force meanwhile.
+        {#if isMac}
+          Uses {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB written) and loads the CPU fully. The
+          GPU test is Windows' only for now (it draws with Direct3D).
+        {:else}
+          Uses {pre?.gpu ?? 'no Direct3D 11 GPU'} and {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB
+          written). Loads the CPU and GPU fully; the Benchmark profile is in force meanwhile.
+        {/if}
       </p>
       {#each pre?.blockers ?? [] as b (b)}<p class="blocker" role="alert">{tempText(b)}</p>{/each}
       {#each pre?.notes ?? [] as n (n)}<p class="note">{n}</p>{/each}

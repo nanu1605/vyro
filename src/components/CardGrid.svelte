@@ -15,6 +15,23 @@
     key(e: KeyboardEvent, id: string, grip: HTMLElement): void;
   }
   export const GRID = Symbol('card-grid');
+  import { isMac } from '../platform';
+
+  /** Cards a Mac has no part in (3.1): Windows' settings and what only Windows reports (its
+   * security, power history and startup entries, the sound and peripheral lists). */
+  export const WINDOWS_ONLY_CARDS: ReadonlySet<string> = new Set([
+    'sys-security',
+    'sys-power-settings',
+    'sys-startup',
+    'sys-changes',
+    'sys-power',
+    'disp-settings',
+    'stor-cleanup',
+    'net-controls',
+    'dev-devices',
+    'dev-sound',
+    'dev-volume',
+  ]);
 </script>
 
 <script lang="ts">
@@ -37,7 +54,8 @@
     /** The cards in the order they show in (Settings' side list follows it). */
     arranged?: string[];
   }
-  let { view, items, card, min, arranged = $bindable([]) }: Props = $props();
+  let { view, items: given, card, min, arranged = $bindable([]) }: Props = $props();
+  const items = $derived(isMac ? given.filter((i) => !WINDOWS_ONLY_CARDS.has(i.id)) : given);
 
   const byId = $derived(new Map(items.map((i) => [i.id, i])));
   /** The order while a card is dragged, before it is let go. */

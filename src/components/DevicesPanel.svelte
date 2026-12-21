@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Card from './Card.svelte';
+  import { isMac } from '../platform';
   import VolumeCard from './windows/VolumeCard.svelte';
   import BatteryCard from './windows/BatteryCard.svelte';
   import { batteryInfo } from '../controls';
@@ -126,6 +127,8 @@
     { id: 'dev-sound', title: 'Sound', w: 'full' },
     { id: 'dev-volume', title: 'Volume', w: 'full' },
     ...(hasBattery ? [{ id: 'dev-battery', title: 'Battery health', w: 'full' as const }] : []),
+    // A Mac (3.1) lists no peripherals yet; without a battery, say what shows here.
+    ...(isMac && !hasBattery ? [{ id: 'dev-mac', title: 'Devices', w: 'full' as const }] : []),
   ]);
 </script>
 
@@ -135,7 +138,11 @@
   {@const info = data}
   <CardGrid view="devices" items={CARDS}>
     {#snippet card(id)}
-      {#if id === 'dev-volume'}
+      {#if id === 'dev-mac'}
+        <Card title="Devices" id="dev-mac">
+          <p class="muted">On a Mac, Clokrix doesn't list peripherals yet. A MacBook's battery health shows here.</p>
+        </Card>
+      {:else if id === 'dev-volume'}
         <VolumeCard />
       {:else if id === 'dev-battery'}
         <BatteryCard />

@@ -6,6 +6,7 @@
   import Card from '../Card.svelte';
   import { batteryHistory, batteryInfo, openWindowsSettings } from '../../controls';
   import { fmtDate } from '../../format';
+  import { isMac } from '../../platform';
   import type { BatteryHealth, CapacityPoint } from '../../types';
 
   let list = $state.raw<BatteryHealth[] | null>(null);
@@ -89,7 +90,11 @@
       {:else}
         <p class="muted">Its capacity is kept once a week; the change shows here over the weeks.</p>
       {/if}
-      <p class="muted">Battery saver and charge limits are in <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:batterysaver')}>Windows Settings</button> or the laptop maker's app.</p>
+      {#if isMac}
+        <p class="muted">Low Power Mode and Optimised Battery Charging are in System Settings, under Battery.</p>
+      {:else}
+        <p class="muted">Battery saver and charge limits are in <button type="button" class="link" onclick={() => void openWindowsSettings('ms-settings:batterysaver')}>Windows Settings</button> or the laptop maker's app.</p>
+      {/if}
     </Card>
   {/each}
 {/if}

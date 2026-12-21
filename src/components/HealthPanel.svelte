@@ -4,6 +4,7 @@
   // card for each part of it with its state in an icon and a word, and below, its recent events,
   // diagnostics or alerts, one at a time under a lens of glass.
   import AlertsPanel from './AlertsPanel.svelte';
+  import { isMac } from '../platform';
   import Cpu from '@lucide/svelte/icons/cpu';
   import Gpu from '@lucide/svelte/icons/gpu';
   import MemoryStick from '@lucide/svelte/icons/memory-stick';
@@ -103,11 +104,12 @@
       fail: subs.filter((s) => s.status === 'fail').length,
     };
   });
+  // Restarts and updates read Windows' own logs: not on a Mac (3.1).
   const PARTS: Array<{ id: HealthPart; label: string }> = [
     { id: 'events', label: 'Recent events' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'alerts', label: 'Alerts' },
-    { id: 'windows', label: 'Restarts and updates' },
+    ...(isMac ? [] : [{ id: 'windows' as const, label: 'Restarts and updates' }]),
   ];
   function partKey(e: KeyboardEvent): void {
     const i = PARTS.findIndex((p) => p.id === healthPart.shown);

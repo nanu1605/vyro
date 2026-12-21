@@ -907,7 +907,7 @@ export function createScene(canvas: HTMLCanvasElement, view: SceneView, pal: Sce
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = pal.accent;
     ctx.font = '700 34px sans-serif';
-    ctx.fillText('V Y R O', 36, 62);
+    ctx.fillText('CLOKRIX', 36, 62);
     ctx.fillStyle = '#8593a5';
     ctx.font = '400 20px sans-serif';
     ctx.fillText('hardware monitor', 200, 60);

@@ -99,9 +99,14 @@
           <KV
             rows={[
               ['Last boot', fmtDateTime(info.bootTime)],
-              ['Processes', fmt(info.processes.processes)],
-              ['Threads', fmt(info.processes.threads)],
-              ['Handles', fmt(info.processes.handles)],
+              // A Mac (3.1) reports no counts of processes, threads or handles.
+              ...((info.processes.processes ?? 0) > 0
+                ? ([
+                    ['Processes', fmt(info.processes.processes)],
+                    ['Threads', fmt(info.processes.threads)],
+                    ['Handles', fmt(info.processes.handles)],
+                  ] as [string, string][])
+                : []),
             ]}
           />
         </Card>

@@ -101,6 +101,9 @@ pub struct AreaCtx<'a> {
     frac: AtomicU32,
     /// A measured pass is running (power and clock averages count only then).
     measuring: AtomicBool,
+    /// A measured pass ended since the readings were last looked at: one shorter than a tick
+    /// (a fast Mac, a test's shortened run) still counts the next reading.
+    measured: AtomicBool,
     /// Sustained: the loop running, from 1; 0 before the first.
     phase: AtomicUsize,
 }
@@ -169,6 +172,7 @@ fn passes(
         ctx.measuring.store(true, Ordering::Relaxed);
         let r = one(false);
         ctx.measuring.store(false, Ordering::Relaxed);
+        ctx.measured.store(true, Ordering::Relaxed);
         v.push(r?);
     }
     if ctx.stopped() {
@@ -533,6 +537,7 @@ impl Run<'_> {
             step: Mutex::new(String::new()),
             frac: AtomicU32::new(0),
             measuring: AtomicBool::new(false),
+            measured: AtomicBool::new(false),
             phase: AtomicUsize::new(0),
         };
         let mut acc = Acc::default();
@@ -551,7 +556,8 @@ impl Run<'_> {
             let mut last_progress = long_ago();
             while !work.is_finished() {
                 if let Some((s, dt)) = mon.poll() {
-                    let measuring = ctx.measuring.load(Ordering::Relaxed);
+                    let measuring = ctx.measuring.load(Ordering::Relaxed)
+                        | ctx.measured.swap(false, Ordering::Relaxed);
                     acc.add(&s, gpu_name.as_deref(), dt, measuring);
                     let phase = ctx.phase.load(Ordering::Relaxed);
                     if phase > 0 {
@@ -568,6 +574,12 @@ impl Run<'_> {
                     progress(&this.progress(Some(area), &step, frac, t0));
                 }
                 std::thread::sleep(TICK);
+            }
+            // A measured pass that ended after the last reading: the next one counts for it.
+            if ctx.measured.load(Ordering::Relaxed) {
+                if let Some((s, dt)) = mon.poll() {
+                    acc.add(&s, gpu_name.as_deref(), dt, true);
+                }
             }
             work.join()
                 .unwrap_or_else(|_| Err(Fail::Missing("The workload failed.".into())))

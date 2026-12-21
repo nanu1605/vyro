@@ -20,8 +20,11 @@ import type {
   WindowsGaming,
 } from './types';
 import type { ChangeList, GameGraphics } from './controls';
+import { isMac } from './platform';
 
 function laptop(): boolean {
+  // The preview's Mac (3.1) is a MacBook Pro.
+  if (isMac) return true;
   try {
     return localStorage.getItem('clokrix.sim.form') === 'laptop' || new URLSearchParams(location.search).has('battery');
   } catch {
@@ -114,6 +117,25 @@ const state = {
 };
 
 function battery(): BatteryHealth {
+  // A MacBook's, in mAh as macOS gives them (3.1).
+  if (isMac) {
+    return {
+      name: 'Built-in battery',
+      maker: null,
+      chemistry: null,
+      designed: 6_075,
+      full: 5_520,
+      now: 3_890,
+      relative: false,
+      mah: true,
+      health: 90.9,
+      cycles: 212,
+      rate: -15_500,
+      plugged: false,
+      charging: false,
+      minutes: 214,
+    };
+  }
   return {
     name: 'Constructed battery',
     maker: 'Preview',

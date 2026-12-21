@@ -7345,6 +7345,21 @@ phone wheel, the lighting, and Windows settings.
 - [x] **The preview as a Mac** (`?mac`): a constructed MacBook Pro with an M2 Pro, its readings
       as the Mac's providers give them (the GPU built in, one fan, the startup disk, en0, no
       board sensors, memory sticks or game), and macOS 15.2 for System.
+- [x] **Windows' cards left out on a Mac** (`CardGrid`, one list): its settings (power,
+      displays, clean-up, network), security, power history, startup entries, sound and
+      peripherals; Health's Restarts and updates; Uptime without counts a Mac does not give. A
+      Mac without a battery says in Devices what shows there. The Battery card names Low Power
+      Mode for a Mac; Benchmark says its GPU test is Windows' only for now. Fixed on the way, for
+      Windows' laptops too: the 3-D laptop's screen said "VYRO"; it says CLOKRIX.
+- [x] **What GitHub's Mac showed** (CI's test reading it): "Apple M1 (Virtual)", 3 cores,
+      memory as Activity Monitor counts it, 529 processes (291 readable), its interfaces, the
+      startup volume and the platform's UUID; no SMC and no IOReport, as a virtual Mac has none,
+      and a GPU entry without a name. The providers show load and memory there and leave the
+      rest out (tested so on Linux).
+- [x] **The benchmark on a fast Mac**: a measured pass shorter than a reading's tick (CI's
+      shortened run on GitHub's Mac) had no reading for its power, so "CPU points per watt"
+      was missing. A pass that ends between readings now counts the next one, and the last
+      after the work ends; the test as it was.
 - [ ] Vibrancy, the menu bar, start at login, macOS's accent colour, the accent from the window
       behind (ScreenCaptureKit), the Windows-only views hidden, the sweep as a Mac.
 
