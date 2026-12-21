@@ -120,6 +120,8 @@ export interface KeyRow {
   currency: string | null;
   /** Who a given key was given to. */
   label: string | null;
+  /** What it is for (3.1). */
+  product: Product;
   /** Its tax invoice, if it was sold with one. */
   invoice: InvoiceRow | null;
   /** Its credit notes, the oldest first: one for each refund of it. */
@@ -866,6 +868,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       amount: number | null;
       currency: string | null;
       label: string | null;
+      product: string;
       doc: string | null;
       mailed: number | null;
       tries: number | null;
@@ -880,7 +883,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return this.sql
       .exec<Row>(
         `SELECT l.lic, l.key, l.payment, (SELECT o.id FROM orders o WHERE o.lic = l.lic LIMIT 1) AS ord, l.issued, l.pc, l.activated,
-          l.moved, l.checked, l.about, l.revoked, l.revoked_by, l.test, l.amount, l.currency, l.label, i.doc, i.mailed, i.tries
+          l.moved, l.checked, l.about, l.revoked, l.revoked_by, l.test, l.amount, l.currency, l.label, l.product, i.doc, i.mailed, i.tries
          FROM licences l LEFT JOIN invoices i ON i.lic = l.lic ORDER BY l.issued DESC, l.rowid DESC`,
       )
       .toArray()
@@ -908,6 +911,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
           amount: r.amount,
           currency: r.currency,
           label: r.label,
+          product: r.product === 'mac' ? 'mac' : 'windows',
           invoice: invoiceRow(r.doc, r.mailed, r.tries ?? 0),
           credits: credits.get(r.lic) ?? [],
         };

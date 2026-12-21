@@ -180,6 +180,8 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
         <input id="g-business" maxlength="120" autocomplete="off"></div>
       <div class="wide"><label for="g-address">Address <span class="muted">(needed abroad, and for a business)</span></label>
         <textarea id="g-address" rows="3" maxlength="300"></textarea></div>
+      <div><label for="g-product">For</label>
+        <select id="g-product"><option value="windows" selected>Clokrix Pro (Windows)</option><option value="mac">Clokrix Pro for Mac</option></select></div>
     </div>
     <div class="tools"><button type="submit">Give a key and email its bill</button></div>
   </form>
@@ -399,6 +401,7 @@ ${PASSKEY_SCRIPT}
     for (const k of kept) if (k.amount && k.currency) revenue[k.currency] = (revenue[k.currency] || 0) + k.amount;
     const list = [
       [String(sold.length), 'bought'],
+      ...(keys.some((k) => k.product === 'mac') ? [[String(n((k) => k.product === 'mac' && k.source !== 'test')), 'for Mac']] : []),
       ...Object.keys(revenue).sort().map((c) => [money(revenue[c], c), 'taken in ' + c + ', refunds left out']),
       [String(n((k) => k.source === 'given')), 'given'],
       [String(n((k) => status(k).code === 'quiet')), 'quiet: on a PC not seen in ' + Math.round(IN_USE / 86400) + ' days'],
@@ -564,6 +567,7 @@ ${PASSKEY_SCRIPT}
         if (o.phone) who.append(el('span', 'muted', o.phone));
         if (k.source === 'bought' && !o.name && rz === 'ok') who.append(el('span', 'muted', 'Bought before names were asked'));
         const keyText = el('span', 'mono', shownKeys.has(k.lic) ? k.key : masked(k.key));
+        if (k.product === 'mac') keyText.append(' ', el('span', 'badge quiet', 'Mac'));
         const keyTools = el('div', 'row-tools');
         keyTools.append(
           button(shownKeys.has(k.lic) ? 'Hide' : 'Show', async () => {
@@ -816,6 +820,7 @@ ${PASSKEY_SCRIPT}
       gstin: india ? v('g-gstin') : '',
       business: india ? v('g-business') : '',
       address: $('g-address').value,
+      product: $('g-product').value,
     };
   }
   async function give() {
@@ -859,7 +864,7 @@ ${PASSKEY_SCRIPT}
     done.textContent = 'Removed the key of ' + (o.name || 'no name') + '.';
   }
   function csv() {
-    const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
+    const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Product', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
       'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded',
       'Invoice', 'Invoice date', 'Billed to', 'Business', 'Buyer GSTIN', 'Country', 'State', 'Billing address', 'Place of supply', 'Tax treatment',
       'Taxable value', 'CGST', 'SGST', 'IGST', 'Invoice total', 'Credit notes', 'Credit note dates', 'Credited taxable value', 'Credited CGST',
@@ -882,7 +887,7 @@ ${PASSKEY_SCRIPT}
       const sum = (v) => (iv ? v / 100 : '');
       const cn = k.credits || [];
       const credited = (f) => (cn.length ? cn.reduce((a, c) => a + c[f], 0) / 100 : '');
-      lines.push([status(k).label, b.name, b.email, b.phone, k.label, k.key, k.source, k.amount ? k.amount / 100 : '', k.currency, iso(k.issued), k.pc,
+      lines.push([status(k).label, b.name, b.email, b.phone, k.label, k.key, k.product === 'mac' ? 'Mac' : 'Windows', k.source, k.amount ? k.amount / 100 : '', k.currency, iso(k.issued), k.pc,
         a.name, a.cpu, a.gpu, a.windows, a.app, iso(k.activated), iso(k.moved), iso(k.checked), iso(k.revoked),
         iv && iv.number, iv && iso(iv.issued), bill.name, bill.business, bill.gstin, bill.country, bill.state, bill.address, iv && iv.placeOfSupply,
         iv && iv.treatment, iv && sum(iv.taxable), iv && sum(iv.cgst), iv && sum(iv.sgst), iv && sum(iv.igst), iv && sum(iv.total),

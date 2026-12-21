@@ -291,6 +291,7 @@ function shown(k: KeyRow, buyer: Buyer | null) {
     amount: k.amount,
     currency: k.currency,
     label: k.label,
+    product: k.product,
     invoice: k.invoice,
     credits: k.credits,
     buyer,
@@ -696,7 +697,7 @@ export default {
         if (b.check === true) return json(200, { ok: true });
         const pk = await signedIn();
         if (!pk) return json(403, { error: 'passkey' });
-        const l = await ledger.give(bill.business ?? bill.name, bill, seller);
+        const l = await ledger.give(bill.business ?? bill.name, bill, seller, chosenProduct(b.product));
         const row = (await ledger.all()).find((x) => x.lic === l.lic);
         return json(200, { ...(await passFor(pk.id, now)), key: l.key, row: row ? shown(row, null) : null });
       }

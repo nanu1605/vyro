@@ -1198,8 +1198,15 @@ describe('the key page (2.5.5)', () => {
       expect((await post('/check', { key, pc: a })).body).toEqual({ ok: true });
       expect(await post('/activate', { key, pc: pcId() })).toEqual({ status: 409, body: { error: 'in-use' } });
       const ledger = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
-      const rows = (await ledger.exec('SELECT payment, test FROM licences WHERE key = ?', key)) as Array<Record<string, unknown>>;
-      expect(rows).toEqual([{ payment: expect.stringMatching(/^given:/), test: 0 }]);
+      const rows = (await ledger.exec('SELECT payment, test, product FROM licences WHERE key = ?', key)) as Array<Record<string, unknown>>;
+      expect(rows).toEqual([{ payment: expect.stringMatching(/^given:/), test: 0, product: 'windows' }]);
+      // A Mac's key given (3.1): Pro on a Mac only, its bill naming it.
+      const before = mails.length;
+      const mac = (await post('/dashboard/give', { ...(await signInBody(device)), ...GIFT, product: 'mac' })).body.key as string;
+      await until(() => mails.slice(before).some((m) => m.body.to[0] === GIFT.email));
+      expect(mails.slice(before).find((m) => m.body.to[0] === GIFT.email)?.body.subject).toMatch(/^Your Clokrix Pro for Mac key, given free of charge/);
+      expect(await post('/activate', { key: mac, pc: pcId() })).toEqual({ status: 409, body: { error: 'other-product', product: 'mac' } });
+      expect((await post('/activate', { key: mac, pc: pcId(), platform: 'mac' })).status).toBe(200);
     } finally {
       await restart();
     }

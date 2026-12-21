@@ -7379,8 +7379,10 @@ phone wheel, the lighting, and Windows settings.
 - [x] **Invoices, credit notes, bills and their emails name the product**: "Clokrix Pro for Mac:
       lifetime licence for one Mac", "Your Clokrix Pro for Mac invoice", reinstalling macOS and
       another Mac in the key's note; Windows' say exactly as before, no product written (tested).
-- [ ] The dashboard's product per key and in Give a key, the legal pages with both prices, and
-      the website's Mac download (deployed with 3.1).
+- [x] **The dashboard**: a Mac tag on a Mac's key, how many are for Mac among the tiles, a
+      Product column in the CSV, and Give a key's "For" (Windows or Mac); a given Mac key's bill
+      names it and it turns Pro on on a Mac only (tested).
+- [ ] The legal pages with both prices, and the website's Mac download (deployed with 3.1).
 
 ### Step 5: records
 
