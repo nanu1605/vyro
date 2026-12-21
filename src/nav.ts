@@ -22,13 +22,14 @@ import Settings from '@lucide/svelte/icons/settings';
 import Thermometer from '@lucide/svelte/icons/thermometer';
 import Wifi from '@lucide/svelte/icons/wifi';
 import Zap from '@lucide/svelte/icons/zap';
+import { isMac } from './platform';
 
 export type Group = 'overview' | 'performance' | 'pc' | 'app';
 
 export const GROUPS: Array<{ id: Group; label: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'performance', label: 'Performance' },
-  { id: 'pc', label: 'This PC' },
+  { id: 'pc', label: isMac ? 'This Mac' : 'This PC' },
   { id: 'app', label: 'Clokrix' },
 ];
 
@@ -41,7 +42,7 @@ export interface View {
   blurb: string;
 }
 
-export const VIEWS = [
+const ALL_VIEWS = [
   { id: 'dashboard', label: 'Dashboard', group: 'overview', icon: LayoutDashboard, blurb: 'Live readings at a glance' },
   { id: 'health', label: 'Health', group: 'overview', icon: HeartPulse, blurb: 'What needs a look, and diagnostics' },
   { id: 'insights', label: 'Insights', group: 'overview', icon: Lightbulb, blurb: 'Patterns and the Performance Score' },
@@ -64,11 +65,29 @@ export const VIEWS = [
   { id: 'settings', label: 'Settings', group: 'app', icon: Settings, blurb: 'Look, profiles, overlay and more' },
 ] as const satisfies readonly View[];
 
-export type Tab = (typeof VIEWS)[number]['id'];
+export type Tab = (typeof ALL_VIEWS)[number]['id'];
+
+/** Views a Mac has no part in (3.1): game frame rates and the overlay, fan control, GPU tuning
+ * and the lighting are Windows' only. */
+export const WINDOWS_ONLY: readonly Tab[] = ['gaming', 'cooling', 'gpu', 'lighting'];
+
+/** On a Mac, the computer's own words: My Mac, This Mac, macOS. */
+const MAC_WORDS: Partial<Record<Tab, { label?: string; blurb: string }>> = {
+  mypc: { label: 'My Mac', blurb: 'This Mac in 3-D, with a thermal map' },
+  benchmark: { blurb: 'Measure this Mac against itself' },
+  system: { blurb: 'macOS and how long it has been running' },
+};
+
+type ViewOf = (typeof ALL_VIEWS)[number];
+
+/** The views this computer has, in the sidebar's order. */
+export const VIEWS: readonly ViewOf[] = isMac
+  ? ALL_VIEWS.filter((v) => !WINDOWS_ONLY.includes(v.id)).map((v) => ({ ...v, ...MAC_WORDS[v.id] }) as ViewOf)
+  : ALL_VIEWS;
 
 export const isTab = (t: string | null | undefined): t is Tab => VIEWS.some((v) => v.id === t);
 
-export const view = (id: Tab): View => VIEWS.find((v) => v.id === id)!;
+export const view = (id: Tab): View => VIEWS.find((v) => v.id === id) ?? ALL_VIEWS.find((v) => v.id === id)!;
 
 /** What Clokrix Free keeps open (2.5): the Dashboard, and Settings' own sections. */
 export const FREE_VIEWS: readonly Tab[] = ['dashboard', 'settings'];

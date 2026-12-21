@@ -150,3 +150,79 @@ export const sampleLaptop: HardwareId = {
     dimms: sampleHardware.memory.dimms.slice(0, 2).map((d, i) => ({ ...d, slot: `DIMM ${i}`, formFactor: 'SODIMM' })),
   },
 };
+
+/** The preview's Mac (3.1, `?mac`): a constructed 14-inch MacBook Pro with an M2 Pro, as the
+ * Mac's providers report one. */
+export const sampleMac: HardwareId = {
+  cpu: {
+    vendor: 'Apple',
+    brand: 'Apple M2 Pro',
+    architecture: 'ARM64',
+    family: null,
+    model: null,
+    stepping: null,
+    socket: null,
+    packages: 1,
+    cores: 10,
+    threads: 10,
+    performanceCores: 6,
+    efficiencyCores: 4,
+    hybrid: true,
+    coreMap: [],
+    caches: [],
+    isa: [],
+    baseMhz: null,
+    maxMhz: 3490,
+  },
+  memory: { totalMb: 16384, maxCapacityMb: null, slotsTotal: null, slotsUsed: 0, channels: null, dimms: [] },
+  board: {
+    systemManufacturer: 'Apple',
+    systemProduct: 'Mac14,9',
+    manufacturer: 'Apple',
+    product: null,
+    version: null,
+    serial: null,
+    biosVendor: null,
+    biosVersion: null,
+    biosDate: null,
+    chipset: null,
+    formFactor: 'laptop',
+  },
+  gpus: [
+    {
+      name: 'Apple M2 Pro (16-core GPU)',
+      vendor: 'Apple',
+      vendorId: 0,
+      deviceId: 0,
+      subsysId: 0,
+      revision: 0,
+      vramMB: null,
+      sharedMB: 16384,
+      driverVersion: null,
+      vendorDriverVersion: null,
+      driverDate: null,
+      biosVersion: null,
+      memoryType: null,
+    },
+  ],
+  smbiosVersion: null,
+};
+
+/** macOS as the Mac's providers report it: its name, version and build, and when it started. */
+export const sampleMacSystem: SystemInfo = {
+  ...sampleSystem,
+  os: { name: 'macOS', edition: null, displayVersion: '15.2', build: '24C101', installDate: null, architecture: 'aarch64' },
+  security: {
+    uefi: null,
+    secureBoot: null,
+    tpmPresent: null,
+    tpmVersion: null,
+    virtualizationEnabled: null,
+    hypervisorPresent: null,
+    bitlockerSystemDrive: null,
+  },
+  processes: { processes: 0, threads: 0, handles: 0 },
+  startupApps: [],
+  powerEvents: [],
+  elevated: null,
+};

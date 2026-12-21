@@ -13,6 +13,7 @@
   import { tabOf, type RemoteTab } from '../settings-map';
   import { fmtDate, fmtDateTime } from '../format';
   import { moreLabel, preview } from '../listing';
+  import { isMac } from '../platform';
   import {
     cancelRelayPairing,
     cancelRemotePairing,
@@ -287,13 +288,18 @@
   }
 
   // The tabs: Screen and Wake while reach from anywhere is on, Activity once phones did something.
+  // A Mac (3.1) has no screen session or wheel: they need Windows' capture and controller driver.
   const tabs = $derived<Array<{ id: RemoteTab; label: string }>>([
     { id: 'phones', label: 'Phones' },
     { id: 'network', label: 'This network' },
     ...(relayOn
       ? [
-          { id: 'screen' as const, label: 'Screen' },
-          { id: 'wheel' as const, label: 'Wheel' },
+          ...(isMac
+            ? []
+            : [
+                { id: 'screen' as const, label: 'Screen' },
+                { id: 'wheel' as const, label: 'Wheel' },
+              ]),
           { id: 'wake' as const, label: 'Wake' },
         ]
       : []),

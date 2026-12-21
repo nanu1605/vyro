@@ -4,6 +4,7 @@
 
 import type { Edition, RemoteStatus } from './types';
 import type { UpdateStatus } from './ipc';
+import { isMac } from './platform';
 
 export type GroupId = 'appearance' | 'gaming' | 'remote' | 'general' | 'updates' | 'pro';
 
@@ -18,7 +19,7 @@ export interface Group {
   width: number;
 }
 
-export const GROUPS: readonly Group[] = [
+const ALL_GROUPS: readonly Group[] = [
   { id: 'appearance', title: 'Appearance', blurb: 'Theme, accent and glass', parts: ['appearance'], width: 40 },
   { id: 'gaming', title: 'Gaming and overlay', blurb: 'Profiles, frame rates and the overlay', parts: ['profile', 'gaming', 'overlay'], width: 56 },
   { id: 'remote', title: 'Phone and remote', blurb: 'The phone app and this network', parts: ['remote'], width: 48 },
@@ -42,7 +43,18 @@ export const PART_TITLES: Readonly<Record<string, string>> = {
   pro: 'Clokrix Pro',
 };
 
-export const group = (id: GroupId): Group => GROUPS.find((g) => g.id === id)!;
+/** Remote's tabs a Mac has no part in (3.1): the screen and microphone, and the wheel. */
+export const WINDOWS_ONLY_TABS: readonly RemoteTab[] = ['screen', 'wheel'];
+
+/** The groups this computer has. A Mac has no game profiles, frame rates or overlay, and no
+ * sensor service; it has a menu bar and starts at login. */
+export const GROUPS: readonly Group[] = isMac
+  ? ALL_GROUPS.filter((g) => g.id !== 'gaming').map((g) =>
+      g.id === 'general' ? { ...g, blurb: 'Menu bar, start at login, °C or °F', parts: g.parts.filter((p) => p !== 'service') } : g,
+    )
+  : ALL_GROUPS;
+
+export const group = (id: GroupId): Group => GROUPS.find((g) => g.id === id) ?? ALL_GROUPS.find((g) => g.id === id)!;
 const groupOfPart = (part: string): Group | undefined => GROUPS.find((g) => g.parts.includes(part));
 
 /** Remote's tabs (its window). */
@@ -61,7 +73,7 @@ export interface Setting {
 }
 
 /** Every setting, in the order the windows show them. */
-export const SETTINGS: readonly Setting[] = [
+const ALL_SETTINGS: readonly Setting[] = [
   { id: 'set-theme', label: 'Theme', part: 'appearance', keys: 'dark light auto system mode colours look night day' },
   { id: 'set-accent', label: 'Accent colour', part: 'appearance', keys: 'color custom wheel circle violet cyan blue magenta green highlight' },
   { id: 'set-accent-from', label: 'The accent follows', part: 'appearance', keys: 'windows accent behind video background automatic sync wallpaper' },
@@ -107,6 +119,11 @@ export const SETTINGS: readonly Setting[] = [
   { id: 'set-whats-new', label: 'What’s new', part: 'updates', keys: 'release notes changelog version' },
   { id: 'set-pro', label: 'Clokrix Pro', part: 'pro', keys: 'licence license key buy purchase activate trial free move' },
 ];
+
+/** The settings this computer has: on a Mac, those of the groups and Remote tabs it has. */
+export const SETTINGS: readonly Setting[] = isMac
+  ? ALL_SETTINGS.filter((s) => GROUPS.some((g) => g.parts.includes(s.part)) && !(s.tab && WINDOWS_ONLY_TABS.includes(s.tab)))
+  : ALL_SETTINGS;
 
 /** Where a section or a setting is: its group, and what in the window to land on (none: the top). */
 export interface Place {

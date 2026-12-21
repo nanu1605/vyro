@@ -1,5 +1,9 @@
 // Release builds are GUI-only on Windows (no console window).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// On a Mac (3.1) much of the app is Windows' only (the lighting, the wheel, GPU tuning, Windows
+// settings, the sensor service): what only those parts use is left unused there, not removed.
+// Windows builds keep every unused-code lint.
+#![cfg_attr(not(windows), allow(dead_code, unused_mut, unused_variables, unused_imports))]
 
 mod accent;
 mod bench;

@@ -13,7 +13,6 @@ use tauri::{AppHandle, Manager};
 /// `%LOCALAPPDATA%` (settings, layouts, widgets, alert rules, paired devices, logs), "Start with
 /// Windows" and Vyro's notification registration. What happened, for the log.
 pub fn before_start(identifier: &str) -> Vec<String> {
-    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut notes = Vec::new();
     #[cfg(windows)]
     {

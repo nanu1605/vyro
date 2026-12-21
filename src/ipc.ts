@@ -8,6 +8,7 @@ import { DEFAULT_GAMES, effectiveFor } from './games';
 import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, type OverlaySettings } from './overlay';
 import { savedLook, type AccentChoice, type AccentFrom, type GlassKind, type OpenOn, type ThemeChoice } from './themes';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
+import { isMac } from './platform';
 import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -646,7 +647,8 @@ export async function resetSensorStats(): Promise<void> {
 
 export async function getHardwareId(): Promise<HardwareId> {
   if (!inTauri) {
-    const { sampleHardware, sampleLaptop } = await import('./sample');
+    const { sampleHardware, sampleLaptop, sampleMac } = await import('./sample');
+    if (isMac) return sampleMac;
     let form: string | null = null;
     try {
       form = localStorage.getItem('clokrix.sim.form');
@@ -660,7 +662,8 @@ export async function getHardwareId(): Promise<HardwareId> {
 
 export async function getSystemInfo(): Promise<SystemInfo> {
   if (!inTauri) {
-    const { sampleSystem } = await import('./sample');
+    const { sampleSystem: windows, sampleMacSystem } = await import('./sample');
+    const sampleSystem = isMac ? sampleMacSystem : windows;
     const now = Math.floor(Date.now() / 1000);
     return { ...sampleSystem, uptimeSecs: sampleSystem.bootTime == null ? null : now - sampleSystem.bootTime };
   }

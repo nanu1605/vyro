@@ -2,6 +2,7 @@
 // headless browser tests. The desktop app always uses the real pipeline (the Rust SimProvider
 // on non-Windows hosts).
 
+import { isMac } from './platform';
 import { simGame } from './sim-game';
 import type { GpuSnapshot, HealthReport, SensorSnapshot, Status, SubsystemHealth } from './types';
 
@@ -234,8 +235,59 @@ export function nextSnapshot(st: SimState, ts: number, pollHz: number, rand: () 
     { name: 'clokrix.exe', count: 1, cpuPct: s.app.cpuPct * 0.1, ramMB: s.app.ramMB - 84 },
   ];
   s.game = simGame(ts, st.gpu, rand);
+  if (isMac) macify(s, st, rand);
   s.health = simHealth(s);
   return s;
+}
+
+/** The preview as a Mac (3.1, `?mac`): a constructed MacBook Pro with an M2, its readings as a
+ * Mac gives them. No board sensors, voltages or memory sticks, no game frame rates, one fan read
+ * only, the GPU built in, the startup disk and the Wi-Fi's en0. */
+function macify(s: SensorSnapshot, st: SimState, rand: () => number): void {
+  const cpuW = 0.6 + st.cpu * 0.18;
+  const gpuW = 0.1 + st.gpu * 0.12;
+  s.cpu = {
+    ...s.cpu,
+    mhzEffective: null, multiplier: null, bclkMhz: null, mhzBase: null, mhzBoost: 3490,
+    mhzPerCore: s.cpu.usagePerCore.map((_, i) => (i < 4 ? 1000 + st.cpu * 14 : 1500 + st.cpu * 20)),
+    tempPerCore: [], tempCcd: [], powerPkgW: cpuW, powerCoreW: null, powerPerCoreW: [], powerSocW: null,
+    voltagePkg: null, voltageCore: null, vidCore: null,
+    throttleThermal: null, throttlePowerLimit: null, throttleCurrentLimit: null,
+  };
+  s.cpu.mhzCurrent = Math.max(...s.cpu.mhzPerCore);
+  const g = s.gpu[0]!;
+  s.gpu = [{
+    ...g, name: 'Apple M2', vendor: 'Apple', integrated: true,
+    engine: { graphics3d: null, decode: null, encode: null, compute: null, copy: null, tensor: null, raytrace: null },
+    mhzCore: 444 + st.gpu * 9.5, mhzMem: null, tempHotspot: null, tempMem: null,
+    vramUsedMB: 600 + st.gpu * 30, vramTotalMB: null, powerW: gpuW, powerLimitW: null, voltageV: null,
+    fanPct: null, fanRpm: null, pcieGen: null, pcieWidth: null,
+    throttleThermal: null, throttlePowerLimit: null, throttleReasons: [],
+  }];
+  s.memory = { ...s.memory, dimms: [], channels: null, timings: null, pagedPoolMB: null, nonPagedPoolMB: null, standbyMB: null, modifiedMB: null };
+  const used = 233_000 + st.mem * 0.5;
+  s.storage = [{
+    ...s.storage[0]!, id: 'disk0', model: 'Startup disk', volumes: '/', health: 'unknown', type: 'other',
+    tempC: null, healthPct: null, capacityMB: 476_000, usedMB: used, freeMB: 476_000 - used,
+    totalReadGB: null, totalWriteGB: null, powerOnHours: null, powerCycles: null,
+    nvmePctUsed: null, nvmeAvailableSparePct: null, nvmeCriticalWarning: null,
+  }];
+  s.fans = [{
+    name: 'Fan 1', rpm: st.cpuTemp < 60 ? 0 : 1200 + (st.cpuTemp - 60) * 90, pct: null, pwm: null,
+    minRpm: 1200, maxRpm: 5800, kind: 'fan', status: 'ok',
+  }];
+  s.board = { tempSystem: null, tempChipset: null, tempVrm: null, tempVrmMos: null, tempPch: null, tempSocket: null, tempPcie: null, tempM2: null };
+  s.voltages = [];
+  s.power = { estTotalW: cpuW + gpuW + 3.5 + rand() * 0.4, cpuW, gpuW, ramW: null, storageW: null };
+  const wifi = s.network[1]!;
+  s.network = [{ ...wifi, id: 'en0', adapter: 'en0', primary: true, downMbps: s.network[0]!.downMbps, pingMs: s.ping.rttMs, packetLossPct: s.ping.lossPct, wifiSignalPct: null, wifiRssiDbm: null, wifiChannel: null, wifiBand: null }];
+  s.processes = s.processes.map((p) => ({ ...p, name: p.name.replace(/\.exe$/i, ''), gpuPct: null }));
+  s.app.parts = [
+    { name: 'Clokrix', count: 1, cpuPct: s.app.cpuPct ?? 0, ramMB: (s.app.ramMB ?? 0) * 0.6 },
+    { name: 'WebKit WebContent', count: 1, cpuPct: 0, ramMB: (s.app.ramMB ?? 0) * 0.4 },
+  ];
+  s.app.gpuPct = null;
+  s.game = null;
 }
 
 /** A small subset of the engine's health rules (`clokrix_core::health`), for the browser preview. */
