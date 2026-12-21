@@ -96,6 +96,8 @@ About an hour. For each step, note what you see, especially anything that differ
 3. A Windows key there is refused, saying it is for a PC; the Mac key on your PC is refused,
    saying it is for a Mac.
 4. **Free this Mac**: Pro off; the key can be entered again.
+5. **Buy Pro** (3.1.2): the checkout opens in your browser at the Mac's price. Close it without
+   paying: nothing is charged, and Buy Pro opens it again.
 
 ## 8. After the release
 

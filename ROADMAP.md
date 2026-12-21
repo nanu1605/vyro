@@ -7642,6 +7642,10 @@ The settings follow as 3.2.
   - CI's Mac job prints GitHub's Mac's displays, startup volume and disk, ports, addresses, route,
     DNS and Wi-Fi.
   - On a Mac, a core test checks the lists hold the startup volume and nothing from the preview.
+- [x] **Buy Pro on a Mac** (found while wiring 3.2's System Settings pages): `open_in_browser`
+      only logged the address on any build but Windows', so on a Mac Buy Pro opened no checkout.
+      It now runs macOS's own `/usr/bin/open`, for an HTTPS page or a System Settings page only
+      (`edition::openable`, tested).
 - [x] **Records:**
   - 3.1.2's note, also copied to the website's notes.
   - The version, 3.1.2; README's status.
