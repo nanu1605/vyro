@@ -26,7 +26,8 @@ pub struct Disk {
     pub internal: Option<bool>,
     pub removable: bool,
     pub ejectable: bool,
-    /// Physical, or Virtual (an APFS container's synthesised disk).
+    /// `false` for a Virtual disk (an APFS container's synthesised one); `true` for any other
+    /// kind macOS names (Physical, or Unknown as a virtual Mac's own disk can be).
     pub physical: Option<bool>,
     pub size: Option<u64>,
     /// The partitions an APFS container lives on (`disk0s2`).
@@ -78,7 +79,7 @@ pub fn parse_info(xml: &[u8]) -> Option<Disk> {
             .or_else(|| flag(d, "Removable"))
             .unwrap_or(false),
         ejectable: flag(d, "Ejectable").unwrap_or(false),
-        physical: text(d, "VirtualOrPhysical").map(|v| v == "Physical"),
+        physical: text(d, "VirtualOrPhysical").map(|v| v != "Virtual"),
         size: number(d, "Size").or_else(|| number(d, "TotalSize")),
         stores,
         device,
@@ -224,6 +225,10 @@ mod tests {
         assert_eq!(d.internal, Some(true));
         assert_eq!(d.size, Some(500_277_790_720));
         assert_eq!(physical_of(&d), None);
+
+        // A virtual Mac's disk (GitHub's) may say Unknown: still the disk, not a container.
+        let unknown = INTERNAL.replace(">Physical<", ">Unknown<");
+        assert_eq!(parse_info(unknown.as_bytes()).unwrap().physical, Some(true));
     }
 
     #[test]

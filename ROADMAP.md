@@ -7647,6 +7647,19 @@ The settings follow as 3.2.
   - The version, 3.1.2; README's status.
   - `docs/field-check-3.1.md`: Storage, Network and Displays against Disk Utility and System
     Settings.
+- [x] **CI on d3dbbb6** (run 50828962446): every job green.
+  - The Mac job was first cancelled before any step ran: GitHub gave it no runner ("not acquired
+    by Runner of type hosted even after multiple attempts", with a notice of macOS capacity). Its
+    one re-run (job 156886250794) passed: clippy for Apple silicon, the core's Mac test that the
+    lists are the Mac's own, the app's build.
+  - What GitHub's Mac showed:
+    - one display, 1024 × 768 at 60 Hz with 12 modes, no EDID vendor;
+    - the startup volume "Macintosh HD" (APFS, SMART Not Supported), on `disk0s2`;
+    - ports Ethernet (`en0`) and a second Ethernet adapter;
+    - the router 192.168.64.1, also its DNS; no Wi-Fi.
+  - Its disk was missing ("its disk: None"): a whole disk counted only when `diskutil` called it
+    Physical. Now any but Virtual (an APFS container's) counts, tested with Unknown, and the live
+    test prints what `diskutil` says of `disk0`.
 
 ## Risks
 

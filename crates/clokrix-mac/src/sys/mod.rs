@@ -141,6 +141,11 @@ mod live {
         let (startup, disk) = disks::volume_and_disk("/").expect("diskutil on the startup volume");
         println!("startup volume: {startup:?}");
         println!("its disk: {disk:?}");
+        for s in &startup.stores {
+            if let Some(w) = crate::disks::whole_of(s) {
+                println!("{w}: {:?}", disks::info(&w));
+            }
+        }
         assert_eq!(startup.mount.as_deref(), Some("/"));
         println!("hardware ports: {:?}", netinfo::ports());
         println!("addresses: {:?}", netinfo::addresses());
