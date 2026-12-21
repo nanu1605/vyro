@@ -300,3 +300,30 @@ fn volumes_as_drives() {
         ("disk1", "Backup")
     );
 }
+
+#[test]
+fn a_macbook_battery_for_the_card() {
+    let b = clokrix_mac::battery::Battery {
+        charge_pct: 76.0,
+        cycles: Some(212),
+        design_mah: Some(5600),
+        full_mah: Some(5120),
+        now_mah: Some(3890),
+        voltage_mv: Some(12_400),
+        current_ma: Some(-1_250),
+        temp_c: Some(30.1),
+        charging: false,
+        plugged_in: false,
+        fully_charged: false,
+        minutes_left: Some(214),
+    };
+    let h = battery_health(&b);
+    assert!(h.mah && !h.relative);
+    assert_eq!(
+        (h.designed, h.full, h.now, h.cycles),
+        (Some(5600), Some(5120), Some(3890), Some(212))
+    );
+    assert_eq!(h.rate, Some(-15_500));
+    assert_eq!(h.minutes, Some(214));
+    assert!((h.health.unwrap_or_default() - 91.43).abs() < 0.01);
+}

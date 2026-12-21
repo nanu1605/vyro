@@ -132,6 +132,7 @@ fn read(path: &str) -> Option<BatteryHealth> {
         full,
         now,
         relative: info.Capabilities & RELATIVE != 0,
+        mah: false,
         health: health(designed, full),
         cycles: (info.CycleCount != 0).then_some(info.CycleCount),
         rate,

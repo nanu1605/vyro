@@ -6,7 +6,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -99,7 +99,7 @@ fn run(app: &AppHandle) {
             continue;
         }
         let picture = w.hwnd().ok().and_then(|h| behind.picture(h.0 as isize));
-        if let Some(told) = follower.see(picture, Instant::now()) {
+        if let Some(told) = follower.see(picture, std::time::Instant::now()) {
             if let Err(e) = app.emit(BEHIND_EVENT, told) {
                 log::debug!("emit {BEHIND_EVENT}: {e}");
             }

@@ -1,7 +1,8 @@
 //! Battery health: how much of its first capacity the battery still holds, its charge cycles,
 //! the rate it charges or drains at, and the time left; from the battery driver's own figures
-//! (`IOCTL_BATTERY_QUERY_INFORMATION` and `_STATUS`, documented). The capacity is kept once a
-//! week in the history database, so its fall shows over months.
+//! (`IOCTL_BATTERY_QUERY_INFORMATION` and `_STATUS`, documented), or on a Mac (3.1) from its
+//! `AppleSmartBattery` entry. The capacity is kept once a week in the history database, so its
+//! fall shows over months.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -20,6 +21,9 @@ pub struct BatteryHealth {
     pub now: Option<u32>,
     /// The driver gives capacities as relative units, not mWh.
     pub relative: bool,
+    /// Capacities in mAh, as a Mac gives them (3.1), not mWh.
+    #[serde(default)]
+    pub mah: bool,
     /// What it still holds of its first capacity, in %.
     pub health: Option<f64>,
     pub cycles: Option<u32>,
@@ -29,6 +33,16 @@ pub struct BatteryHealth {
     pub charging: bool,
     /// Minutes until empty (draining) or full (charging).
     pub minutes: Option<u32>,
+}
+
+/// This PC's batteries: Windows' battery driver, or a Mac's (3.1); none elsewhere.
+pub fn batteries() -> Vec<BatteryHealth> {
+    #[cfg(windows)]
+    return super::win::battery::batteries();
+    #[cfg(target_os = "macos")]
+    return crate::mac::batteries();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Vec::new()
 }
 
 /// A week's reading of the capacity, as kept.

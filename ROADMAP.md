@@ -7327,10 +7327,17 @@ phone wheel, the lighting, and Windows settings.
       model (`hw.model`) and the GPU with its cores; macOS's version and build, and when it
       started. **Pro's id for a Mac** is its hardware's own (`IOPlatformUUID`), hashed as
       Windows' is before anything is sent.
-- [ ] Battery health on a Mac (the 3.0 card), the GPU benchmark through Metal.
+- [x] **Battery health on a Mac**: 3.0's Battery card and its weekly capacity, from the
+      `AppleSmartBattery` entry, in mAh as macOS gives them (a new `mah` flag, so the card says
+      mAh, not Wh); the card's test on Linux. One `control::battery::batteries()` for both.
+- [ ] The GPU benchmark through Metal.
 
 ### Step 2: the app on the Mac
 
+- [x] **It compiles on a Mac** (CI's first Mac builds): see-through windows take Tauri's private
+      macOS API, turned on for the Mac only (`src-tauri/Cargo.toml`: tauri-build checks only the
+      main dependency against the config, so no `macOSPrivateApi` there); three `mut`s and an
+      import that only Windows used.
 - [ ] Vibrancy, the menu bar, start at login, macOS's accent colour, the accent from the window
       behind (ScreenCaptureKit), the Windows-only views hidden, the sweep as a Mac.
 

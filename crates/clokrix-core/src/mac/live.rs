@@ -291,3 +291,13 @@ pub fn system(info: &mut crate::info::SystemInfo) {
     info.os.build = host::sysctl_text("kern.osversion");
     info.boot_time = host::boot_time();
 }
+
+/// The MacBook's battery for the Battery card; none on a Mac without one.
+pub fn batteries() -> Vec<BatteryHealth> {
+    iokit::services("AppleSmartBattery")
+        .iter()
+        .filter_map(|e| e.props())
+        .filter_map(|p| clokrix_mac::battery::from_props(&p))
+        .map(|b| battery_health(&b))
+        .collect()
+}

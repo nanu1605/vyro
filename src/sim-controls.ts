@@ -122,6 +122,7 @@ function battery(): BatteryHealth {
     full: 48_450,
     now: 31_200,
     relative: false,
+    mah: false,
     health: 85,
     cycles: 412,
     rate: -11_800,

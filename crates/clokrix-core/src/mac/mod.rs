@@ -18,6 +18,7 @@ use clokrix_mac::os::{Iface, Proc, Volume};
 use clokrix_mac::perf::{load_and_clock, watts, Channel};
 use clokrix_mac::smc::{plausible_temp, temp_kind, TempKind};
 
+use crate::control::battery::BatteryHealth;
 use crate::registry::{Group, Registry, SensorDesc, SensorKey, Source, Unit};
 use crate::snapshot::{
     FanSnapshot, GpuSnapshot, NetKind, NetworkSnapshot, ProcessSnapshot, SensorSnapshot, Status,
@@ -27,7 +28,7 @@ use crate::snapshot::{
 #[cfg(target_os = "macos")]
 mod live;
 #[cfg(target_os = "macos")]
-pub use live::{hardware, providers, system};
+pub use live::{batteries, hardware, providers, system};
 
 const MB: f64 = 1024.0 * 1024.0;
 
@@ -504,6 +505,26 @@ pub fn apply_volumes(volumes: &[Volume], snap: &mut SensorSnapshot) {
             }
         })
         .collect();
+}
+
+/// A MacBook's battery as the Battery card shows it: capacities in mAh.
+pub fn battery_health(b: &clokrix_mac::battery::Battery) -> BatteryHealth {
+    BatteryHealth {
+        name: Some("Built-in battery".into()),
+        maker: None,
+        chemistry: None,
+        designed: b.design_mah,
+        full: b.full_mah,
+        now: b.now_mah,
+        relative: false,
+        mah: true,
+        health: b.health_pct(),
+        cycles: b.cycles,
+        rate: b.watts().map(|w| (w * 1000.0).round() as i32),
+        plugged: b.plugged_in,
+        charging: b.charging,
+        minutes: b.minutes_left,
+    }
 }
 
 #[cfg(test)]

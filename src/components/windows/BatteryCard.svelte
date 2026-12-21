@@ -21,7 +21,8 @@
       .catch(() => {});
   });
 
-  const wh = (b: BatteryHealth, v: number | null) => (v == null ? '—' : b.relative ? `${v}` : `${(v / 1000).toFixed(1)} Wh`);
+  const wh = (b: BatteryHealth, v: number | null) =>
+    v == null ? '—' : b.relative ? `${v}` : b.mah ? `${v.toLocaleString()} mAh` : `${(v / 1000).toFixed(1)} Wh`;
   const time = (m: number | null) => (m == null ? null : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
   function verdict(h: number | null): string {
     if (h == null) return 'Its driver gives no capacities';

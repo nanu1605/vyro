@@ -24,6 +24,12 @@ clokrix-core = { path = "../crates/clokrix-core" }
 [lints]
 workspace = true
 
+# A Mac (3.1): see-through windows (the glass, widgets, the overlay) need Tauri's private macOS
+# API. Turned on here, for the Mac only; tauri-build checks only the dependency above against
+# tauri.conf.json, so the config needs no `macOSPrivateApi`.
+[target."cfg(target_os = \"macos\")".dependencies]
+tauri = { version = "2.11.6", features = ["macos-private-api"] }
+
 # Trimming and suspending WebView2 while the window is hidden (same versions wry uses).
 [target."cfg(windows)".dependencies]
 webview2-com = "0.38"

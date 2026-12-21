@@ -345,7 +345,8 @@ mod state {
         Ok(Vec::new())
     }
     pub fn batteries() -> Result<Vec<BatteryHealth>, ControlError> {
-        Ok(Vec::new())
+        // A Mac's battery (3.1); none elsewhere.
+        Ok(clokrix_core::control::battery::batteries())
     }
     pub fn restarts() -> Result<Vec<Restart>, ControlError> {
         Ok(Vec::new())

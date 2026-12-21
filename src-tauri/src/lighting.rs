@@ -1063,6 +1063,7 @@ fn run(app: &AppHandle) {
         }
 
         // The screen: looked at only while a device takes its colour, or the view shows it.
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut thumb: Option<Thumb> = None;
         let mut held: Option<String> = None;
         let wanted = !direct.is_empty()

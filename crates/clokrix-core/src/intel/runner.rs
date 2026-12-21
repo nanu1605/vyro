@@ -371,7 +371,7 @@ impl Intel {
     /// Keeps the battery's capacity once a week (3.0), on a PC that has one; a PC without one
     /// is looked at again an hour later at most.
     fn keep_capacity(&self, now: i64) {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         {
             use std::sync::atomic::{AtomicI64, Ordering};
             static TRIED: AtomicI64 = AtomicI64::new(i64::MIN / 2);
@@ -385,7 +385,7 @@ impl Intel {
             if !crate::control::battery::due(lock(history).last_capacity_ts().ok().flatten(), now) {
                 return;
             }
-            let Some(b) = crate::control::win::battery::batteries().into_iter().next() else {
+            let Some(b) = crate::control::battery::batteries().into_iter().next() else {
                 return;
             };
             if let (Some(designed), Some(full)) = (b.designed, b.full) {
@@ -400,7 +400,7 @@ impl Intel {
                 }
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = now;
     }
 

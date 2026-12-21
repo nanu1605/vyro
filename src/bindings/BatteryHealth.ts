@@ -14,6 +14,10 @@ designed: number | null, full: number | null, now: number | null,
  */
 relative: boolean, 
 /**
+ * Capacities in mAh, as a Mac gives them (3.1), not mWh.
+ */
+mah: boolean, 
+/**
  * What it still holds of its first capacity, in %.
  */
 health: number | null, cycles: number | null, 
