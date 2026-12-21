@@ -14,7 +14,8 @@
   import Smartphone from '@lucide/svelte/icons/smartphone';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Sunrise from '@lucide/svelte/icons/sunrise';
-  import { compareVersions, NOTES, notesSince, shortVersion, type NoteIcon } from '../whatsnew';
+  import { compareVersions, notesFor, notesSince, shortVersion, type NoteIcon } from '../whatsnew';
+  import { isMac } from '../platform';
 
   interface Props {
     /** This Clokrix's version ('' when not known yet: the newest notes). */
@@ -44,8 +45,10 @@
     wheel: Car,
   };
 
-  const version = $derived(current || NOTES[0]?.version || '');
-  const releases = $derived(all ? NOTES.filter((r) => compareVersions(r.version, version) <= 0) : notesSince(from, version));
+  // A Mac's begin at 3.1, its first version.
+  const notes = notesFor(isMac);
+  const version = $derived(current || notes[0]?.version || '');
+  const releases = $derived(all ? notes.filter((r) => compareVersions(r.version, version) <= 0) : notesSince(from, version, notes));
   const first = $derived(releases[0]);
   const rest = $derived(releases.slice(1));
 

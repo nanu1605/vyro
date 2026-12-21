@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, NOTES, notesSince, phoneNotes, shortVersion, type Release } from './whatsnew';
+import { compareVersions, MAC_FIRST, NOTES, notesFor, notesSince, phoneNotes, shortVersion, type Release } from './whatsnew';
 
 const r = (version: string): Release => ({ version, items: [{ icon: 'sparkles', title: version, text: '' }] });
 const SAMPLE = [r('1.7.0'), r('1.6.0'), r('1.5.1'), r('1.5.0')];
@@ -39,6 +39,12 @@ describe('what’s new', () => {
     expect(notesSince(null, '1.6.0', SAMPLE).map((n) => n.version)).toEqual(['1.6.0', '1.5.1', '1.5.0']);
     // 1.7.0 over 1.4.1, as released: 1.5 and 1.6 came only within it.
     expect(notesSince(null, '1.7.0').map((n) => n.version)).toEqual(['1.7.0', '1.6.0', '1.5.0']);
+  });
+
+  it('shows a Mac only the versions a Mac had, from 3.1', () => {
+    const notes: Release[] = [{ version: '3.1.1', items: [] }, { version: MAC_FIRST, items: [] }, { version: '3.0.0', items: [] }];
+    expect(notesFor(true, notes).map((n) => n.version)).toEqual(['3.1.1', '3.1.0']);
+    expect(notesFor(false, notes)).toEqual(notes);
   });
 
   it('tells the phone only of what the open PC has', () => {

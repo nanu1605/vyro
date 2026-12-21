@@ -27,8 +27,27 @@ fn clock() -> LocalClock {
     }
 }
 
-#[cfg(not(windows))]
+/// A Mac's local time (3.1), or the UTC clock below if it can't be read.
+#[cfg(target_os = "macos")]
 fn clock() -> LocalClock {
+    match clokrix_core::mac::local_time() {
+        Some((weekday, hour, minute, second)) => LocalClock {
+            weekday,
+            hour,
+            minute,
+            second,
+        },
+        None => utc_clock(),
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn clock() -> LocalClock {
+    utc_clock()
+}
+
+#[cfg(not(windows))]
+fn utc_clock() -> LocalClock {
     let now = clokrix_core::unix_now();
     let day = now.div_euclid(86_400);
     let secs = now.rem_euclid(86_400);

@@ -522,9 +522,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show Clokrix", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Clokrix", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    // A Mac has no game overlay, fan control, GPU tuning or screen to share (3.1).
+    // A Mac has no profiles (its Settings has none), game overlay, fan control, GPU tuning or
+    // screen to share (3.1).
     let items: Vec<&dyn IsMenuItem<Wry>> = if cfg!(target_os = "macos") {
-        vec![&show, &profiles, &widgets, &sep, &quit]
+        vec![&show, &widgets, &sep, &quit]
     } else {
         vec![
             &show, &profiles, &overlay, &widgets, &fans, &gpu, &screen, &sep, &quit,

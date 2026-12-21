@@ -34,6 +34,10 @@ mod live {
         println!("memory: {:?}", crate::memory::summary(&pages, page, total));
         println!("swap: {:?}, booted {:?}", host::swap(), host::boot_time());
         println!("timebase: {:?}", host::timebase());
+        let local = host::local_time();
+        println!("local time (weekday from Monday 0, h, m, s): {local:?}");
+        assert!(local.is_some_and(|(d, h, m, s)| d < 7 && h < 24 && m < 60 && s < 61));
+        println!("accent: {:?}", appearance::accent_colour());
         let procs = procs::list(host::timebase());
         println!(
             "processes: {} ({} readable)",

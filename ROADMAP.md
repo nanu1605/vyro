@@ -7381,9 +7381,21 @@ phone wheel, the lighting, and Windows settings.
       launch agent needs no signed app, as `SMAppService` would.
 - [x] **The menu bar** (`tray.rs`): a template picture (`icons/menu-bar.png`, from the small
       icon's X and its offset copies, drawn by `scripts/icons.mjs`), which macOS tints; a click
-      opens the menu, as a Mac's menu bar works; no overlay, fans, GPU or screen items.
-- [ ] The accent from the window behind (ScreenCaptureKit), the sweep as a Mac, the tour's and
-      What's new's words on a Mac.
+      opens the menu, as a Mac's menu bar works; no profiles (a Mac's Settings has none),
+      overlay, fans, GPU or screen items.
+- [x] **The weekly report on a Mac's clock** (`report.rs`): off Windows it read UTC, so Monday
+      morning would have come at the wrong hour; a Mac reads its local time (`localtime_r`,
+      printed by CI's reading of its Mac).
+- [x] **The tour and What's new on a Mac**: the tour's glass card names macOS's accent, and its
+      second card says what Clokrix reads on a Mac and that it lives in the menu bar, in place of
+      what moved and Windows' settings; What's new lists the versions from 3.1, a Mac's first
+      (`notesFor`, tested).
+- [x] **The sweep as a Mac** (`scripts/a11y.mjs`, `?mac`): each of a Mac's views in both themes
+      at 1920, 1440 and 390 px, none of Windows' only, Settings' five windows (Remote without
+      Screen and Wheel, Startup without the sensor service), and the search finding each of a
+      Mac's settings by its Mac name and none a Mac leaves out: clean here. Fixed on the way:
+      the search's index lost "Start with Windows" once its name depended on the computer.
+- [ ] The accent from the window behind (ScreenCaptureKit).
 
 ### Step 3: Pro for Mac
 

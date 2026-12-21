@@ -27,6 +27,9 @@ use crate::snapshot::{
 
 #[cfg(target_os = "macos")]
 mod live;
+/// The local time (the weekly report's clock).
+#[cfg(target_os = "macos")]
+pub use clokrix_mac::sys::host::local_time;
 #[cfg(target_os = "macos")]
 pub use live::{batteries, hardware, providers, system};
 

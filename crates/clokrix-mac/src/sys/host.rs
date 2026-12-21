@@ -171,6 +171,23 @@ pub fn boot_time() -> Option<i64> {
     Some(t.tv_sec)
 }
 
+/// The local time now: weekday (Monday 0), hour, minute and second. None if it can't be read.
+pub fn local_time() -> Option<(u32, u32, u32, u32)> {
+    // SAFETY: `time` with no out-pointer returns the time; `localtime_r` fills the `tm` given.
+    let now = unsafe { libc::time(null_mut()) };
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&now, &mut tm) }.is_null() {
+        return None;
+    }
+    let n = |v: libc::c_int| u32::try_from(v).unwrap_or(0);
+    Some((
+        n((tm.tm_wday + 6) % 7),
+        n(tm.tm_hour),
+        n(tm.tm_min),
+        n(tm.tm_sec),
+    ))
+}
+
 /// Mach absolute time units in nanoseconds (125/3 on Apple silicon).
 pub fn timebase() -> (u32, u32) {
     let mut t = Timebase { numer: 0, denom: 0 };

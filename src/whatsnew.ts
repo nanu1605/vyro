@@ -729,6 +729,14 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** The first Clokrix for a Mac (3.1): the versions before were Windows' only. */
+export const MAC_FIRST = '3.1.0';
+
+/** The versions this computer's Clokrix had: from 3.1 on a Mac. */
+export function notesFor(mac: boolean, notes: Release[] = NOTES): Release[] {
+  return mac ? notes.filter((r) => compareVersions(r.version, MAC_FIRST) >= 0) : notes;
+}
+
 /** The notes to show after an update from `from` to `current`, newest first. `from` null: a
  * Clokrix before 1.5, which kept no version, so every version's notes up to `current` (they begin
  * at 1.5, and 1.5 and 1.6 were released only within 1.7). */

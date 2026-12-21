@@ -6,20 +6,42 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import Laptop from '@lucide/svelte/icons/laptop';
   import { refract } from '../glass';
+  import { isMac } from '../platform';
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const CARDS: Array<{ icon: Component; title: string; text: string[] }> = [
+  type Card = { icon: Component; title: string; text: string[] };
+  const GLASS: Card = {
+    icon: Sparkles,
+    title: 'A new look, made of glass',
+    text: [
+      'The apps behind Clokrix show through its window: choose how much, and Frosted or Clear, in Settings → Appearance.',
+      isMac
+        ? 'Pick any accent colour on the circle, or let it follow macOS’s accent, or the video playing behind the window.'
+        : 'Pick any accent colour on the circle, or let it follow Windows’ accent, or the video playing behind the window.',
+      isMac
+        ? 'The selection slides and stretches like glass: drag it, or use the arrow keys.'
+        : 'The selection slides and stretches like glass: drag it, or use the arrow keys as before.',
+    ],
+  };
+  // A Mac's Clokrix is new there (3.1): what it reads and where it lives, in place of what moved
+  // and Windows' settings.
+  const MAC: Card[] = [
+    GLASS,
     {
-      icon: Sparkles,
-      title: 'A new look, made of glass',
+      icon: Laptop,
+      title: 'Clokrix on a Mac',
       text: [
-        'The apps behind Clokrix show through its window: choose how much, and Frosted or Clear, in Settings → Appearance.',
-        'Pick any accent colour on the circle, or let it follow Windows’ accent, or the video playing behind the window.',
-        'The selection slides and stretches like glass: drag it, or use the arrow keys as before.',
+        'The chip’s load, clocks, temperatures and power, its fans where it has them, memory, storage and network, as macOS gives them, each with its history.',
+        'Battery health on a MacBook, the score and how to raise it in Insights, and a weekly report on Monday mornings.',
+        'Clokrix lives in the menu bar: close the window and it keeps reading. Settings → Start at login opens it there when you log in.',
       ],
     },
+  ];
+  const WINDOWS: Card[] = [
+    GLASS,
     {
       icon: LayoutGrid,
       title: 'What moved',
@@ -39,6 +61,7 @@
       ],
     },
   ];
+  const CARDS = isMac ? MAC : WINDOWS;
 
   let at = $state(0);
   let dialog = $state<HTMLDialogElement | null>(null);

@@ -20,6 +20,9 @@
 // lightest behind, and Appearance's slider, glass and theme choices. And
 // Settings as tiles (2.5): each tile's window, its "More" and "Advanced", Remote's tabs, and the
 // search finding every setting in the index (src/settings-map.ts) and opening its window on it.
+// Since 3.1 also: the page as a Mac (`?mac`), each of a Mac's views in both themes at each width
+// with none of Windows' only, Settings' windows, and its search finding a Mac's settings by a
+// Mac's names and none a Mac leaves out.
 // The phone app itself is swept by scripts/relay-e2e.mjs.
 // Runs against the browser preview
 // (sample data, two GPUs as on the owner's PC) of a finished build:
@@ -340,10 +343,13 @@ async function closeGroup(page) {
   await page.waitForFunction(() => !document.querySelector('dialog.section[open]'));
 }
 
-/** Every setting in Settings' index (src/settings-map.ts): its row's id, name and Remote's tab. */
-const SETTINGS_INDEX = [...readFileSync(new URL('../src/settings-map.ts', import.meta.url), 'utf8').matchAll(/\{ id: '(set-[^']+)', label: '([^']+)', part: '([^']+)'(?:, tab: '([^']+)')?/g)].map(
-  ([, id, label, part, tab]) => ({ id, label, part, tab }),
-);
+/** Every setting in Settings' index (src/settings-map.ts): its row's id, name (and a Mac's, where
+ * it differs, 3.1), and Remote's tab. */
+const SETTINGS_INDEX = [
+  ...readFileSync(new URL('../src/settings-map.ts', import.meta.url), 'utf8').matchAll(
+    /\{ id: '(set-[^']+)', label: (?:isMac \? '([^']+)' : )?'([^']+)', part: '([^']+)'(?:, tab: '([^']+)')?/g,
+  ),
+].map(([, id, mac, label, part, tab]) => ({ id, label, macLabel: mac ?? label, part, tab }));
 
 // --- The app: every tab, every theme, both widths. -------------------------------------------
 
@@ -1859,6 +1865,90 @@ async function waitForServer() {
   throw new Error('vite preview did not start');
 }
 
+// --- The page as a Mac (3.1): no Windows-only view, card or setting; the rest as clean. ----------
+
+const MAC_TABS = TABS.filter((t) => !['Cooling', 'GPU tuning', 'Gaming', 'Lighting'].includes(t)).map((t) => (t === 'My PC' ? 'My Mac' : t));
+/** What a Mac's Settings leaves out (src/settings-map.ts): the Gaming and overlay group, the sensor
+ * service, and Remote's Screen and Wheel. */
+const MAC_LEAVES_OUT = (s) => ['profile', 'gaming', 'overlay', 'service'].includes(s.part) || ['screen', 'wheel'].includes(s.tab);
+
+async function sweepMac(browser, theme, width) {
+  const { ctx, page } = await open(browser, `${BASE}/?mac`, { width, theme });
+  await page.goto(`${BASE}/?mac`);
+  await page.waitForTimeout(1200);
+  const at = (t) => `Mac · ${t} · ${theme} ${width}px`;
+  const names = await page.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.textContent?.trim() ?? ''));
+  for (const t of ['Cooling', 'GPU tuning', 'Gaming', 'Lighting', 'My PC']) {
+    checks++;
+    if (names.some((n) => n.startsWith(t))) problem(at('views'), `shows ${t}`);
+  }
+  for (const t of MAC_TABS) {
+    await tab(page, t);
+    await axe(page, at(t));
+    await noSidewaysScroll(page, at(t));
+    await cardsPacked(page, at(t));
+  }
+  // Settings: no Gaming and overlay tile; each window clean.
+  await tab(page, 'Settings');
+  const groups = await page.locator('#panel-settings [data-group]').evaluateAll((ts) => ts.map((t) => t.dataset.group));
+  checks++;
+  if (groups.includes('gaming') || groups.length !== 5) problem(at('Settings'), `tiles ${groups.join(', ')}`);
+  for (const id of groups) {
+    await openGroup(page, id);
+    await inWindow(page, at(`Settings · ${id}`), FIRST_PART[id]);
+    await axe(page, at(`Settings · ${id}`));
+    await noSidewaysScroll(page, at(`Settings · ${id}`));
+    if (id === 'remote') {
+      const tabs = await page.locator('dialog.section[open] [role="tab"]').evaluateAll((ts) => ts.map((t) => t.textContent?.trim() ?? ''));
+      checks++;
+      if (tabs.some((t) => /^(Screen|Wheel)/.test(t))) problem(at('Settings · remote'), `tabs ${tabs.join(', ')}`);
+    }
+    if (id === 'general') {
+      checks++;
+      if (await page.locator('dialog.section[open] #set-service').count()) problem(at('Settings · general'), 'shows the sensor service');
+    }
+    await closeGroup(page);
+  }
+  await ctx.close();
+}
+
+/** Settings' search as a Mac: each of its settings found by a Mac's name and opened ringed; none
+ * it leaves out found. */
+async function sweepMacSettings(browser) {
+  const { ctx, page } = await open(browser, `${BASE}/?mac`, { width: 1440, theme: 'dark' });
+  await page.goto(`${BASE}/?mac`);
+  await page.waitForTimeout(1200);
+  await tab(page, 'Settings');
+  // Reach from anywhere on, for Remote's Wake tab.
+  const remote = await openGroup(page, 'remote');
+  await remote.getByRole('button', { name: 'Turn on reach from anywhere…' }).click();
+  await remote.getByRole('button', { name: 'Turn on reach from anywhere', exact: true }).click();
+  await remote.getByRole('tab', { name: 'Wake' }).waitFor();
+  await closeGroup(page);
+  const box = page.getByRole('combobox', { name: 'Search settings' });
+  for (const s of SETTINGS_INDEX) {
+    const where = `Mac · Settings search · ${s.macLabel}`;
+    await box.fill(s.macLabel);
+    await page.waitForTimeout(150);
+    const option = page.locator('#settings-found [role="option"]').first();
+    const first = (await option.count()) ? await option.getAttribute('id') : null;
+    checks++;
+    if (MAC_LEAVES_OUT(s)) {
+      if (first === `found-${s.id}`) problem(where, 'found, though a Mac leaves it out');
+      continue;
+    }
+    if (first !== `found-${s.id}`) {
+      problem(where, `the first result is ${first}`);
+      continue;
+    }
+    await box.press('Enter');
+    await page.waitForTimeout(700);
+    await inWindow(page, where, s.id === 'set-pro' ? 'pro' : s.id);
+    await closeGroup(page);
+  }
+  await ctx.close();
+}
+
 const started = Date.now();
 try {
   await waitForServer();
@@ -1900,6 +1990,8 @@ try {
     await sweepViewScroll(browser);
     await sweepMotion(browser);
     await sweepGlass(browser);
+    for (const theme of THEMES) await Promise.all(WIDTHS.map((w) => sweepMac(browser, theme, w)));
+    await sweepMacSettings(browser);
   } finally {
     await browser.close();
   }
