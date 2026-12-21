@@ -7359,7 +7359,8 @@ phone wheel, the lighting, and Windows settings.
       both draw the same; a core test checks the Mac's sizes against Windows' and the scene it
       is given (on Linux too). On a Mac with a Metal GPU, a core test runs every workload as
       Windows' does on WARP; without one, the benchmark offers no GPU. Benchmark and the Mac
-      page now say the GPU is tested.
+      page now say the GPU is tested. On GitHub's Mac (CI run 50772536053), Metal found "Apple
+      Paravirtual device": FP32 2,462 GFLOPS, copy 46 GB/s, the hash checked and frames drawn.
 
 ### Step 2: the app on the Mac
 
