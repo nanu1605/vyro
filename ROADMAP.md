@@ -7654,6 +7654,26 @@ The settings follow as 3.2.
   - The version, 3.1.2; README's status.
   - `docs/field-check-3.1.md`: Storage, Network and Displays against Disk Utility and System
     Settings.
+- [x] **3.1.2 released** (2026-12-21), the owner asked "Release 3.1.2 now?": "Release 3.1.2
+      (Recommended)".
+  - `main` was fast-forwarded from 0508f3b to da518c2 (CI green on every job, run 50838107975).
+  - Release run 50843185957: both jobs green. The tag `v3.1.2` is on da518c2, published at
+    16:25 UTC.
+  - The release has six files:
+
+    | File | Bytes | SHA-256 |
+    |---|---|---|
+    | `Clokrix_3.1.2_x64_en-US.msi` | 20,389,888 | 5984c7954f56c21216ee81f9615e2363e6f907a3dbf23c4a807d0f16ea108fbc |
+    | `Clokrix_3.1.2_aarch64.dmg` | 6,400,111 | 9510613440d704a9d076b55078d3065828f7e461a937b13b213b32cb8c9d15e8 |
+    | `Clokrix_3.1.2_aarch64.app.tar.gz` | 6,507,110 | 4c6161747a9240d817d773c638691127e286d3c78c7fffeca2edd21d8e12ffd6 |
+
+    plus `latest.json`, `SHA256SUMS.txt` and `SHA256SUMS-mac.txt`.
+  - The Windows job found the website's `/download` giving this MSI and `/updates/latest.json`
+    offering 3.1.2.
+  - The Mac job signed the app ad hoc (`app.clokrix.monitor`) and found `/download/mac` giving this
+    disk image, with updates offering 3.1.2 to Macs.
+  - No key in either job's log.
+- [ ] **The website's notes** for 3.1.2: on the owner's go to deploy.
 - [x] **CI on d3dbbb6** (run 50828962446): every job green.
   - The Mac job was first cancelled before any step ran: GitHub gave it no runner ("not acquired
     by Runner of type hosted even after multiple attempts", with a notice of macOS capacity). Its
