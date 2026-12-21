@@ -69,9 +69,93 @@ mod win {
 #[cfg(windows)]
 pub use win::{carry_over, disable, enable, is_enabled};
 
+/// A Mac's (3.1): a launchd agent of the user's own, which macOS starts at login, the app hidden
+/// in the menu bar. Named by the app's identifier.
+pub const MAC_AGENT: &str = "app.clokrix.monitor";
+
+/// The agent's property list for `exe`, as launchd reads it.
+pub fn launch_agent(exe: &str) -> String {
+    let exe = exe
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{MAC_AGENT}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{exe}</string>
+    <string>{MINIMIZED_ARG}</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>
+"#
+    )
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::{launch_agent, MAC_AGENT};
+    use std::path::PathBuf;
+
+    fn path() -> Result<PathBuf, String> {
+        let home = std::env::var_os("HOME").ok_or("no home folder")?;
+        Ok(PathBuf::from(home)
+            .join("Library/LaunchAgents")
+            .join(format!("{MAC_AGENT}.plist")))
+    }
+
+    pub fn is_enabled() -> bool {
+        path().is_ok_and(|p| p.is_file())
+    }
+
+    pub fn enable() -> Result<(), String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let p = path()?;
+        if let Some(dir) = p.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&p, launch_agent(&exe.to_string_lossy())).map_err(|e| e.to_string())
+    }
+
+    pub fn disable() -> Result<(), String> {
+        match std::fs::remove_file(path()?) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Nothing to carry over: there was no Vyro for the Mac.
+    pub fn carry_over() -> Result<bool, String> {
+        Ok(false)
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub use mac::{carry_over, disable, enable, is_enabled};
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_macs_login_agent_starts_the_app_hidden() {
+        let p = launch_agent("/Applications/Clokrix & Co.app/Contents/MacOS/clokrix");
+        assert!(p.contains("<string>app.clokrix.monitor</string>"));
+        assert!(p.contains(
+            "<string>/Applications/Clokrix &amp; Co.app/Contents/MacOS/clokrix</string>"
+        ));
+        assert!(p.contains("<string>--minimized</string>"));
+        assert!(p.contains("<key>RunAtLoad</key>\n  <true/>"));
+    }
 
     #[test]
     fn starts_the_exe_quoted_and_minimized() {

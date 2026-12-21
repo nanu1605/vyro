@@ -1,6 +1,7 @@
 //! The calls into macOS (3.1). Each reads and turns what macOS gives into the crate's plain
 //! types; none writes, and none needs administrator rights.
 
+pub mod appearance;
 mod cf;
 pub mod host;
 pub mod iokit;

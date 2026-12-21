@@ -7365,8 +7365,25 @@ phone wheel, the lighting, and Windows settings.
       shortened run on GitHub's Mac) had no reading for its power, so "CPU points per watt"
       was missing. A pass that ends between readings now counts the next one, and the last
       after the work ends; the test as it was.
-- [ ] Vibrancy, the menu bar, start at login, macOS's accent colour, the accent from the window
-      behind (ScreenCaptureKit), the Windows-only views hidden, the sweep as a Mac.
+- [x] **Pro's tests on a Mac** (CI run 50744612153 on 679d4e1: three edition tests failed on
+      GitHub's Mac): they verified a Windows activation, which a Mac now refuses. They take this
+      computer's: a constructed Mac activation, signed with WebCrypto as the checkout signs one,
+      beside the Windows one, and each is checked refused on the other computer.
+- [x] **The window's glass on a Mac** (`src-tauri/src/look.rs`): Frosted is macOS's own vibrancy
+      (the window background's material, kept on while Clokrix is behind another app); Clear
+      none; the slider as on Windows. Every Mac on macOS 14 has it, so no build check.
+- [x] **macOS's accent colour** (`clokrix-mac`'s `sys/appearance.rs`: `NSColor`'s
+      `controlAccentColor` in sRGB) where Windows' is read, named "macOS" and "macOS accent" in
+      Settings.
+- [x] **Start at login** (`autostart.rs`): a launch agent in `~/Library/LaunchAgents`
+      (`app.clokrix.monitor.plist`) starting the app hidden, as Windows' Run entry does (tested
+      on Linux); "Start at login" and "Opens in the menu bar when you log in." in Settings. A
+      launch agent needs no signed app, as `SMAppService` would.
+- [x] **The menu bar** (`tray.rs`): a template picture (`icons/menu-bar.png`, from the small
+      icon's X and its offset copies, drawn by `scripts/icons.mjs`), which macOS tints; a click
+      opens the menu, as a Mac's menu bar works; no overlay, fans, GPU or screen items.
+- [ ] The accent from the window behind (ScreenCaptureKit), the sweep as a Mac, the tour's and
+      What's new's words on a Mac.
 
 ### Step 3: Pro for Mac
 

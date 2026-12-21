@@ -522,16 +522,21 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show Clokrix", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Clokrix", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(
-        app,
-        &[
+    // A Mac has no game overlay, fan control, GPU tuning or screen to share (3.1).
+    let items: Vec<&dyn IsMenuItem<Wry>> = if cfg!(target_os = "macos") {
+        vec![&show, &profiles, &widgets, &sep, &quit]
+    } else {
+        vec![
             &show, &profiles, &overlay, &widgets, &fans, &gpu, &screen, &sep, &quit,
-        ],
-    )?;
+        ]
+    };
+    let menu = Menu::with_items(app, &items)?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Clokrix")
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        // A click opens the window, and the other button the menu; on a Mac, as its menu bar
+        // works, a click opens the menu, whose first item is the window (3.1).
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, e| match e.id.as_ref() {
             "show" => show_main(app),
             "quit" => app.exit(0),
@@ -574,6 +579,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, e| {
+            if cfg!(target_os = "macos") {
+                return;
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -583,6 +591,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 show_main(tray.app_handle());
             }
         });
+    // The Mac's menu bar takes a template picture, which macOS tints to suit it (3.1).
+    #[cfg(target_os = "macos")]
+    {
+        tray = tray
+            .icon(tauri::include_image!("icons/menu-bar.png"))
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }

@@ -182,6 +182,24 @@ pub fn see_through(build: u32, transparency: bool) -> bool {
     build >= ACRYLIC_BUILD && transparency
 }
 
+/// The window can be see-through here: Windows from build 22523, or a Mac (3.1), whose own
+/// vibrancy is the Frosted glass.
+fn can_see_through() -> bool {
+    cfg!(target_os = "macos") || windows_build() >= ACRYLIC_BUILD
+}
+
+/// Frosted glass: Windows' Acrylic, or a Mac's vibrancy blending what is behind the window, kept
+/// on while the window is not the front one (macOS dims it otherwise).
+fn frost() -> tauri::utils::config::WindowEffectsConfig {
+    #[cfg(target_os = "macos")]
+    return EffectsBuilder::new()
+        .effect(Effect::UnderWindowBackground)
+        .state(tauri::window::EffectState::Active)
+        .build();
+    #[cfg(not(target_os = "macos"))]
+    EffectsBuilder::new().effect(Effect::Acrylic).build()
+}
+
 /// The window's glass, as the page needs it (`window-look`, `window_look`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -221,7 +239,7 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     tauri::WebviewWindowBuilder::from_config(app, config)?
-        .transparent(windows_build() >= ACRYLIC_BUILD)
+        .transparent(can_see_through())
         .build()?;
     Ok(())
 }
@@ -232,7 +250,11 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<()> {
 pub fn paint(app: &AppHandle, theme: Theme, kind: GlassKind) {
     let transparency = clokrix_core::sysinfo::transparency_effects();
     let look = WindowLook {
-        see_through: see_through(windows_build(), transparency),
+        see_through: if cfg!(target_os = "macos") {
+            transparency
+        } else {
+            see_through(windows_build(), transparency)
+        },
         transparency,
     };
     let Some(w) = app.get_webview_window("main") else {
@@ -267,7 +289,7 @@ pub fn paint(app: &AppHandle, theme: Theme, kind: GlassKind) {
     // The effect only when it changes: none was there to start with.
     let frosted = now.frosted();
     if before.map_or(frosted, |b| b.frosted() != frosted) {
-        let effects = frosted.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+        let effects = frosted.then(frost);
         if let Err(e) = w.set_effects(effects) {
             log::debug!("window effects: {e}");
         }

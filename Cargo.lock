@@ -730,6 +730,8 @@ name = "clokrix-mac"
 version = "3.0.0"
 dependencies = [
  "libc",
+ "objc2",
+ "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-io-kit",
 ]

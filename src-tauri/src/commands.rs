@@ -355,17 +355,18 @@ pub fn get_profiles() -> Vec<clokrix_core::profiles::ProfileSpec> {
 /// Whether Clokrix starts (in the tray) at sign-in.
 #[tauri::command]
 pub async fn get_autostart() -> bool {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     return tauri::async_runtime::spawn_blocking(clokrix_core::autostart::is_enabled)
         .await
         .unwrap_or(false);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     false
 }
 
 #[tauri::command]
 pub async fn set_autostart(enabled: bool) -> Result<(), String> {
-    #[cfg(windows)]
+    // Windows' Run entry, or a Mac's login agent (3.1).
+    #[cfg(any(windows, target_os = "macos"))]
     return tauri::async_runtime::spawn_blocking(move || {
         if enabled {
             clokrix_core::autostart::enable()
@@ -375,7 +376,7 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?;
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = enabled;
         Err("Start with Windows is only available on Windows".into())

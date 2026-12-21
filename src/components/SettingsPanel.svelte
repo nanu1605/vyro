@@ -4,6 +4,7 @@
   // one setting and opens its window there. What each setting does is said in a line, the rest
   // behind "More"; the less used ones are under "Advanced".
   import { lens } from '../lens-action';
+  import { isMac } from '../platform';
   import Dropdown from './Dropdown.svelte';
   import { untrack, type Component } from 'svelte';
   import Gamepad from '@lucide/svelte/icons/gamepad-2';
@@ -72,7 +73,10 @@
   const saveAccent = (hex: string) => void save('Accent', () => savePrefs({ accent: hex as `#${string}`, accentFrom: 'pick' }));
   const ACCENT_FROM: Array<{ id: AccentFrom; label: string; line: string }> = [
     { id: 'pick', label: 'Your pick', line: 'Always the colour picked above.' },
-    { id: 'windows', label: 'Windows', line: 'Windows’ own accent colour, changing when you change it in Windows.' },
+    // A Mac's own (3.1), from System Settings → Appearance.
+    isMac
+      ? { id: 'windows', label: 'macOS', line: 'macOS’s accent colour, changing when you change it in System Settings.' }
+      : { id: 'windows', label: 'Windows', line: 'Windows’ own accent colour, changing when you change it in Windows.' },
     { id: 'behind', label: 'The window behind', line: 'The colour glowing most in the app behind Clokrix, such as a video.' },
   ];
   const GLASS_KINDS: Array<{ id: GlassKind; label: string; line: string }> = [
@@ -128,7 +132,7 @@
   }
 
   async function setStart(on: boolean): Promise<void> {
-    await save('Start with Windows', async () => {
+    await save(isMac ? 'Start at login' : 'Start with Windows', async () => {
       await setAutostart(on);
       autostart = on;
     });
@@ -192,7 +196,9 @@
   const locked = (id: GroupId) => groupOf(id).parts.every((p) => lockedSection(p));
   const accentName = $derived(
     prefs.accentFrom === 'windows'
-      ? 'Windows accent'
+      ? isMac
+        ? 'macOS accent'
+        : 'Windows accent'
       : prefs.accentFrom === 'behind'
         ? 'accent follows the window behind'
         : prefs.accent === 'theme'
@@ -598,7 +604,7 @@
         prefs.closeToTray,
         (on) => void save('Tray', () => savePrefs({ closeToTray: on })),
       )}
-      {@render toggle('set-autostart', 'Start with Windows', 'Opens in the tray when you sign in.', autostart ?? false, (on) => void setStart(on), undefined, autostart == null)}
+      {@render toggle('set-autostart', isMac ? 'Start at login' : 'Start with Windows', isMac ? 'Opens in the menu bar when you log in.' : 'Opens in the tray when you sign in.', autostart ?? false, (on) => void setStart(on), undefined, autostart == null)}
       {@render toggle(
         'set-weekly-report',
         'Weekly report',

@@ -352,10 +352,16 @@ pub fn edition(
 mod tests {
     use super::*;
 
-    // A constructed activation, signed as the checkout signs one (WebCrypto Ed25519 over the
-    // JSON's bytes), with a key pair made only for this test.
-    const PUB: &str = "ZUeIFJaQy2ojvL8dLaqjvXUjj25kTZA3B0YSCqdwbhE";
-    const TOKEN: &str = "eyJ2IjoxLCJsaWMiOiIwMTIzNDU2Nzg5YWJjZGVmIiwicGMiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiZWRpdGlvbiI6InBybyIsImlzc3VlZCI6MTc5NDYwMDAwMH0.tHunaFpsN3KZkY9gLmPqSTaDzl9YuMX2UMAB_hUQMynj6PD-ebqgsPXbTVI_epskI2Wtdj2zBFCQl8GE_7pkAQ";
+    // Constructed activations, signed as the checkout signs one (WebCrypto Ed25519 over the
+    // JSON's bytes), each with a key pair made only for this test. The Mac's carries
+    // "platform":"mac" (3.1). PUB and TOKEN are this computer's.
+    const WIN_PUB: &str = "ZUeIFJaQy2ojvL8dLaqjvXUjj25kTZA3B0YSCqdwbhE";
+    const WIN_TOKEN: &str = "eyJ2IjoxLCJsaWMiOiIwMTIzNDU2Nzg5YWJjZGVmIiwicGMiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiZWRpdGlvbiI6InBybyIsImlzc3VlZCI6MTc5NDYwMDAwMH0.tHunaFpsN3KZkY9gLmPqSTaDzl9YuMX2UMAB_hUQMynj6PD-ebqgsPXbTVI_epskI2Wtdj2zBFCQl8GE_7pkAQ";
+    const MAC_PUB: &str = "455iLHCkwdVxVH7r7EVK0l_KPdjHTkV_cUQitGhuckE";
+    const MAC_TOKEN: &str = "eyJ2IjoxLCJsaWMiOiIwMTIzNDU2Nzg5YWJjZGVmIiwicGMiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiZWRpdGlvbiI6InBybyIsImlzc3VlZCI6MTc5NDYwMDAwMCwicGxhdGZvcm0iOiJtYWMifQ._rfuUd8LJmp639Z0otjD81DPyp_joLcUcduV7shqdiVI3iuHuutl0xqD5yLl7MMsvkzbEzmdtSj1AGU5LL7SDw";
+    const ON_A_MAC: bool = cfg!(target_os = "macos");
+    const PUB: &str = if ON_A_MAC { MAC_PUB } else { WIN_PUB };
+    const TOKEN: &str = if ON_A_MAC { MAC_TOKEN } else { WIN_TOKEN };
 
     fn pc() -> String {
         "ab".repeat(32)
@@ -382,9 +388,13 @@ mod tests {
         let mac = sign(format!(
             r#"{{"v":1,"lic":"l","pc":"{pc}","edition":"pro","issued":1,"platform":"mac"}}"#
         ));
-        let on_a_mac = cfg!(target_os = "macos");
-        assert_eq!(verify(&win, &key, &pc).is_some(), !on_a_mac);
-        assert_eq!(verify(&mac, &key, &pc).is_some(), on_a_mac);
+        assert_eq!(verify(&win, &key, &pc).is_some(), !ON_A_MAC);
+        assert_eq!(verify(&mac, &key, &pc).is_some(), ON_A_MAC);
+        // The checkout's own signatures, the same way.
+        let win_key = public_key(Some(WIN_PUB)).unwrap();
+        let mac_key = public_key(Some(MAC_PUB)).unwrap();
+        assert_eq!(verify(WIN_TOKEN, &win_key, &pc).is_some(), !ON_A_MAC);
+        assert_eq!(verify(MAC_TOKEN, &mac_key, &pc).is_some(), ON_A_MAC);
     }
 
     #[test]

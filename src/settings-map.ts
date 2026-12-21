@@ -109,7 +109,7 @@ const ALL_SETTINGS: readonly Setting[] = [
   { id: 'set-remote-relay', label: 'Relay address', part: 'remote', tab: 'options', keys: 'custom relay url server own' },
   { id: 'set-remote-reset', label: 'Start over on the relay', part: 'remote', tab: 'options', keys: 'reset keys sign out' },
   { id: 'set-tray', label: 'Keep running in the tray', part: 'general', keys: 'tray background close minimise minimize' },
-  { id: 'set-autostart', label: 'Start with Windows', part: 'general', keys: 'startup boot sign in login launch' },
+  { id: 'set-autostart', label: isMac ? 'Start at login' : 'Start with Windows', part: 'general', keys: 'startup boot sign in login launch' },
   { id: 'set-weekly-report', label: 'Weekly report', part: 'general', keys: 'weekly report summary monday notification week' },
   { id: 'set-units', label: 'Temperature unit', part: 'units', keys: 'celsius fahrenheit °c °f degrees' },
   { id: 'set-hidden', label: 'Hidden sensors', part: 'hidden-sensors', keys: 'hide show sensors' },

@@ -12,7 +12,8 @@
 // - src-tauri/wix: banner.bmp (493 x 58) and dialog.bmp (493 x 312), the installer's pictures:
 //   white where Windows Installer writes its black text;
 // - src-tauri/icons/icon.icns (3.1): the Mac's, 16 to 1024 px, the tile 824 of 1024 across with a
-//   soft shadow below, as macOS draws app icons (the small icon up to 32 px).
+//   soft shadow below, as macOS draws app icons (the small icon up to 32 px); menu-bar.png, the
+//   Mac's menu bar picture.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -159,6 +160,15 @@ const MAC = [
 const macPictures = [];
 for (const [type, px] of MAC) macPictures.push([type, (await macIcon(px <= 32 ? SMALL : ICON, px)).png]);
 writeFileSync('src-tauri/icons/icon.icns', icns(macPictures));
+// The Mac's menu bar picture (3.1): the small icon's X and its two offset copies, in black on
+// clear with the copies faint, without the tile. macOS tints it to suit the menu bar (a template
+// image) and shows it 18 points tall, so 36 px for its Retina screens.
+const X = SMALL.match(/<path d="([^"]+)"/)?.[1];
+if (!X) throw new Error("clokrix-icon-small.svg: the X's path was not found");
+const stroke = (dx, dy, opacity) =>
+  `<g transform="translate(${dx},${dy})" opacity="${opacity}"><path d="${X}" fill="none" stroke="#000" stroke-width="64"/></g>`;
+const MENU_BAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(256,256) scale(1.6)">${stroke(-22, -15, 0.4)}${stroke(22, 15, 0.4)}${stroke(0, 0, 1)}</g></svg>`;
+writeFileSync('src-tauri/icons/menu-bar.png', (await icon(MENU_BAR, 36)).png);
 
 // The phone app.
 const PHONE = 'src/phone/public/icons';

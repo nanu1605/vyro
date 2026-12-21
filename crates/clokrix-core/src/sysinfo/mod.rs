@@ -101,9 +101,11 @@ pub fn transparency_effects() -> bool {
 }
 
 /// Windows' accent colour (Settings → Personalisation → Colours) as `#rrggbb` (3.0: one of the
-/// accent's choices), through Windows' own `UISettings`; `None` off Windows or where it cannot
-/// be read.
+/// accent's choices), through Windows' own `UISettings`; a Mac's (System Settings → Appearance,
+/// 3.1) through AppKit; `None` elsewhere or where it cannot be read.
 pub fn accent_colour() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return clokrix_mac::sys::appearance::accent_colour();
     #[cfg(windows)]
     {
         use windows::UI::ViewManagement::{UIColorType, UISettings};
@@ -113,7 +115,7 @@ pub fn accent_colour() -> Option<String> {
             .ok()?;
         Some(format!("#{:02x}{:02x}{:02x}", c.R, c.G, c.B))
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     None
 }
 
