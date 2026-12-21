@@ -22,6 +22,8 @@ objc2-screen-capture-kit = { version = "0.3.2", default-features = false, featur
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGDataProvider", "CGImage", "CGWindow"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSError"] }
 block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+# The benchmark's GPU workloads (Metal).
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLAllocation", "MTLArgument", "MTLBuffer", "MTLCommandBuffer", "MTLCommandEncoder", "MTLCommandQueue", "MTLComputeCommandEncoder", "MTLComputePipeline", "MTLDepthStencil", "MTLDevice", "MTLLibrary", "MTLPixelFormat", "MTLRenderCommandEncoder", "MTLRenderPass", "MTLRenderPipeline", "MTLResource", "MTLTexture", "MTLTypes"] }
 
 [lints]
 workspace = true

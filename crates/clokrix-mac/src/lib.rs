@@ -8,6 +8,7 @@
 pub mod battery;
 pub mod behind;
 pub mod gpu;
+pub mod gpubench;
 pub mod memory;
 pub mod os;
 pub mod perf;

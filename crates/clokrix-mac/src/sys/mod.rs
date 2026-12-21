@@ -7,6 +7,7 @@ mod cf;
 pub mod host;
 pub mod iokit;
 pub mod ioreport;
+pub mod metal;
 pub mod net;
 pub mod procs;
 pub mod smc;

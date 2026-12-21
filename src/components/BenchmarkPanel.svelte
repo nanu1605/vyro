@@ -191,7 +191,7 @@
         <span style="transform: scaleX({Math.max(0, Math.min(1, progress.done))})"></span>
       </div>
       <p class="fine">
-        {isMac ? 'The CPU runs' : 'The CPU and GPU run'} at full load. Closing the Clokrix window or quitting stops the run; so does any temperature
+        The CPU and GPU run at full load. Closing the Clokrix window or quitting stops the run; so does any temperature
         reaching Health's problem limit.
       </p>
       {#if progress.finished.length}
@@ -222,8 +222,8 @@
       </fieldset>
       <p class="fine">
         {#if isMac}
-          Uses {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB written) and loads the CPU fully. The
-          GPU test is Windows' only for now (it draws with Direct3D).
+          Uses {pre?.gpu ?? 'no Metal GPU'} and {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB written).
+          Loads the CPU and GPU fully.
         {:else}
           Uses {pre?.gpu ?? 'no Direct3D 11 GPU'} and {pre?.drive ?? 'the drive with the temporary folder'} (about 3 GiB
           written). Loads the CPU and GPU fully; the Benchmark profile is in force meanwhile.

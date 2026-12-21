@@ -9,6 +9,8 @@
 
 pub mod cpu;
 pub mod gpu;
+#[cfg(target_os = "macos")]
+mod mac;
 pub mod memory;
 pub mod runner;
 pub mod storage;

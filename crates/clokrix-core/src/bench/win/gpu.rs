@@ -42,23 +42,14 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
 };
 
-use crate::bench::gpu::{check_hash, Gpu, GpuError, BATCH_SECS, COPY_BYTES, SCENE_H, SCENE_W};
+use crate::bench::gpu::{
+    check_hash, draw_base, frame_consts, sphere, FrameConsts, Gpu, GpuError, BATCH_SECS,
+    CHECK_EVERY, CHECK_N, COPY_BYTES, DRAWS, FLOPS_PER_ITER, FMA_GROUPS, FMA_THREADS, INSTANCES,
+    SCENE_H, SCENE_W, SLICES, STACKS,
+};
 
-/// Threads in the FP32 dispatch (256 per group) and FLOPs per thread per iteration: 16 steps of
-/// 4 chains of float4 multiply-adds, 2 operations each.
-const FMA_GROUPS: u32 = 1024;
-const FMA_THREADS: u64 = FMA_GROUPS as u64 * 256;
-const FLOPS_PER_ITER: u64 = 16 * 4 * 4 * 2;
-/// Elements the check shader hashes, and every how many the CPU checks.
-const CHECK_N: u32 = 1 << 20;
-const CHECK_EVERY: usize = 256;
 /// A batch never waits longer than this: the GPU has stopped responding.
 const HUNG: Duration = Duration::from_secs(10);
-/// Scene: draw calls a frame, instances per draw, sphere tessellation.
-const DRAWS: u32 = 400;
-const INSTANCES: u32 = 16;
-const STACKS: u32 = 12;
-const SLICES: u32 = 24;
 
 const FMA_HLSL: &str = r"
 RWStructuredBuffer<float4> Out : register(u0);
@@ -291,15 +282,6 @@ struct Scene {
     dsv: ID3D11DepthStencilView,
     raster: ID3D11RasterizerState,
     frame: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct FrameConsts {
-    view_proj: [[f32; 4]; 4],
-    light: [f32; 4],
-    eye: [f32; 4],
-    clock: [f32; 4],
 }
 
 pub struct D3d {
@@ -807,12 +789,7 @@ impl D3d {
             s.frame += 1;
             s.frame
         });
-        let consts = FrameConsts {
-            view_proj: view_proj(w as f32 / h as f32),
-            light: [40.0, 120.0, -30.0, 0.0],
-            eye: [EYE[0], EYE[1], EYE[2], 0.0],
-            clock: [frame as f32 * 0.01, 0.0, 0.0, 0.0],
-        };
+        let consts = frame_consts(frame, w as f32 / h as f32);
         let ctx = &self.ctx;
         let stride = 24u32;
         let offset = 0u32;
@@ -859,12 +836,7 @@ impl D3d {
                 let mut m = D3D11_MAPPED_SUBRESOURCE::default();
                 ctx.Map(&s.draw_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut m))
                     .map_err(|e| GpuError::Other(format!("map: {e}")))?;
-                let base: [f32; 4] = [
-                    (d % 20) as f32 * 11.0 - 104.5,
-                    0.0,
-                    (d / 20) as f32 * 11.0 + 10.0,
-                    d as f32,
-                ];
+                let base = draw_base(d);
                 std::ptr::copy_nonoverlapping(base.as_ptr(), m.pData.cast::<f32>(), 4);
                 ctx.Unmap(&s.draw_cb, 0);
                 ctx.DrawIndexedInstanced(s.indices, INSTANCES, 0, 0, 0);
@@ -1204,74 +1176,6 @@ impl D3d {
     }
 }
 
-const EYE: [f32; 3] = [0.0, 45.0, -60.0];
-
-/// The fixed camera: from [`EYE`] towards the middle of the grid, 60° vertical field of view,
-/// depth 0–1 (left-handed, column vectors, stored row by row).
-fn view_proj(aspect: f32) -> [[f32; 4]; 4] {
-    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let cross = |a: [f32; 3], b: [f32; 3]| {
-        [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        ]
-    };
-    let norm = |a: [f32; 3]| {
-        let l = dot(a, a).sqrt();
-        [a[0] / l, a[1] / l, a[2] / l]
-    };
-    let z = norm(sub([0.0, 0.0, 110.0], EYE));
-    let x = norm(cross([0.0, 1.0, 0.0], z));
-    let y = cross(z, x);
-    let view = [
-        [x[0], x[1], x[2], -dot(x, EYE)],
-        [y[0], y[1], y[2], -dot(y, EYE)],
-        [z[0], z[1], z[2], -dot(z, EYE)],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
-    let (near, far) = (1.0f32, 400.0f32);
-    let ys = 1.0 / (30f32.to_radians()).tan();
-    let xs = ys / aspect;
-    let proj = [
-        [xs, 0.0, 0.0, 0.0],
-        [0.0, ys, 0.0, 0.0],
-        [0.0, 0.0, far / (far - near), -near * far / (far - near)],
-        [0.0, 0.0, 1.0, 0.0],
-    ];
-    let mut m = [[0.0f32; 4]; 4];
-    for (r, row) in m.iter_mut().enumerate() {
-        for (c, v) in row.iter_mut().enumerate() {
-            *v = (0..4).map(|k| proj[r][k] * view[k][c]).sum();
-        }
-    }
-    m
-}
-
-/// A unit sphere: position and normal per vertex, and triangle indices.
-fn sphere(stacks: u32, slices: u32) -> (Vec<[f32; 6]>, Vec<u16>) {
-    use std::f32::consts::PI;
-    let mut v = Vec::new();
-    for i in 0..=stacks {
-        let phi = PI * i as f32 / stacks as f32;
-        for j in 0..=slices {
-            let th = 2.0 * PI * j as f32 / slices as f32;
-            let n = [phi.sin() * th.cos(), phi.cos(), phi.sin() * th.sin()];
-            v.push([n[0], n[1], n[2], n[0], n[1], n[2]]);
-        }
-    }
-    let mut idx = Vec::new();
-    for i in 0..stacks {
-        for j in 0..slices {
-            let a = (i * (slices + 1) + j) as u16;
-            let b = a + slices as u16 + 1;
-            idx.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
-        }
-    }
-    (v, idx)
-}
-
 fn as_bytes<T: Copy>(v: &[T]) -> &[u8] {
     // SAFETY: plain-old-data slices of floats or integers, read as bytes.
     unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v)) }
@@ -1314,22 +1218,5 @@ mod tests {
         let mut times = Vec::new();
         g.frames(60.0, &stop, &mut times, &mut || {}).unwrap();
         assert!(times.len() <= 2);
-    }
-
-    #[test]
-    fn the_camera_sees_the_grid() {
-        let m = view_proj(16.0 / 9.0);
-        // The grid's middle lands near the middle of the screen, in front of the camera.
-        let p = [0.0, 0.0, 110.0, 1.0];
-        let clip: Vec<f32> = (0..4)
-            .map(|r| (0..4).map(|c| m[r][c] * p[c]).sum())
-            .collect();
-        let (x, y, z) = (clip[0] / clip[3], clip[1] / clip[3], clip[2] / clip[3]);
-        assert!(
-            x.abs() < 0.01 && y.abs() < 0.01 && (0.0..1.0).contains(&z),
-            "{x} {y} {z}"
-        );
-        let (v, i) = sphere(STACKS, SLICES);
-        assert_eq!((v.len(), i.len()), (325, 1728));
     }
 }

@@ -170,7 +170,7 @@ const MAC_HAS = [
   'The Dashboard, Health, Insights and the Performance Score with how to raise it, History, and a weekly report on Monday mornings.',
   'The chip’s load, clocks, temperatures and power, its fans’ speeds where it has fans, memory, storage, network, displays, devices and processes, as macOS gives them.',
   'Battery health on a MacBook: what the battery still holds of its first capacity, week by week.',
-  'The Benchmark for the processor, memory and storage, desktop widgets, and the phone app to look and change.',
+  'The Benchmark for the processor, graphics, memory and storage, desktop widgets, and the phone app to look and change.',
   'Glass: macOS’s own vibrancy (Frosted) or Clear, how much shows through, any accent colour, macOS’s accent, or the colour of what is behind the window.',
   'It lives in the menu bar, and starts at login if you choose.',
 ];
@@ -179,7 +179,7 @@ const MAC_HAS_NOT = [
   'GPU tuning and fan control: macOS keeps them to itself. Fan speeds are read.',
   'Game frame rates and the game overlay: macOS gives other apps no frame rate.',
   'The phone wheel and RGB lighting: their drivers and tools are Windows’ only.',
-  'The Benchmark’s graphics test, and settings of the computer’s own: on Windows only, for now.',
+  'Changing the computer’s own settings from Clokrix (power, displays, sound and more): on Windows only, for now.',
 ];
 
 /** Clokrix for Mac (3.1): what it does and does not, its price, and how to open it the first time. */

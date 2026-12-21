@@ -7351,7 +7351,15 @@ phone wheel, the lighting, and Windows settings.
 - [x] **Battery health on a Mac**: 3.0's Battery card and its weekly capacity, from the
       `AppleSmartBattery` entry, in mAh as macOS gives them (a new `mah` flag, so the card says
       mAh, not Wh); the card's test on Linux. One `control::battery::batteries()` for both.
-- [ ] The GPU benchmark through Metal.
+- [x] **The GPU benchmark through Metal** (`clokrix-mac`'s `gpubench.rs` and `sys/metal.rs`, the
+      core's `bench/mac.rs`): Windows' four workloads at the same sizes, their shaders written
+      again in Metal's language (FP32 multiply-add chains, a 256 MB copy, the integer hash the
+      CPU checks, the 2560×1440 scene), two command buffers in flight, batches of about 20 ms.
+      The scene's sphere, camera and grid moved from `bench/win/gpu.rs` into `bench/gpu.rs`, so
+      both draw the same; a core test checks the Mac's sizes against Windows' and the scene it
+      is given (on Linux too). On a Mac with a Metal GPU, a core test runs every workload as
+      Windows' does on WARP; without one, the benchmark offers no GPU. Benchmark and the Mac
+      page now say the GPU is tested.
 
 ### Step 2: the app on the Mac
 
