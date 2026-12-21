@@ -28,6 +28,11 @@ export const NOTES: Release[] = [
         title: 'Your Mac’s own drives, network and displays',
         text: 'On a Mac, Storage, Network and Displays now list the Mac’s own drives, network adapters and displays, as macOS gives them. Until now they showed made-up examples by mistake, and Health’s drive checks read those too. On Windows nothing changes in this update.',
       },
+      {
+        icon: 'sparkles',
+        title: 'Buy Pro opens the checkout on a Mac',
+        text: 'On a Mac, Buy Pro opened nothing: it now opens the checkout in your browser, as on Windows, and Clokrix turns Pro on once you have paid.',
+      },
     ],
   },
   {

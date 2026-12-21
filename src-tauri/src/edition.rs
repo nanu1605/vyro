@@ -482,8 +482,53 @@ pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(not(windows))]
+/// Whether an address is one Clokrix opens outside itself: a web page over HTTPS (the checkout,
+/// a maker's page), or on a Mac one of System Settings' pages.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn openable(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("x-apple.systempreferences:com.apple."))
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// On a Mac (3.1.2), with macOS's own `open`: the default browser for a web page, System
+/// Settings for its pages. Until 3.1.2 a Mac only logged the address, so Buy Pro opened nothing.
+#[cfg(target_os = "macos")]
+pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
+    if !openable(url) {
+        return Err("not an address Clokrix opens".into());
+    }
+    let opened = std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .status()
+        .is_ok_and(|s| s.success());
+    if opened {
+        Ok(())
+    } else {
+        Err("The browser could not be opened.".into())
+    }
+}
+
+/// Elsewhere (a Linux build for development) it only says what it would open.
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
     log::info!("edition: open {url}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::openable;
+
+    #[test]
+    fn only_web_pages_and_system_settings_open() {
+        assert!(openable("https://clokrix.app/buy?code=ABC"));
+        assert!(openable(
+            "x-apple.systempreferences:com.apple.preference.displays"
+        ));
+        assert!(!openable("http://clokrix.app/buy"));
+        assert!(!openable("file:///Applications/Utilities/Terminal.app"));
+        assert!(!openable("x-apple.systempreferences:other"));
+        assert!(!openable("https://clokrix.app/a b"));
+        assert!(!openable("-a Terminal"));
+    }
 }
