@@ -7338,6 +7338,13 @@ phone wheel, the lighting, and Windows settings.
       macOS API, turned on for the Mac only (`src-tauri/Cargo.toml`: tauri-build checks only the
       main dependency against the config, so no `macOSPrivateApi` there); three `mut`s and an
       import that only Windows used.
+- [x] **The page knows it is on a Mac** (`src/platform.ts`, from the WebView's user agent, or
+      `?mac` in the preview): no Gaming, Cooling, GPU tuning or Lighting views; My Mac and This
+      Mac; Settings without Gaming and overlay or the sensor service ("Menu bar, start at
+      login"), and Remote without Screen and Wheel; their search entries left out too (tested).
+- [x] **The preview as a Mac** (`?mac`): a constructed MacBook Pro with an M2 Pro, its readings
+      as the Mac's providers give them (the GPU built in, one fan, the startup disk, en0, no
+      board sensors, memory sticks or game), and macOS 15.2 for System.
 - [ ] Vibrancy, the menu bar, start at login, macOS's accent colour, the accent from the window
       behind (ScreenCaptureKit), the Windows-only views hidden, the sweep as a Mac.
 
