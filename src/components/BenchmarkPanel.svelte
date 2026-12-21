@@ -1,6 +1,6 @@
 <script lang="ts">
   import BenchResult from './bench/BenchResult.svelte';
-  import { isMac } from '../platform';
+  import { computer, isMac } from '../platform';
   import Sheet from './glass/Sheet.svelte';
   import {
     deleteBenchmark,
@@ -162,7 +162,7 @@
   <header class="intro on-page">
     <h2 id="bench-title">Benchmark</h2>
     <p class="fine">
-      Runs Clokrix's own workloads and compares the result with this PC's earlier runs. Each area runs three passes; a
+      Runs Clokrix's own workloads and compares the result with this {computer}'s earlier runs. Each area runs three passes; a
       difference counts only beyond their spread. The numbers are not comparable with other tools or other PCs.
     </p>
   </header>
@@ -245,7 +245,7 @@
   {/if}
 
   <section class="card list" aria-labelledby="runs-title">
-    <h3 id="runs-title">Runs on this PC</h3>
+    <h3 id="runs-title">Runs on this {computer}</h3>
     {#if !runs.length}
       <p class="fine">No runs yet. The first one becomes the baseline later runs compare with.</p>
     {:else}

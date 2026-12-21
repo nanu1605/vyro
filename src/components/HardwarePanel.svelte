@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { computer } from '../platform';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
   import ChangesCard from './ChangesCard.svelte';
@@ -71,7 +72,7 @@
     {/await}
   {:else}
     <div class="share-bar">
-      <span>A picture of this PC's parts and Performance Score, for posts and streams.</span>
+      <span>A picture of this {computer}'s parts and Performance Score, for posts and streams.</span>
       <button type="button" onclick={() => (sharing = true)}>Make a share card</button>
     </div>
   {/if}

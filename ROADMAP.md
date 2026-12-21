@@ -7496,6 +7496,9 @@ phone wheel, the lighting, and Windows settings.
       (`edition::price_of`, tested); the checkout's refusals, the app's notes and Settings → Clokrix
       Pro, the Pro lock and the trial's end say "Mac" and macOS there, and leave out fan control,
       GPU tuning and the overlay; the preview as a Mac shows $180.
+- [x] **"This Mac"**: the views a Mac shows say Mac where they said PC (Remote, Benchmark, My
+      Mac, Hardware, Insights, the score, alerts), from `platform.ts`'s `computer`; Windows'
+      words are unchanged. The sweep as a Mac: 512 checks, clean.
 
 ### Step 5: records
 

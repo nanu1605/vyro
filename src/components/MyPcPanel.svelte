@@ -2,6 +2,7 @@
   // My PC (P23): this PC as a stylized model with live temperatures, the GPU on its own, and the
   // thermal map. 3-D (Three.js, loaded with this tab) or a flat plan. The WebGL context exists
   // only while the tab shows.
+  import { computer } from '../platform';
   import { lens } from '../lens-action';
   import Dropdown from './Dropdown.svelte';
   import { onMount, untrack } from 'svelte';
@@ -396,9 +397,9 @@
 </script>
 
 {#if error && !hw}
-  <LoadState what="this PC's parts" {error} />
+  <LoadState what="this {computer}'s parts" {error} />
 {:else if !hw}
-  <LoadState what="this PC's parts" error={null} loading />
+  <LoadState what="this {computer}'s parts" error={null} loading />
 {:else}
   <div class="bar">
     <div class="views" role="radiogroup" aria-label="View" use:lens>
@@ -445,13 +446,13 @@
       <input type="checkbox" checked={threeD} disabled={!webgl || failed} onchange={(e) => void set3d(e.currentTarget.checked)} />
       <span>3-D</span>
     </label>
-    {#if !webgl || failed}<span class="note">3-D is not available on this PC's graphics; showing the plan.</span>{/if}
+    {#if !webgl || failed}<span class="note">3-D is not available on this {computer}'s graphics; showing the plan.</span>{/if}
   </div>
 
   <div class="layout">
     <div class="stage panel">
       {#if view === 'gpu' && !gpuPart}
-        <p class="empty">No graphics card: this PC uses the processor's own graphics.</p>
+        <p class="empty">No graphics card: this {computer} uses the processor's own graphics.</p>
       {:else if threeD}
         <div class="canvas-wrap" bind:this={wrap}>
           {#if view !== 'gpu'}

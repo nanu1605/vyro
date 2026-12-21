@@ -2,6 +2,7 @@
   // The Performance Score (P17; 3.0: a ring, and how to raise it). The ring shows the score and
   // its band in words; "How to raise your score" lists what the core worked out would raise it
   // (score/tips.rs), most points first, each with the view that helps.
+  import { computer } from '../platform';
   import { getDrives, getPerformanceScore } from '../ipc';
   import { BANDS, INPUTS, coverageText, fmtPart, freeToReach, tipPoints, tipWords, trendPath, trendText } from '../score';
   import { prefs } from '../prefs.svelte';
@@ -88,7 +89,7 @@
         <p class="value none">Not enough data yet</p>
       {/if}
       <p class="fine about">
-        How well this PC runs against its own limits and its own history over the past week, not how fast its hardware is.
+        How well this {computer} runs against its own limits and its own history over the past week, not how fast its hardware is.
       </p>
       {#if s}<p class="fine">{coverageText(s)} · formula {s.formula}</p>{/if}
     </div>

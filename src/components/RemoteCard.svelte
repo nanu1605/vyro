@@ -13,7 +13,7 @@
   import { tabOf, type RemoteTab } from '../settings-map';
   import { fmtDate, fmtDateTime } from '../format';
   import { moreLabel, preview } from '../listing';
-  import { isMac } from '../platform';
+  import { computer, isMac } from '../platform';
   import {
     cancelRelayPairing,
     cancelRemotePairing,
@@ -343,26 +343,26 @@
       <section class="part" id="set-remote-anywhere" aria-labelledby="remote-anywhere">
         <h3 id="remote-anywhere">From anywhere</h3>
         {#if !relayOn}
-          <p>See this PC’s readings on your phone from any network, in the Clokrix app for Android and iPhone.</p>
+          <p>See this {computer}’s readings on your phone from any network, in the Clokrix app for Android and iPhone.</p>
           {#if !confirmingRelay}
             <div class="actions">
               <button type="button" onclick={() => (confirmingRelay = true)}>Turn on reach from anywhere…</button>
             </div>
-            <p class="note">Off: this PC connects to nothing for it.</p>
+            <p class="note">Off: this {computer} connects to nothing for it.</p>
           {:else}
             <div class="confirm" role="group" aria-labelledby="relay-before">
               <p id="relay-before"><b>Before you turn it on</b></p>
               <ul>
                 <li>
-                  This PC keeps one connection to the Clokrix relay, a small service on Cloudflare, and your phones reach it
-                  there. Nothing on this PC listens to the network for it.
+                  This {computer} keeps one connection to the Clokrix relay, a small service on Cloudflare, and your phones reach it
+                  there. Nothing on this {computer} listens to the network for it.
                 </li>
                 <li>
-                  The readings are encrypted on this PC and decrypted only on your phones: the relay cannot read them. It
-                  sees when this PC and a phone connect, from which addresses, and how much they send.
+                  The readings are encrypted on this {computer} and decrypted only on your phones: the relay cannot read them. It
+                  sees when this {computer} and a phone connect, from which addresses, and how much they send.
                 </li>
                 <li>Only phones you pair here can connect, with a code that works once. Sign one out and it is cut off at once.</li>
-                <li>The phone app is read-only: nothing in it can change this PC.</li>
+                <li>The phone app is read-only: nothing in it can change this {computer}.</li>
               </ul>
               {#if status.relay.url}
                 <p class="note">Relay: <code>{status.relay.url}</code></p>
@@ -384,7 +384,7 @@
               : ''}
           </p>
           {#if status.relay.error}<p class="note warn">{status.relay.error}</p>{/if}
-          <p class="note">Encrypted end to end. A phone only looks unless you let it change this PC.</p>
+          <p class="note">Encrypted end to end. A phone only looks unless you let it change this {computer}.</p>
 
           {#if status.relay.pairing}
             <div class="pairing" role="group" aria-labelledby="relay-code">
@@ -393,7 +393,7 @@
                   class="qr"
                   viewBox="0 0 {status.relay.pairing.qrSize} {status.relay.pairing.qrSize}"
                   role="img"
-                  aria-label="QR code that pairs a phone with this PC"
+                  aria-label="QR code that pairs a phone with this {computer}"
                 >
                   <rect width={status.relay.pairing.qrSize} height={status.relay.pairing.qrSize} fill="#fff" />
                   <path d={status.relay.pairing.qr} fill="#000" />
@@ -420,7 +420,7 @@
               <label><input type="radio" name="pair-control" value={false} bind:group={pairControl} /> Only look</label>
               <label>
                 <input type="radio" name="pair-control" value={true} bind:group={pairControl} />
-                Look and change this PC: end programs, shut it down or restart it, start a benchmark, switch profiles…
+                Look and change this {computer}: end programs, shut it down or restart it, start a benchmark, switch profiles…
               </label>
             </fieldset>
             <div class="actions">
@@ -465,7 +465,7 @@
                         type="button"
                         disabled={busy}
                         aria-pressed={d.control}
-                        aria-label="{d.name} may change this PC"
+                        aria-label="{d.name} may change this {computer}"
                         onclick={() => void run(() => setPhoneControl(d.id, !d.control))}
                       >
                         {d.control ? 'May change this PC' : 'Only looks'}
@@ -510,7 +510,7 @@
       <section class="part" id="set-remote-lan" aria-labelledby="remote-lan">
         <h3 id="remote-lan">On this network</h3>
         {#if !lanOn}
-          <p>See this PC’s readings in the browser of a phone or another computer on the same network.</p>
+          <p>See this {computer}’s readings in the browser of a phone or another computer on the same network.</p>
           {#if !confirming}
             <div class="actions">
               <button type="button" onclick={() => (confirming = true)}>Turn on…</button>
@@ -521,7 +521,7 @@
               <p id="remote-before"><b>Before you turn it on</b></p>
               <ul>
                 <li>Only devices on this local network can connect, and only after you pair them with a code shown here.</li>
-                <li>The page is read-only: nothing on it can change this PC.</li>
+                <li>The page is read-only: nothing on it can change this {computer}.</li>
                 <li>
                   The connection is not encrypted: someone on the same network could watch the readings go by. Use it at
                   home, not on public Wi-Fi.
@@ -545,7 +545,7 @@
                 {#each status.urls as u, i (u)}<code>{u}</code>{i < status.urls.length - 1 ? ' or ' : ''}{/each}
               </p>
             {:else}
-              <p>This PC has no local network address right now.</p>
+              <p>This {computer} has no local network address right now.</p>
             {/if}
             <p class="note">Local network only · not encrypted · read-only.</p>
             {#if FIREWALL[status.firewall]}
@@ -609,9 +609,9 @@
             </p>
           {/if}
           <div class="row plain">
-            <p class="note">A phone marked “Sees the screen” can watch this PC's screen and use its mouse and keyboard, one phone at a time.</p>
+            <p class="note">A phone marked “Sees the screen” can watch this {computer}'s screen and use its mouse and keyboard, one phone at a time.</p>
             <More about="sharing the screen">
-              This PC shows a banner while it lasts, and a session nobody uses for 10 minutes ends. Windows' sign-in and
+              This {computer} shows a banner while it lasts, and a session nobody uses for 10 minutes ends. Windows' sign-in and
               administrator prompts cannot be seen or used, and Ctrl+Alt+Del cannot be sent.
             </More>
           </div>
@@ -626,22 +626,22 @@
                 void screenCall(() => setScreenLock(on));
               }}
             />
-            <span>Lock this PC when a phone's session ends</span>
+            <span>Lock this {computer} when a phone's session ends</span>
           </label>
           <div class="row plain" id="set-remote-mic">
             <p class="note">
-              <b>The phone as this PC's microphone</b> needs a virtual cable:
+              <b>The phone as this {computer}'s microphone</b> needs a virtual cable:
               {#if cable === undefined}
                 looking for one…
               {:else if cable}
                 <b>{cable}</b> is installed.
               {:else}
-                none is installed. Install the free VB-CABLE (<code>vb-audio.com/Cable</code>), then restart the PC.
+                none is installed. Install the free VB-CABLE (<code>vb-audio.com/Cable</code>), then restart the {computer}.
               {/if}
             </p>
             <More about="the phone as a microphone">
-              In a direct session the phone's Mic button makes this PC hear the phone (WhatsApp's voice notes, calls). Voice
-              clips need nothing installed: the phone puts them on this PC's clipboard, ready to paste.
+              In a direct session the phone's Mic button makes this {computer} hear the phone (WhatsApp's voice notes, calls). Voice
+              clips need nothing installed: the phone puts them on this {computer}'s clipboard, ready to paste.
             </More>
           </div>
           <label class="check">
@@ -658,7 +658,7 @@
             <span>Make the cable Windows' default microphone while the phone's microphone is on</span>
           </label>
           <p class="note">
-            Where a phone cannot reach this PC directly, it shows the screen a picture at a time through the relay:
+            Where a phone cannot reach this {computer} directly, it shows the screen a picture at a time through the relay:
             {Math.round(screen.slowLeft / 60)} of 20 minutes left today.
           </p>
         </div>
@@ -677,11 +677,11 @@
             {/if}
             <div class="row plain">
               <p class="note">
-                A phone marked “Steers games” turns into a steering wheel with pedals: this PC plays it as an Xbox controller,
+                A phone marked “Steers games” turns into a steering wheel with pedals: this {computer} plays it as an Xbox controller,
                 which driving games (Euro Truck Simulator 2, SnowRunner and others) can bind.
               </p>
               <More about="the phone wheel">
-                The phone sends its turn and pedals straight to this PC over your network, so it needs to reach this PC
+                The phone sends its turn and pedals straight to this {computer} over your network, so it needs to reach this {computer}
                 directly (the same Wi-Fi is best). It cannot push back like a force-feedback wheel; Android phones vibrate with
                 the game's rumble. A phone that stops sending for 0.4 s lets go of everything. Some online games' anti-cheat
                 refuses virtual controllers. A game started before the phone steers may not see the controller: start steering
@@ -698,7 +698,7 @@
               {:else}
                 <p class="note">
                   The phone wheel needs a virtual controller driver, ViGEmBus, which comes with Clokrix. Setting it up asks once
-                  for an administrator's permission on this PC.
+                  for an administrator's permission on this {computer}.
                 </p>
                 <button type="button" onclick={() => void setUpWheel()}>Set up the virtual controller</button>
               {/if}
@@ -787,8 +787,8 @@
               <span>Let a phone have another Clokrix PC on this network wake this one<small>The other PC sends the wake signal for the phone.</small></span>
             </label>
             <More about="waking from a phone">
-              A phone cannot send the wake signal itself; another PC that is on, on the same network and paired with the phone
-              sends it. Phones are told this PC's wired network address, sealed.
+              A phone cannot send the wake signal itself; another {computer} that is on, on the same network and paired with the phone
+              sends it. Phones are told this {computer}'s wired network address, sealed.
             </More>
           </div>
           {#if status.relay.wake && readiness}
@@ -877,7 +877,7 @@
           <div class="actions" id="set-remote-reset">
             <button type="button" disabled={busy} onclick={() => void run(resetRelay)}>Start over on the relay</button>
           </div>
-          <p class="note">New keys for this PC on the relay; every phone paired from anywhere is signed out.</p>
+          <p class="note">New keys for this {computer} on the relay; every phone paired from anywhere is signed out.</p>
         {/if}
       {/if}
     </div>

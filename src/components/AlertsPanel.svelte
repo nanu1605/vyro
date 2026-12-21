@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { computer } from '../platform';
   import { untrack } from 'svelte';
   import Dropdown from './Dropdown.svelte';
   import {
@@ -419,7 +420,7 @@
   <p class="note on-page">
     Windows notifications while Clokrix is running, including from the tray (Settings: keep running in the tray, start
     with Windows). A rule can watch several sensors at once, and can also switch the profile, raise the fans or keep a
-    record while it holds. Rules are saved on this PC.
+    record while it holds. Rules are saved on this {computer}.
   </p>
   {#if error}<p class="err">{error}</p>{/if}
 
