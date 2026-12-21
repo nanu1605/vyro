@@ -7734,7 +7734,8 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
   - the Trash counted and asking before it is emptied, the home folder's biggest folders;
   - the updates offered.
   - Run here with the Mac's other parts: 600 checks clean, after two fixes: the volume row wrapped
-    at phone width, and the preview words a Mac's change as the app does.
+    at phone width, and the preview words a Mac's change as the app does. The whole sweep here,
+    Windows' views too: 2,629 checks clean (848 s).
 - [x] **On GitHub's Mac:**
   - `control::mac::this_mac` reads every card in shape.
   - The live test prints energy, network services and their DNS, agents, appearance, Wi-Fi,
