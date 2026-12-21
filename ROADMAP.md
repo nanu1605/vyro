@@ -7406,6 +7406,10 @@ phone wheel, the lighting, and Windows settings.
       there, within the wait.
 - [x] **macOS's Reduce transparency** (Accessibility → Display) turns the glass solid, as
       Windows' Transparency effects do, and Appearance names it.
+- [x] **The glass in Safari's engine**: it has no SVG filters behind an element, so a Mac's
+      glass is blur without the rim's bending (since 3.0, `glass.ts`); the floating layers'
+      blur also carries WebKit's prefix, which Safari's engine before 18 (macOS 14 not yet
+      updated) needs.
 
 ### Step 3: Pro for Mac
 

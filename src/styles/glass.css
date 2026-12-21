@@ -109,8 +109,10 @@
   box-shadow: none !important;
 }
 
-/* --- Refraction at the rim of floating layers (a filter set by glass.ts's `refract`). --- */
+/* --- Refraction at the rim of floating layers (a filter set by glass.ts's `refract`). Safari's
+   engine before 18 (a Mac on macOS 14 not yet updated, 3.1) takes only the prefixed blur. --- */
 :root[data-glass='on'] .glass-float {
+  -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur) var(--refract,);
 }
 
