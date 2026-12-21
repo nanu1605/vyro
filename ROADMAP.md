@@ -7673,7 +7673,7 @@ The settings follow as 3.2.
   - The Mac job signed the app ad hoc (`app.clokrix.monitor`) and found `/download/mac` giving this
     disk image, with updates offering 3.1.2 to Macs.
   - No key in either job's log.
-- [ ] **The website's notes** for 3.1.2: on the owner's go to deploy.
+- [x] **The website's notes** for 3.1.2: deployed with 3.2's website (below).
 - [x] **CI on d3dbbb6** (run 50828962446): every job green.
   - The Mac job was first cancelled before any step ran: GitHub gave it no runner ("not acquired
     by Runner of type hosted even after multiple attempts", with a notice of macOS capacity). Its
@@ -7850,7 +7850,37 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
     gives no parts starts over.
   - The whole is still checked against the size and SHA-256 Clokrix knows before anything runs.
   - Three new tests, against a stand-in server that cuts the download off.
-- [ ] **CI with these**, the Mac job too, then the release and the website.
+- [x] **CI with these** (run 50910520522, b1af77c): every job green; Windows downloaded OpenRGB's
+      installer and set it up.
+  - The Mac job was first cancelled before any step ran: GitHub gave it no runner ("not acquired
+    by Runner of type hosted even after multiple attempts", with a notice of macOS capacity). Its
+    one re-run (job 157168724782) passed.
+- [x] **3.2.0 released** (2026-12-21):
+  - `main` was fast-forwarded from da518c2 to b1af77c.
+  - Release run 50917180685: both jobs green. The tag `v3.2.0` is on b1af77c, published at
+    22:50 UTC.
+  - The release has six files, each checked here against its size and the release's own checksums:
+
+    | File | Bytes | SHA-256 |
+    |---|---|---|
+    | `Clokrix_3.2.0_x64_en-US.msi` | 20,459,520 | 60773a997805b6b03b06c55faf2a8939d60dc16716d74e028c17a86baae13fe0 |
+    | `Clokrix_3.2.0_aarch64.dmg` | 6,496,804 | 8c977af92b3b17721154a5c71d8420304e05bce0e1c0c4d2cc22f60f6bbb9b88 |
+    | `Clokrix_3.2.0_aarch64.app.tar.gz` | 6,599,184 | d70bd15f5ee24e6d59ed8ee5b4fe70ac3d96000a9d9563b7d43e17170b9d54b7 |
+
+    plus `latest.json`, `SHA256SUMS.txt` and `SHA256SUMS-mac.txt`.
+  - The jobs found the website's `/download` and `/download/mac` giving these, and
+    `/updates/latest.json` offering 3.2.0 to Windows and to Macs.
+  - The Mac app is signed ad hoc with the hardened runtime, and its signature carries the Apple
+    events entitlement; `Info.plist` has the words macOS shows when it asks.
+  - No key in either job's log.
+- [x] **The website deployed** (2026-12-21), on the same go: Licence run 50920368162 from `main`
+      (b1af77c).
+  - Every step passed: 114 tests, then version 275ca4ff-7f6d-4b1c-abc7-8a5a1a9f9bb2 at 23:01 UTC
+    (22 December, 4:31 am IST). No key in the log (the passphrase only as `***`).
+  - It has the moving website, the Mac page with macOS settings, and the notes for 3.1.2 and 3.2.
+  - Not opened live from here: this session's network does not allow the website's address. The
+    owner looks at it.
+  - The relay is not deployed (unchanged since 3.0).
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 
 ## Risks
