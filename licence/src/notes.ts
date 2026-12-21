@@ -20,6 +20,10 @@ export const NOTES: SiteRelease[] = [
       {
         "title": "Clearer choices, nothing sideways",
         "text": "In Settings and everywhere else, the highlight now sits on what you chose, whole, and the chosen word is bright. The search in Settings is in the middle. Nothing scrolls sideways, however long the name of a drive, a device or a program: it wraps instead. And the strip down the window’s right edge, kept for a scroll bar, is gone."
+      },
+      {
+        "title": "Set-up downloads carry on",
+        "text": "OpenRGB’s installer and MSI’s lighting kit now pick up where they were if the connection drops on the way, instead of failing. Clokrix still checks the whole file before it uses it."
       }
     ]
   },

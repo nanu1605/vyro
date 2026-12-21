@@ -7837,8 +7837,20 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
     browser, so the Privacy page stays true; a test holds it to that.
   - Checked here: axe on 12 pages at two widths, moving and still, clean; 1 to 2 ms of script a
     frame, none when paused. The sweep, in seven parts: 3,339 checks clean.
-- [ ] **CI with these**, then the website deployed on the owner's go.
-- [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
+- [x] **Release 3.2 and deploy**: the owner, asked "Release 3.2 and deploy the new website once CI
+      passes?": "Release 3.2 and deploy".
+- [x] **Downloads that pick up where they stopped**, from CI on 3d9cdb4 (run 50905742399): every job
+      green but Windows' (157137358980), whose last check downloads OpenRGB's installer as the app
+      does.
+  - Codeberg's connection went quiet partway, and `edition::https::fetch` gave up all that had
+    come of the 23 MB. "Set up OpenRGB" would fail the same way on a PC with such a line, and MSI's
+    lighting kit too.
+  - Now it asks for the rest from the last byte that came, up to four times, waiting 1, 2, 4 and
+    8 seconds; a server that is busy (HTTP 429, 503 and the like) is asked again too. One that
+    gives no parts starts over.
+  - The whole is still checked against the size and SHA-256 Clokrix knows before anything runs.
+  - Three new tests, against a stand-in server that cuts the download off.
+- [ ] **CI with these**, the Mac job too, then the release and the website.
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 
 ## Risks

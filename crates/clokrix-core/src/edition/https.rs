@@ -72,8 +72,27 @@ fn tls() -> Result<Arc<rustls::ClientConfig>, String> {
 
 /// `method` on `url`, with a JSON `body` if any.
 pub fn request(method: &str, url: &str, body: Option<&str>) -> Result<Answer, String> {
-    let raw = send(method, url, body, "application/json", MAX_RESPONSE)?;
-    read_answer(&raw)
+    match send(method, url, body, "application/json", None, MAX_RESPONSE) {
+        Ok(raw) => read_answer(&raw),
+        Err(Stopped::Cut { why, .. } | Stopped::Refused(why)) => Err(why),
+    }
+}
+
+/// Why a request came to nothing whole.
+enum Stopped {
+    /// The network's doing: `got` came before it, and asking again may bring the rest.
+    Cut { got: Vec<u8>, why: String },
+    /// Asking again would change nothing.
+    Refused(String),
+}
+
+impl Stopped {
+    fn cut(why: String) -> Self {
+        Self::Cut {
+            got: Vec::new(),
+            why,
+        }
+    }
 }
 
 /// Redirects followed at most.
@@ -81,25 +100,100 @@ const REDIRECTS: usize = 5;
 /// Room for an answer's head besides its body.
 const HEAD_ROOM: usize = 64 * 1024;
 
+/// The waits before asking again for the rest of a download the network cut off.
+const AGAIN: [Duration; 4] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
+
 /// The body of `url` (a download), at most `max` bytes, following up to 5 redirects; one from
-/// HTTPS to plain HTTP is refused.
+/// HTTPS to plain HTTP is refused. Where the connection drops or goes quiet, it goes on from the
+/// last byte that came, up to four times ([`AGAIN`]). Whoever asks checks the whole against the
+/// size and SHA-256 it knows, so a file that changed in between is never taken for the one known.
 pub fn fetch(url: &str, max: usize) -> Result<Vec<u8>, String> {
+    fetch_with(url, max, &AGAIN)
+}
+
+fn fetch_with(url: &str, max: usize, waits: &[Duration]) -> Result<Vec<u8>, String> {
+    let mut have = Vec::new();
+    let mut waits = waits.iter();
+    loop {
+        let Some(why) = fetch_rest(url, max, &mut have)? else {
+            return Ok(have);
+        };
+        match waits.next() {
+            Some(w) => std::thread::sleep(*w),
+            None => return Err(why),
+        }
+    }
+}
+
+/// One go at the rest of `url` after `have`, added to it as far as it came: `None` once whole,
+/// else why it was cut off.
+fn fetch_rest(url: &str, max: usize, have: &mut Vec<u8>) -> Result<Option<String>, String> {
     let mut url = url.to_owned();
     for _ in 0..=REDIRECTS {
-        let raw = send("GET", &url, None, "*/*", max.saturating_add(HEAD_ROOM))?;
-        let r = read_raw(&raw)?;
-        match r.status {
-            200 => {
-                if r.body.len() > max {
+        let from = (!have.is_empty()).then_some(have.len());
+        let limit = max.saturating_add(HEAD_ROOM);
+        let (raw, cut) = match send("GET", &url, None, "*/*", from, limit) {
+            Ok(raw) => (raw, None),
+            Err(Stopped::Cut { got, why }) => (got, Some(why)),
+            Err(Stopped::Refused(why)) => return Err(why),
+        };
+        let early = || {
+            cut.clone()
+                .unwrap_or_else(|| "the answer ended early".into())
+        };
+        let Some(h) = read_head(&raw)? else {
+            return Ok(Some(early()));
+        };
+        match h.status {
+            200 | 206 => {
+                // The rest, only from where it was left; anything else is the whole again.
+                if h.status == 200 {
+                    have.clear();
+                } else if h.range_start() != Some(have.len()) {
+                    have.clear();
+                    return Ok(Some("the download did not go on where it was left".into()));
+                }
+                let rest = &raw[h.len..];
+                if h.chunked() {
+                    // Not kept in part: where a chunk was cut is not where the file was.
+                    match dechunk(rest) {
+                        Ok(body) => have.extend_from_slice(&body),
+                        Err(_) => return Ok(Some(early())),
+                    }
+                } else if let Some(n) = h.content_length() {
+                    let whole = rest.len() >= n;
+                    have.extend_from_slice(&rest[..n.min(rest.len())]);
+                    if !whole && have.len() <= max {
+                        return Ok(Some(early()));
+                    }
+                } else if cut.is_some() {
+                    have.clear();
+                    return Ok(Some(early()));
+                } else {
+                    have.extend_from_slice(rest);
+                }
+                if have.len() > max {
                     return Err("the download is too long".into());
                 }
-                return Ok(r.body);
+                return Ok(None);
             }
             301 | 302 | 303 | 307 | 308 => {
-                let to = r
-                    .header("location")
-                    .ok_or("a redirect without a Location")?;
+                let to = h.get("location").ok_or("a redirect without a Location")?;
                 url = redirect(&url, to)?;
+            }
+            // Busy, or not now: what came is kept.
+            s @ (408 | 429 | 500 | 502 | 503 | 504) => {
+                return Ok(Some(format!("the download failed: HTTP {s}")));
+            }
+            // Nothing after what came: it was not this file's start.
+            416 => {
+                have.clear();
+                return Ok(Some("the download failed: HTTP 416".into()));
             }
             s => return Err(format!("the download failed: HTTP {s}")),
         }
@@ -130,19 +224,21 @@ fn redirect(from: &str, to: &str) -> Result<String, String> {
     Ok(next)
 }
 
-/// `method` on `url`: the whole answer as it came, at most `max` bytes.
+/// `method` on `url`: the whole answer as it came, at most `max` bytes; the part after byte
+/// `from` of it, where the server gives parts.
 fn send(
     method: &str,
     url: &str,
     body: Option<&str>,
     accept: &str,
+    from: Option<usize>,
     max: usize,
-) -> Result<Vec<u8>, String> {
-    let t = parse(url)?;
+) -> Result<Vec<u8>, Stopped> {
+    let t = parse(url).map_err(Stopped::Refused)?;
     let bare = t.host.trim_start_matches('[').trim_end_matches(']');
     let addrs = (bare, t.port)
         .to_socket_addrs()
-        .map_err(|e| format!("can't find {}: {e}", t.host))?;
+        .map_err(|e| Stopped::cut(format!("can't find {}: {e}", t.host)))?;
     let mut last = None;
     let mut tcp = None;
     for a in addrs {
@@ -155,11 +251,11 @@ fn send(
         }
     }
     let tcp = tcp.ok_or_else(|| {
-        format!(
+        Stopped::cut(format!(
             "can't reach {}: {}",
             t.host,
             last.map_or_else(|| "no address".to_owned(), |e| e.to_string())
-        )
+        ))
     })?;
     let _ = tcp.set_read_timeout(Some(TIMEOUT));
     let _ = tcp.set_write_timeout(Some(TIMEOUT));
@@ -172,6 +268,9 @@ fn send(
         "{method} {} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: Clokrix\r\nAccept: {accept}\r\nConnection: close\r\n",
         t.path
     );
+    if let Some(n) = from {
+        head.push_str(&format!("Range: bytes={n}-\r\n"));
+    }
     if let Some(b) = body {
         head.push_str(&format!(
             "Content-Type: application/json\r\nContent-Length: {}\r\n",
@@ -179,86 +278,114 @@ fn send(
         ));
     }
     head.push_str("\r\n");
-    let mut raw = Vec::new();
     if t.secure {
         let name = rustls::pki_types::ServerName::try_from(bare.to_owned())
-            .map_err(|e| format!("bad host {}: {e}", t.host))?;
-        let conn = rustls::ClientConnection::new(tls()?, name)
-            .map_err(|e| format!("secure connection to {} failed: {e}", t.host))?;
+            .map_err(|e| Stopped::Refused(format!("bad host {}: {e}", t.host)))?;
+        let config = tls().map_err(Stopped::Refused)?;
+        let conn = rustls::ClientConnection::new(config, name).map_err(|e| {
+            Stopped::Refused(format!("secure connection to {} failed: {e}", t.host))
+        })?;
         let mut s = rustls::StreamOwned::new(conn, tcp);
-        exchange(&mut s, &head, body, &mut raw, max)?;
+        exchange(&mut s, &head, body, max)
     } else {
         let mut s = tcp;
-        exchange(&mut s, &head, body, &mut raw, max)?;
+        exchange(&mut s, &head, body, max)
     }
-    Ok(raw)
 }
 
 fn exchange(
     s: &mut (impl Read + Write),
     head: &str,
     body: Option<&str>,
-    raw: &mut Vec<u8>,
     max: usize,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, Stopped> {
     s.write_all(head.as_bytes())
         .and_then(|()| s.write_all(body.unwrap_or_default().as_bytes()))
         .and_then(|()| s.flush())
-        .map_err(|e| format!("sending failed: {e}"))?;
+        .map_err(|e| Stopped::cut(format!("sending failed: {e}")))?;
+    let mut raw = Vec::new();
     let mut buf = [0u8; 16 * 1024];
     loop {
         match s.read(&mut buf) {
-            Ok(0) => return Ok(()),
+            Ok(0) => return Ok(raw),
             Ok(n) => {
                 raw.extend_from_slice(&buf[..n]);
                 if raw.len() > max {
-                    return Err("the answer is too long".into());
+                    return Err(Stopped::Refused("the answer is too long".into()));
                 }
             }
             // A server that closes without TLS's goodbye has still sent everything it meant to.
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof && !raw.is_empty() => {
-                return Ok(())
+                return Ok(raw)
             }
-            Err(e) => return Err(format!("reading the answer failed: {e}")),
+            Err(e) => {
+                return Err(Stopped::Cut {
+                    got: raw,
+                    why: format!("reading the answer failed: {e}"),
+                })
+            }
         }
     }
 }
 
 /// The status and body of a whole response, chunked or not.
 pub fn read_answer(raw: &[u8]) -> Result<Answer, String> {
-    let r = read_raw(raw)?;
+    let h = read_head(raw)?.ok_or("the answer ended early")?;
+    let rest = &raw[h.len..];
+    let body = if h.chunked() {
+        dechunk(rest)?
+    } else if let Some(n) = h.content_length() {
+        rest.get(..n).ok_or("the answer ended early")?.to_vec()
+    } else {
+        rest.to_vec()
+    };
     Ok(Answer {
-        status: r.status,
-        body: String::from_utf8_lossy(&r.body).into_owned(),
+        status: h.status,
+        body: String::from_utf8_lossy(&body).into_owned(),
     })
 }
 
-/// A whole response: its status, headers (as sent) and body (as bytes).
-struct Raw {
+/// A response's head: its status, headers (as sent) and length, where the body starts.
+struct Head {
     status: u16,
     headers: Vec<(String, String)>,
-    body: Vec<u8>,
+    len: usize,
 }
 
-impl Raw {
-    fn header(&self, name: &str) -> Option<&str> {
+impl Head {
+    fn get(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.as_str())
     }
+
+    fn chunked(&self) -> bool {
+        self.get("transfer-encoding")
+            .is_some_and(|v| v.to_ascii_lowercase().contains("chunked"))
+    }
+
+    fn content_length(&self) -> Option<usize> {
+        self.get("content-length").and_then(|v| v.parse().ok())
+    }
+
+    /// The first byte a part holds: 500 of "bytes 500-999/1000".
+    fn range_start(&self) -> Option<usize> {
+        let v = self.get("content-range")?.strip_prefix("bytes ")?;
+        v.split('-').next()?.trim().parse().ok()
+    }
 }
 
-fn read_raw(raw: &[u8]) -> Result<Raw, String> {
+/// The head of a response, `None` while it is not all there.
+fn read_head(raw: &[u8]) -> Result<Option<Head>, String> {
     let mut headers = [httparse::EMPTY_HEADER; 32];
     let mut res = httparse::Response::new(&mut headers);
     let len = match res.parse(raw) {
         Ok(httparse::Status::Complete(n)) => n,
-        Ok(httparse::Status::Partial) => return Err("the answer ended early".into()),
+        Ok(httparse::Status::Partial) => return Ok(None),
         Err(e) => return Err(format!("not an HTTP answer: {e}")),
     };
-    let status = res.code.unwrap_or(0);
-    let headers: Vec<(String, String)> = res
+    let headers = res
         .headers
         .iter()
         .map(|h| {
@@ -268,25 +395,11 @@ fn read_raw(raw: &[u8]) -> Result<Raw, String> {
             )
         })
         .collect();
-    let lower = |name: &str| {
-        headers
-            .iter()
-            .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.to_ascii_lowercase())
-    };
-    let rest = &raw[len..];
-    let body = if lower("transfer-encoding").is_some_and(|v| v.contains("chunked")) {
-        dechunk(rest)?
-    } else if let Some(n) = lower("content-length").and_then(|v| v.parse::<usize>().ok()) {
-        rest.get(..n).ok_or("the answer ended early")?.to_vec()
-    } else {
-        rest.to_vec()
-    };
-    Ok(Raw {
-        status,
+    Ok(Some(Head {
+        status: res.code.unwrap_or(0),
         headers,
-        body,
-    })
+        len,
+    }))
 }
 
 fn dechunk(mut rest: &[u8]) -> Result<Vec<u8>, String> {
@@ -381,7 +494,7 @@ mod tests {
     }
 
     /// A stand-in that answers each connection with the next of `answers`, and returns the
-    /// request lines it was sent.
+    /// request lines it was sent, each with the part it asked for.
     fn serve(answers: Vec<Vec<u8>>) -> (u16, thread::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -396,7 +509,11 @@ mod tests {
                     got.extend_from_slice(&buf[..n]);
                 }
                 let text = String::from_utf8_lossy(&got).into_owned();
-                lines.push(text.lines().next().unwrap_or_default().to_owned());
+                let part = text.lines().find(|l| l.starts_with("Range: "));
+                lines.push(match part {
+                    Some(p) => format!("{} {p}", text.lines().next().unwrap_or_default()),
+                    None => text.lines().next().unwrap_or_default().to_owned(),
+                });
                 assert!(text.contains("Accept: */*\r\n"), "{text}");
                 s.write_all(&a).unwrap();
             }
@@ -443,6 +560,92 @@ mod tests {
             body
         );
         server.join().unwrap();
+    }
+
+    /// `body[from..]` as a server gives it for "Range: bytes=from-", ended after `sent` bytes.
+    fn part(body: &[u8], from: usize, sent: usize) -> Vec<u8> {
+        let range = format!(
+            "Content-Range: bytes {from}-{}/{}\r\n",
+            body.len() - 1,
+            body.len()
+        );
+        let mut a = bytes("206 Partial Content", &range, &body[from..]);
+        let left_out = body.len() - from - sent;
+        a.truncate(a.len() - left_out);
+        a
+    }
+
+    const NO_WAIT: [Duration; 4] = [Duration::ZERO; 4];
+
+    #[test]
+    fn a_download_cut_off_goes_on_where_it_was() {
+        let body: Vec<u8> = (0..=250u8).cycle().take(70_000).collect();
+        // Cut at 30,000 bytes, then at 65,000, then busy, then whole; through a redirect each time.
+        let mut first = bytes("200 OK", "", &body);
+        first.truncate(first.len() - 40_000);
+        let on = || bytes("302 Found", "Location: /f\r\n", b"");
+        let (port, server) = serve(vec![
+            on(),
+            first,
+            on(),
+            part(&body, 30_000, 35_000),
+            on(),
+            bytes("503 Service Unavailable", "", b"busy"),
+            on(),
+            part(&body, 65_000, 5000),
+        ]);
+        let got = fetch_with(&format!("http://127.0.0.1:{port}/a"), 100_000, &NO_WAIT).unwrap();
+        assert!(got == body, "{} bytes", got.len());
+        assert_eq!(
+            server.join().unwrap(),
+            [
+                "GET /a HTTP/1.1",
+                "GET /f HTTP/1.1",
+                "GET /a HTTP/1.1 Range: bytes=30000-",
+                "GET /f HTTP/1.1 Range: bytes=30000-",
+                "GET /a HTTP/1.1 Range: bytes=65000-",
+                "GET /f HTTP/1.1 Range: bytes=65000-",
+                "GET /a HTTP/1.1 Range: bytes=65000-",
+                "GET /f HTTP/1.1 Range: bytes=65000-",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_download_starts_over_where_the_server_gives_no_such_part() {
+        let body: Vec<u8> = (0..=250u8).cycle().take(9000).collect();
+        let cut = || {
+            let mut a = bytes("200 OK", "", &body);
+            a.truncate(a.len() - 4000);
+            a
+        };
+        // The whole again (a server without parts), a part from elsewhere, and no such part.
+        for (between, asked) in [
+            (vec![], 2),
+            (vec![part(&body, 1000, 8000)], 3),
+            (vec![bytes("416 Range Not Satisfiable", "", b"")], 3),
+        ] {
+            let mut answers = vec![cut()];
+            answers.extend(between);
+            answers.push(bytes("200 OK", "", &body));
+            let (port, server) = serve(answers);
+            let got = fetch_with(&format!("http://127.0.0.1:{port}/a"), 9000, &NO_WAIT).unwrap();
+            assert!(got == body, "{} bytes", got.len());
+            assert_eq!(server.join().unwrap().len(), asked);
+        }
+    }
+
+    #[test]
+    fn a_download_cut_off_again_and_again_gives_up() {
+        let body = [9u8; 1000];
+        let (port, server) = serve((0..5).map(|n| part(&body, n * 100, 100)).collect());
+        // Each brings a hundred bytes more; the last try ends with half the file.
+        let e = fetch_with(&format!("http://127.0.0.1:{port}/a"), 1000, &NO_WAIT).unwrap_err();
+        assert_eq!(e, "the answer ended early");
+        assert_eq!(server.join().unwrap().len(), NO_WAIT.len() + 1);
+        // Nowhere to ask: said once every try is spent.
+        let e = fetch_with(&format!("http://127.0.0.1:{port}/a"), 1000, &NO_WAIT).unwrap_err();
+        assert!(e.starts_with("can't reach 127.0.0.1"), "{e}");
     }
 
     #[test]
