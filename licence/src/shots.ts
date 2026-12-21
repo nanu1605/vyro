@@ -26,7 +26,7 @@ export const SHOTS = {
 export type ShotName = keyof typeof SHOTS;
 
 /** FNV-1a over the bytes, as 8 hex digits. */
-function hash(b: ArrayBuffer): string {
+export function hash(b: ArrayBuffer): string {
   let h = 0x811c9dc5;
   for (const x of new Uint8Array(b)) {
     h ^= x;

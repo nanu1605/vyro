@@ -33,7 +33,7 @@
   },
   // The emails’ moving logo (src/mail-logo.gif, scripts/mail-logo.mjs) and the website’s
   // screenshots (src/shots/, scripts/site-shots.mjs), bundled as bytes.
-  "rules": [{ "type": "Data", "globs": ["**/*.gif", "**/*.webp"] }],
+  "rules": [{ "type": "Data", "globs": ["**/*.gif", "**/*.webp", "**/*.woff2"] }],
   // No request logs: it keeps nothing it does not need.
   "observability": { "enabled": false }
 }

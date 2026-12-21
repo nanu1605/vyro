@@ -94,6 +94,7 @@ import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, 
 import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from './site';
 import { download, isDownload } from './downloads';
 import { shotAt } from './shots';
+import { fontAt } from './fonts';
 import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
 import { base64, MAIL_ART, mailer } from './mail';
@@ -349,6 +350,18 @@ export default {
         headers: {
           'Content-Type': 'image/webp',
           'Content-Length': String(pic.bytes.byteLength),
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+    // The website's display font (3.2), the same way.
+    const font = path.startsWith('/fonts/') ? fontAt(path) : null;
+    if (font && (req.method === 'GET' || req.method === 'HEAD')) {
+      return new Response(req.method === 'HEAD' ? null : font, {
+        headers: {
+          'Content-Type': 'font/woff2',
+          'Content-Length': String(font.byteLength),
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff',
         },

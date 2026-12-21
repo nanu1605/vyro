@@ -10,7 +10,9 @@
 
 import { EARLIER, type LegalPath } from './earlier';
 import { esc, page } from './page';
-import { features, home, mac, SITE_STYLE, siteNav, whatsNew } from './home';
+import { features, home, mac, whatsNew } from './home';
+import { SITE_STYLE, siteNav } from './look';
+import { MOTION } from './motion';
 import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
@@ -332,11 +334,11 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
 /** One of the website's pages, with the price in `c` (the visitor's) where it names one. */
 export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency): string {
   const p = PAGES[path];
-  // The home page and Features are as wide as the screen allows; each page has the website's bar.
+  // The website's own pages run from edge to edge and move (3.2, motion.ts); the policy pages are a
+  // column to read. Each has the website's bar.
   const own = path === '/' || path === '/features' || path === '/whats-new' || path === '/mac';
   const body = own ? p.body(s, c) : `${siteNav(path)}\n${p.body(s, c)}`;
-  const wide = path === '/' || path === '/features';
-  return page({ title: p.title, body, nonce, seller: s.name, wide: !wide, full: wide, index: true, style: SITE_STYLE });
+  return page({ title: p.title, body, nonce, seller: s.name, wide: !own, bleed: own, index: true, style: SITE_STYLE, ...(own ? { script: MOTION } : {}) });
 }
 
 /** An earlier version's text with the seller's details filled in (earlier.ts names each). */
@@ -383,5 +385,5 @@ export function earlierPage(path: string, s: Seller, nonce: string): string | nu
   const body = `<h1>${HEADING[at]}: an earlier version</h1>
 <p class="note">In force from ${esc(e.from)}, until ${esc(until)}. ${esc(e.said)} <a href="${at}">The current version</a>.</p>
 ${filled(e.html, s)}`;
-  return page({ title: `${title}, an earlier version (from ${e.label})`, body, nonce, seller: s.name, wide: true });
+  return page({ title: `${title}, an earlier version (from ${e.label})`, body, nonce, seller: s.name, wide: true, style: SITE_STYLE });
 }

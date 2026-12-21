@@ -7,6 +7,7 @@ import { createHash, createHmac, webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness, type TestHarness, type TestHarnessOptions } from 'wrangler';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LANES, rates } from '../src/motion';
 import { deviceName } from '../src/rules';
 import { financialYear } from '../src/gst';
 import { KEEP_DAYS } from '../src/complaints';
@@ -669,7 +670,7 @@ describe('the website', () => {
 
   it('lists what is new, from the app’s own notes, the newest first', async () => {
     const page = await (await fetch(`${base}/whats-new`, { headers: from() })).text();
-    expect(page).toContain(`<h2>Clokrix ${APP_NOTES[0]!.version.replace(/\.0$/, '')}</h2>`);
+    expect(page).toContain(`>Clokrix ${APP_NOTES[0]!.version.replace(/\.0$/, '')}</h2>`);
     for (const item of APP_NOTES[0]!.items) expect(page).toContain(item.title.replace(/'/g, '&#39;'));
     // The website's copy is the app's, word for word (scripts/site-notes.mjs makes it).
     expect(APP_NOTES.length).toBeGreaterThan(30);
@@ -677,14 +678,52 @@ describe('the website', () => {
   });
 
   it('keeps the same strict policy on its new pages: no script, font or picture from elsewhere', async () => {
-    for (const path of ['/', '/features', '/whats-new']) {
+    for (const path of ['/', '/features', '/whats-new', '/mac', '/terms', '/privacy']) {
       const res = await fetch(`${base}${path}`, { headers: from() });
       const csp = res.headers.get('Content-Security-Policy') ?? '';
       expect(csp, path).toContain("default-src 'none'");
+      expect(csp, path).toContain("font-src 'self'");
       const page = await res.text();
-      expect(page, path).not.toMatch(/<script/);
-      expect(page, path).not.toMatch(/(src|href)="https?:\/\//);
+      // The policies may link to another's page (Razorpay's policy), and load nothing from it.
+      const policy = path === '/terms' || path === '/privacy';
+      expect(page, path).not.toMatch(policy ? /(src="|<link[^>]*href=")https?:\/\// : /(src|href)="https?:\/\//);
+      expect(page, path).not.toMatch(/url\(["']?(https?:)?\/\//);
+      // The moving pages carry one script of the website's own, whole, under the page's nonce; the
+      // policy pages none (3.2).
+      const scripts = [...page.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+      expect(scripts.length, path).toBe(policy ? 0 : 1);
+      for (const [, attrs, text] of scripts) {
+        const nonce = /^ nonce="([^"]+)"$/.exec(attrs!)?.[1];
+        expect(csp, path).toContain(`'nonce-${nonce}'`);
+        expect(() => new Function(text!), path).not.toThrow();
+        // Nothing sent, and nothing kept in the visitor's browser: the Privacy page says so.
+        expect(text, path).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|document\.cookie|indexedDB/);
+      }
     }
+  });
+
+  it('serves its display font itself, kept a year under an address of its bytes', async () => {
+    const home = await (await fetch(`${base}/`, { headers: from() })).text();
+    const fonts = [...new Set([...home.matchAll(/url\((\/fonts\/[a-z]+-[0-9a-f]{8}\.woff2)\)/g)].map((m) => m[1]!))];
+    expect(fonts).toHaveLength(2);
+    for (const font of fonts) {
+      const res = await fetch(`${base}${font}`, { headers: from() });
+      expect(res.status, font).toBe(200);
+      expect(res.headers.get('Content-Type')).toBe('font/woff2');
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+      const b = new Uint8Array(await res.arrayBuffer());
+      expect(new TextDecoder().decode(b.slice(0, 4))).toBe('wOF2');
+    }
+    expect((await fetch(`${base}${fonts[0]!.replace(/-[0-9a-f]{8}\./, '-00000000.')}`, { headers: from() })).status).toBe(404);
+  });
+
+  it('shows two lanes at the same average, told apart by the 1% low as Clokrix counts it', async () => {
+    expect(rates(LANES.steady)).toEqual({ average: 60, low: 58 });
+    expect(rates(LANES.uneven)).toEqual({ average: 60, low: 11 });
+    // As many frames in as much time.
+    for (const lane of [LANES.steady, LANES.uneven]) expect(lane.reduce((a, b) => a + b, 0)).toBeCloseTo(2000, 6);
+    const home = await (await fetch(`${base}/`, { headers: from() })).text();
+    expect(home).toContain('A made-up PC’s readings');
   });
 
   it('shows how to reach the seller, as set, and escaped', async () => {
@@ -876,7 +915,7 @@ describe('the website', () => {
   it('has a page for the Mac: what it does and not, its price where you are, and how to open it (3.1)', async () => {
     const at = (country: string) => ({ ...from(), 'CF-IPCountry': country });
     const india = await (await fetch(`${base}/mac`, { headers: at('IN') })).text();
-    expect(india).toContain('<h1>Clokrix for Mac</h1>');
+    expect(india).toMatch(/<h1[^>]*>Clokrix for Mac<\/h1>/);
     expect(india).toContain('href="/download/mac">Download for Mac</a>');
     expect(india).toContain('href="/buy?p=mac">Buy Pro for Mac, ₹15,000</a>');
     expect(india).toContain('choose Open Anyway');

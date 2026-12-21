@@ -1,10 +1,12 @@
 // The checkout's pages (2.5): the one that takes the payment, through Razorpay's own checkout, and
 // the one that shows the key once paid; and, since 2.5's website (site.ts), the pages around them.
-// Plain HTML in the system font, light or dark as the buyer's system is; the only script from
-// elsewhere is Razorpay's.
+// Plain HTML; since 3.2 the buyer's pages wear the website's look (look.ts), the owner's (the key
+// page, the dashboard) stay in the system font, light or dark as the system is. The only script
+// from elsewhere is Razorpay's.
 
 import { PRODUCTS, priceOf, REFUND_DAYS, shownPrice, type Currency, type Product } from './rules';
 import { STATES } from './gst';
+import { SITE_STYLE, siteMark } from './look';
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -96,8 +98,12 @@ export interface Page {
   index?: boolean;
   /** As wide as the screen allows (the dashboard, 2.6). */
   full?: boolean;
+  /** From edge to edge (3.2: the website's own pages), its parts setting their own margins. */
+  bleed?: boolean;
   /** More style, for this page only. */
   style?: string;
+  /** The page's own script (3.2: motion.ts), inline under the nonce. */
+  script?: string;
 }
 
 export function page(p: Page): string {
@@ -111,10 +117,10 @@ ${p.index ? '' : '<meta name="robots" content="noindex">\n'}<title>${esc(p.title
 <style nonce="${p.nonce}">${STYLE}${p.style ?? ''}</style>
 </head>
 <body>
-<main${p.full ? ' class="full"' : p.wide ? ' class="wide"' : ''}>
+<main${p.bleed ? ' class="bleed"' : p.full ? ' class="full"' : p.wide ? ' class="wide"' : ''}>
 ${p.body}
 </main>
-${footer(p.seller)}
+${footer(p.seller)}${p.script ? `\n<script nonce="${p.nonce}">${p.script}</script>` : ''}
 </body>
 </html>`;
 }
@@ -133,6 +139,8 @@ export function pageHeaders(nonce: string): Record<string, string> {
       "style-src 'self' 'unsafe-inline'",
       'frame-src https://api.razorpay.com https://checkout.razorpay.com',
       "connect-src 'self' https://*.razorpay.com",
+      // The website's own display font (3.2).
+      "font-src 'self'",
       // The website's own pictures (its logo, its screenshots), and Razorpay's.
       "img-src 'self' https: data:",
       "form-action 'self'",
@@ -197,7 +205,8 @@ export function checkoutPage(o: {
     title: what.name,
     seller: o.seller,
     nonce: o.nonce,
-    body: `<h1>${esc(what.name)}</h1>
+    style: SITE_STYLE,
+    body: `${siteMark()}<h1>${esc(what.name)}</h1>
 <p class="price">${price} <span class="muted">once, for life${o.currency === 'INR' ? ', including all taxes' : ''}</span></p>
 <ul>
   <li>Every part of Clokrix, not only the Dashboard</li>
@@ -353,7 +362,8 @@ export function paidPage(o: { nonce: string; seller: string; key: string; fromAp
     title: 'Clokrix Pro: your key',
     seller: o.seller,
     nonce: o.nonce,
-    body: `<h1>Thank you</h1>
+    style: SITE_STYLE,
+    body: `${siteMark()}<h1>Thank you</h1>
 <p>${o.fromApp ? 'Clokrix turns Pro on by itself in a moment. ' : ''}Your key:</p>
 <code class="key">${esc(o.key)}</code>
 <p class="muted">Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to
@@ -664,5 +674,5 @@ ${PASSKEY_SCRIPT}
 
 /** Something went wrong, said plainly. */
 export function errorPage(o: { nonce: string; seller: string }, title: string, text: string): string {
-  return page({ title, seller: o.seller, nonce: o.nonce, body: `<h1>${esc(title)}</h1><p>${esc(text)}</p>` });
+  return page({ title, seller: o.seller, nonce: o.nonce, style: SITE_STYLE, body: `${siteMark()}<h1>${esc(title)}</h1><p>${esc(text)}</p>` });
 }

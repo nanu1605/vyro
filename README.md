@@ -455,8 +455,8 @@ How each is done, and the tests: [`docs/control-safety.md`][windows-settings].
   Windows' Transparency effects switch, or its reduced transparency, makes surfaces solid.
   The selection in the sidebar and in the tab groups is a lens: moving, it stretches over both
   places and settles with a little overshoot; it can be dragged and snaps to the nearest one;
-  with reduced motion it moves without stretching. Desktop widgets, the game overlay, the
-  phone app and the website take the glass too.
+  with reduced motion it moves without stretching. Desktop widgets, the game overlay and
+  the phone app take the glass too. The website has the logo's look, and moves (3.2).
 - **Dashboard builder.** "Edit layout" on the Dashboard adds, moves, resizes, duplicates and
   removes widgets, with the mouse or the keyboard. Widgets:
   - gauges, and any of about 35 readings;

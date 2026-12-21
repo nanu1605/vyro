@@ -1,33 +1,21 @@
 // The website's own pages for 3.0 (the owner, 2026-12-20: "A dedicated website for clokrix"):
-// the home page, Features and What's new, in the app's glass; screenshots of the app's preview
-// (shots.ts) and the app's own release notes (notes.ts). No script, font or picture from
-// elsewhere. The policy pages keep their words (site.ts); they only share the bar at the top.
+// the home page, Features, Mac and What's new, with screenshots of the app's preview (shots.ts)
+// and the app's own release notes (notes.ts). Since 3.2 they move (the owner, 2026-12-21: "The
+// website should be fully animated, so the gamers should be attracted from the website"): the
+// look is look.ts's, the motion motion.ts's. No script, font or picture from elsewhere. The
+// policy pages keep their words (site.ts).
 
+import { lock, logo, siteNav } from './look';
+import { LANES, rates } from './motion';
 import { NOTES } from './notes';
 import { esc } from './page';
 import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 import { shotUrl, SHOTS, type ShotName } from './shots';
-import { MAIL_ART } from './mail';
 
 /** The newest installer, from this website (downloads.ts). */
 const DOWNLOAD = '/download';
 /** The newest Mac disk image (3.1). */
 const DOWNLOAD_MAC = '/download/mac';
-
-/** The bar at the top of every website page. */
-export function siteNav(current: string): string {
-  const links: Array<[string, string]> = [
-    ['/features', 'Features'],
-    ['/whats-new', 'What’s new'],
-    ['/mac', 'Mac'],
-    [DOWNLOAD, 'Download'],
-    ['/buy', 'Buy Pro'],
-  ];
-  return `<nav class="site" aria-label="Clokrix">
-<a class="brand" href="/"${current === '/' ? ' aria-current="page"' : ''}>Clokrix</a>
-<span class="links">${links.map(([h, t]) => `<a href="${h}"${h === current ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</span>
-</nav>`;
-}
 
 function shot(name: ShotName, eager = false): string {
   return `<img src="${shotUrl(name)}" alt="${esc(SHOTS[name].alt)}" width="1280" height="800"${eager ? '' : ' loading="lazy"'} decoding="async">`;
@@ -55,38 +43,146 @@ const FAQ: Array<[string, string]> = [
   ],
 ];
 
+/** One of the dashboard's speedometers, as the script moves it; still, it shows its first reading. */
+function gauge(name: string, colour: string, load: number, temp: number): string {
+  const ticks = Array.from({ length: 28 }, (_, i) => {
+    const a = ((-225 + i * 10) * Math.PI) / 180;
+    const at = (r: number) => `${(110 + r * Math.cos(a)).toFixed(1)},${(110 + r * Math.sin(a)).toFixed(1)}`;
+    return `M${at(i % 3 ? 78 : 74)} L${at(84)}`;
+  }).join(' ');
+  const arc = 'M42.1,177.9 A96,96 0 1 1 177.9,177.9';
+  return `<svg class="gauge" style="--c: ${colour}" viewBox="0 0 220 217" aria-hidden="true" focusable="false">
+<circle class="face" cx="110" cy="110" r="104"/><path class="tick" d="${ticks}"/>
+<path class="arc" d="${arc}"/><path class="val" d="${arc}" pathLength="100" stroke-dasharray="${load} 200"/>
+<path class="needle" d="M110,124 L110,34" transform="rotate(${-135 + 2.7 * load} 110 110)"/><circle cx="110" cy="110" r="7" fill="#fff"/>
+<text class="big" x="110" y="160">${load}%</text><text class="sub" x="110" y="181">${temp} °C</text><text x="110" y="82">${name}</text></svg>`;
+}
+
+/** The strip of readings under the first screen, twice over so it runs on without a seam. */
+function strip(): string {
+  const items: Array<[string, string, string]> = [
+    ['Frames a second', 'fps', '144'],
+    ['1% low', 'low', '112'],
+    ['Frame time', 'ft', '6.9 ms'],
+    ['CPU', 'cpu', '55 °C'],
+    ['GPU', 'gpu', '63 °C'],
+    ['GPU hot spot', 'hot', '74 °C'],
+    ['Fans', 'fan', '1100 rpm'],
+    ['GPU power', 'w', '228 W'],
+  ];
+  const row = items.map(([name, v, first]) => `<span>${name}<b data-v="${v}">${first}</b></span>`).join('');
+  return `<div class="strip" aria-hidden="true"><div>${row}${row}</div></div>`;
+}
+
+function lane(name: string, frames: readonly number[], bad: boolean): string {
+  const r = rates(frames);
+  return `<div class="lane${bad ? ' bad' : ''}" data-rise>
+<h3>${name}</h3>
+<canvas data-frames="[${frames.map((f) => f.toFixed(2)).join(',')}]" aria-hidden="true"></canvas>
+<dl><dt>Average</dt><dd>${r.average}</dd><dt>1% low</dt><dd class="low">${r.low}</dd></dl>
+</div>`;
+}
+
+function fan(x: number): string {
+  const blade = 'M0,-9 C18,-26 34,-44 22,-62 C4,-66 -12,-42 -8,-10 Z';
+  return `<g transform="translate(${x} 86)"><circle r="74" fill="#0d1018" stroke="#2b3244" stroke-width="5"/><g class="blades" fill="#8f9ab3">${[0, 51.4, 102.9, 154.3, 205.7, 257.1, 308.6].map((r) => `<path d="${blade}" transform="rotate(${r})"/>`).join('')}</g><circle r="13" fill="#e9edf5"/></g>`;
+}
+
+const TOYS: Array<{ title: string; text: string; scene: string; control: string }> = [
+  {
+    title: 'Fans that follow the heat',
+    text: 'Draw a curve and the fans keep to it, on the boards Clokrix has checked so far. Drag the temperature.',
+    scene: `<svg id="fans" viewBox="0 0 600 270" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${fan(110)}${fan(300)}${fan(490)}
+<path d="M40,258 L213.3,249.5 L343.3,226.3 L456,192.5 L560,184" fill="none" stroke="#22d3ee" stroke-width="3"/><circle class="dot" cx="270" cy="239" r="8" fill="#fff"/></svg>`,
+    control: '<label for="heat">Heat <input id="heat" type="range" min="30" max="90" value="58"><output id="heat-out" for="heat">58 °C, 930 rpm</output></label>',
+  },
+  {
+    title: 'Lights in your game’s colour',
+    text: 'Your keyboard and case take the colour glowing most on the screen, through OpenRGB, MSI Center or an RK61. Press the keys.',
+    scene: '<canvas id="keys" aria-hidden="true"></canvas>',
+    control: '',
+  },
+  {
+    title: 'Your phone is the steering wheel',
+    text: 'Hold it sideways and turn. Racing games see a controller, with the pedals under your thumbs.',
+    scene: `<canvas id="drive" aria-hidden="true"></canvas><svg viewBox="0 0 600 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"><g id="phone" transform="translate(300 172) scale(0.86)"><rect x="-118" y="-56" width="236" height="112" rx="20" fill="#05060a" stroke="#c9d1e0" stroke-width="4"/><rect x="-106" y="-46" width="212" height="92" rx="11" fill="#141925"/><circle r="34" fill="none" stroke="#fff" stroke-width="7"/><path d="M-34,0 L34,0 M0,0 L0,34" stroke="#fff" stroke-width="6"/><rect x="-98" y="-10" width="34" height="48" rx="7" fill="#ff2e93"/><rect x="64" y="-10" width="34" height="48" rx="7" fill="#22d3ee"/></g></svg>`,
+    control: '<label for="steer">Steer <input id="steer" type="range" min="-60" max="60" value="0"><output id="steer-out" for="steer">straight on</output></label>',
+  },
+  {
+    title: 'An overlay in the corner you choose',
+    text: 'Frame rate, temperatures and loads over the game. It is a window of its own: nothing is injected into the game.',
+    scene: `<canvas id="game" aria-hidden="true"></canvas><div class="osd" data-at="tl" aria-hidden="true"><b>FPS</b><span data-v="fps">144</span><b>1% low</b><span data-v="low">112</span><b>GPU</b><span data-v="gpu">63 °C</span><b>CPU</b><span data-v="cpu">55 °C</span></div>`,
+    control: `<div class="corners" role="group" aria-label="The overlay’s corner">${[
+      ['tl', 'Top left'],
+      ['tr', 'Top right'],
+      ['bl', 'Bottom left'],
+      ['br', 'Bottom right'],
+    ]
+      .map(([v, t]) => `<button type="button" value="${v}" aria-pressed="${v === 'tl'}">${t}</button>`)
+      .join('')}</div>`,
+  },
+];
+
 export function home(sellerName: string, c: Currency): string {
   const price = shownPrice(c);
   return `${siteNav('/')}
 <header class="hero">
-  <img class="logo" src="${MAIL_ART}" alt="" width="640" height="200">
-  <h1>Know your PC, and set it up, in one window of glass.</h1>
-  <p class="lead">A light hardware monitor for Windows: every sensor, health and insights, games, fan control, GPU tuning,
-  Windows’ own settings and a phone app. It reads the hardware directly, with no other monitoring app.</p>
-  <div class="actions">
-    <a class="button" href="${DOWNLOAD}">Download for Windows</a>
-    <a class="button quiet" href="/buy">Buy Pro, ${price}</a>
+  <canvas id="road" aria-hidden="true"></canvas>
+  <div>
+    ${lock('h1', 'Every frame,\nevery degree, live.')}
+    <p class="lead">A light hardware monitor for Windows: frame rates, every sensor, health and insights, fan control, GPU
+    tuning, lights and a phone app, in one window of glass. It reads the hardware directly, with no other monitoring app.</p>
+    <div class="actions">
+      <a class="button" href="${DOWNLOAD}">Download for Windows</a>
+      <a class="button quiet" href="/buy">Buy Pro, ${price}</a>
+    </div>
+    <p class="muted">Free to try: every PC gets Pro for 7 days from Clokrix’s first start, no card needed. On a Mac? See
+    <a href="/mac">Clokrix for Mac</a>.</p>
   </div>
-  <p class="muted">Free to try: every PC gets Pro for 7 days from Clokrix’s first start, no card needed. On a Mac? See
-  <a href="/mac">Clokrix for Mac</a>.</p>
+  <div class="cluster">
+    ${gauge('CPU', 'var(--cyan)', 41, 55)}
+    <div class="fps" aria-hidden="true"><b>144</b><span>frames a second</span><canvas></canvas></div>
+    ${gauge('GPU', 'var(--magenta)', 62, 63)}
+    <div class="hold"><button type="button" class="button" id="load">Hold to put it under load</button>
+    <span class="muted">A made-up PC’s readings, to show how they move.</span></div>
+  </div>
 </header>
-<figure class="hero-shot">${shot('dashboard', true)}</figure>
-<section class="cards" aria-labelledby="what">
-  <h2 id="what">What it does</h2>
-  <ul>
-    ${CARDS.map((k) => `<li class="card">${shot(k.shot)}<h3>${k.title}</h3><p>${k.text}</p></li>`).join('\n    ')}
+${strip()}
+<section class="band" aria-labelledby="pace"><div class="in-band">
+  ${lock('h2', 'Same average. One of them stutters.', 'id="pace"')}
+  <p class="lead" data-rise>Both lanes run at 60 frames a second. The lower one has three slow frames every two seconds, and
+  you feel each of them. The average hides them; the 1% low does not. Clokrix keeps both for every game, shows what held
+  the frames back, and replays the session.</p>
+  <div class="lanes">
+    ${lane('Even frames', LANES.steady, false)}
+    ${lane('Three slow ones', LANES.uneven, true)}
+  </div>
+</div></section>
+<section class="band" aria-labelledby="what"><div class="in-band">
+  ${lock('h2', 'What it does', 'id="what"')}
+  <div class="show">
+    <ol class="steps">
+      ${CARDS.map((k) => `<li><h3>${k.title}</h3><p>${k.text}</p>${shot(k.shot)}</li>`).join('\n      ')}
+    </ol>
+    <div class="stage" aria-hidden="true"><div class="win"></div></div>
+  </div>
+  <div class="actions"><a class="button quiet" href="/features">Everything it does</a></div>
+</div></section>
+<section class="band" aria-labelledby="play"><div class="in-band">
+  ${lock('h2', 'The rest of the rig, too', 'id="play"')}
+  <ul class="toys">
+    ${TOYS.map((t, i) => `<li data-rise style="--i: ${i % 2}"><div class="scene">${t.scene}</div><div class="words"><h3>${t.title}</h3><p>${t.text}</p>${t.control}</div></li>`).join('\n    ')}
   </ul>
-  <p><a href="/features">Everything it does</a></p>
-</section>
-<section class="plans" aria-labelledby="plans">
-  <h2 id="plans">Free and Pro</h2>
+</div></section>
+<section class="band" aria-labelledby="plans"><div class="in-band">
+  ${lock('h2', 'Free and Pro', 'id="plans"')}
   <div class="plan-grid">
-    <div class="plan">
+    <div class="plan" data-rise>
       <h3>Free</h3>
-      <p class="price">Free</p>
+      <p class="price">${c === 'INR' ? '₹0' : '$0'}</p>
       <p>The Dashboard, with its layouts and editing, and Settings.</p>
     </div>
-    <div class="plan pro">
+    <div class="plan pro" data-rise style="--i: 1">
       <h3>Pro: ${price}, once, for life</h3>
       <p class="price">${price}</p>
       <p class="muted">${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere.</p>
@@ -95,12 +191,19 @@ export function home(sellerName: string, c: Currency): string {
       <a class="button" href="/buy">Buy Pro</a>
     </div>
   </div>
-</section>
-<section class="faq" aria-labelledby="faq">
-  <h2 id="faq">Questions</h2>
+</div></section>
+<section class="band faq" aria-labelledby="faq"><div class="in-band">
+  ${lock('h2', 'Questions', 'id="faq"')}
   ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n  ')}
-</section>
-<p class="muted">Sold by ${esc(sellerName)}.</p>`;
+</div></section>
+<section class="band last" aria-labelledby="get"><div class="in-band">
+  <div>
+    ${lock('h2', 'Put it on your PC', 'id="get"')}
+    <p>Everything is on for the first 7 days, with no card. Sold by ${esc(sellerName)}.</p>
+    <div class="actions"><a class="button" href="${DOWNLOAD}">Download for Windows</a></div>
+  </div>
+  ${logo('')}
+</div></section>`;
 }
 
 const FEATURES: Array<{ title: string; shot?: ShotName; items: string[] }> = [
@@ -155,15 +258,24 @@ const FEATURES: Array<{ title: string; shot?: ShotName; items: string[] }> = [
 
 export function features(): string {
   return `${siteNav('/features')}
-<h1>Features</h1>
-<p class="lead">Everything Clokrix does on Windows. The Dashboard and Settings are free; the rest is Pro.</p>
+${top('Features', 'Everything Clokrix does on Windows. The Dashboard and Settings are free; the rest is Pro.')}
+<div class="band"><div class="in-band">
 ${FEATURES.map(
   (f) => `<section class="feature">
-  <div><h2>${f.title}</h2><ul>${f.items.map((i) => `<li>${i}</li>`).join('')}</ul></div>
-  ${f.shot ? shot(f.shot) : ''}
+  <div>${lock('h2', f.title)}<ul>${f.items.map((i, n) => `<li data-rise style="--i: ${n}">${i}</li>`).join('')}</ul></div>
+  ${f.shot ? `<div class="tilt" data-rise>${shot(f.shot)}</div>` : ''}
 </section>`,
 ).join('\n')}
-<div class="actions"><a class="button" href="${DOWNLOAD}">Download for Windows</a><a class="button quiet" href="/buy">Buy Pro</a></div>`;
+<div class="actions"><a class="button" href="${DOWNLOAD}">Download for Windows</a><a class="button quiet" href="/buy">Buy Pro</a></div>
+</div></div>`;
+}
+
+/** The first screen of the other pages: the road behind the page's name. */
+function top(title: string, lead: string, more = ''): string {
+  return `<header class="top"><canvas id="road" aria-hidden="true"></canvas><div class="in-band">
+${lock('h1', title)}
+<p class="lead">${lead}</p>${more}
+</div></header>`;
 }
 
 const MAC_HAS = [
@@ -187,26 +299,30 @@ const MAC_HAS_NOT = [
 export function mac(c: Currency): string {
   const price = shownPrice(c, 'mac');
   return `${siteNav('/mac')}
-<h1>Clokrix for Mac</h1>
-<p class="lead">For Macs with Apple silicon (M1 and later) on macOS 14 Sonoma or later: Clokrix’s readings, health and
-insights in the same window of glass.</p>
+${top(
+  'Clokrix for Mac',
+  `For Macs with Apple silicon (M1 and later) on macOS 14 Sonoma or later: Clokrix’s readings, health and
+insights in the same window of glass.`,
+  `
 <div class="actions">
   <a class="button" href="${DOWNLOAD_MAC}">Download for Mac</a>
   <a class="button quiet" href="/buy?p=mac">Buy Pro for Mac, ${price}</a>
 </div>
-<p class="muted">Free to try: every Mac gets Pro for 7 days from Clokrix’s first start, no card needed.</p>
+<p class="muted">Free to try: every Mac gets Pro for 7 days from Clokrix’s first start, no card needed.</p>`,
+)}
+<div class="band"><div class="in-band two">
 <section aria-labelledby="mac-has">
-  <h2 id="mac-has">What it does on a Mac</h2>
-  <ul>${MAC_HAS.map((i) => `<li>${i}</li>`).join('')}</ul>
+  ${lock('h2', 'What it does on a Mac', 'id="mac-has"')}
+  <ul class="ticks">${MAC_HAS.map((i, n) => `<li data-rise style="--i: ${n}">${i}</li>`).join('')}</ul>
 </section>
 <section aria-labelledby="mac-not">
-  <h2 id="mac-not">What it can’t do on a Mac</h2>
-  <ul>${MAC_HAS_NOT.map((i) => `<li>${i}</li>`).join('')}</ul>
+  ${lock('h2', 'What it can’t do on a Mac', 'id="mac-not"')}
+  <ul class="ticks no">${MAC_HAS_NOT.map((i, n) => `<li data-rise style="--i: ${n}">${i}</li>`).join('')}</ul>
 </section>
 <section aria-labelledby="mac-open">
-  <h2 id="mac-open">Opening it the first time</h2>
+  ${lock('h2', 'Opening it the first time', 'id="mac-open"')}
   <p>Clokrix for Mac is not notarised by Apple, so macOS asks you to allow it once:</p>
-  <ol>
+  <ol class="steps3">
     <li>Open the downloaded disk image and drag Clokrix to Applications.</li>
     <li>Open Clokrix from Applications. macOS says it could not check it for malicious software: close that message.</li>
     <li>Open System Settings → Privacy &amp; Security. Under Security, next to the line about Clokrix, choose Open Anyway,
@@ -216,11 +332,12 @@ insights in the same window of glass.</p>
   accent that follows the window behind Clokrix: it looks at that part of the screen for its colour, and keeps nothing.</p>
 </section>
 <section aria-labelledby="mac-pro">
-  <h2 id="mac-pro">Pro for Mac</h2>
+  ${lock('h2', 'Pro for Mac', 'id="mac-pro"')}
   <p>${shownPrice('INR', 'mac')} in India, including all taxes, and ${shownPrice('USD', 'mac')} elsewhere: once, for life, with
   every update, on one Mac at a time. It is a licence of its own: a key for Windows does not turn Pro on on a Mac, nor a
   Mac’s on a PC.</p>
-</section>`;
+</section>
+</div></div>`;
 }
 
 /** "3.0.0" as "3.0", "2.6.6" as it is. */
@@ -230,45 +347,11 @@ function short(v: string): string {
 
 export function whatsNew(): string {
   const [first, ...rest] = NOTES;
-  const items = (r: (typeof NOTES)[number]) => `<ul class="notes">${r.items.map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.text)}</li>`).join('')}</ul>`;
+  const items = (r: (typeof NOTES)[number], rise = '') => `<ul class="notes">${r.items.map((i) => `<li${rise}><b>${esc(i.title)}</b> ${esc(i.text)}</li>`).join('')}</ul>`;
   return `${siteNav('/whats-new')}
-<h1>What’s new</h1>
-${first ? `<h2>Clokrix ${esc(short(first.version))}</h2>${items(first)}` : ''}
-${rest.map((r) => `<details><summary>Clokrix ${esc(short(r.version))}</summary>${items(r)}</details>`).join('\n')}`;
+${top('What’s new', 'Every version’s notes, the newest first, as Clokrix itself shows them after an update.')}
+<div class="band"><div class="in-band">
+${first ? `${lock('h2', `Clokrix ${esc(short(first.version))}`)}${items(first, ' data-rise')}` : ''}
+${rest.map((r) => `<details><summary>Clokrix ${esc(short(r.version))}</summary>${items(r)}</details>`).join('\n')}
+</div></div>`;
 }
-
-/** The website's own look, on top of the checkout's (page.ts). */
-export const SITE_STYLE = `
-  nav.site { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: -8px 0 18px; }
-  nav.site .brand { color: var(--text); font-weight: 700; font-size: 1.1rem; text-decoration: none; }
-  nav.site .links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  nav.site a { color: var(--text); text-decoration: none; }
-  nav.site a[aria-current='page'] { color: var(--accent); }
-  nav.site a:hover { text-decoration: underline; }
-  .hero { text-align: center; padding: 12px 0 8px; }
-  .hero .logo { width: min(320px, 70%); height: auto; }
-  .hero h1 { margin: 8px auto 10px; max-width: 34rem; font-size: clamp(1.5rem, 4vw, 2.3rem); line-height: 1.2; }
-  .lead { max-width: 40rem; margin: 0 auto 12px; color: var(--muted); font-size: 1.05rem; }
-  .hero .actions { justify-content: center; }
-  img { max-width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--edge); }
-  .hero-shot { margin: 18px 0 8px; }
-  .hero-shot img { box-shadow: 0 30px 60px -30px rgb(0 0 0 / 55%); }
-  .cards ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 14px; margin: 0 0 10px; padding: 0; list-style: none; color: var(--text); }
-  .card { margin: 0; padding: 12px; border: 1px solid var(--edge); border-radius: 16px; background: var(--card); box-shadow: inset 0 1px 0 var(--rim); }
-  .card h3 { margin: 10px 0 4px; font-size: 1rem; }
-  .card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
-  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 14px; }
-  .plan { padding: 16px; border: 1px solid var(--edge); border-radius: 16px; background: var(--card); box-shadow: inset 0 1px 0 var(--rim); }
-  .plan.pro { border-color: var(--accent); }
-  .plan h3 { margin: 0; font-size: 1rem; }
-  .plan .price { margin: 4px 0 8px; font-size: 1.6rem; }
-  .faq details { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
-  .faq summary { margin: 0; color: var(--text); font-weight: 600; }
-  .faq p { margin: 8px 0 0; color: var(--muted); }
-  .feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px; align-items: center; margin: 18px 0; }
-  .feature ul { color: var(--muted); }
-  @media (max-width: 760px) { .feature { grid-template-columns: minmax(0, 1fr); } }
-  .notes { color: var(--text); }
-  .notes li { margin-bottom: 10px; }
-  .notes b { display: block; }
-`;
