@@ -7356,6 +7356,11 @@ phone wheel, the lighting, and Windows settings.
       startup volume and the platform's UUID; no SMC and no IOReport, as a virtual Mac has none,
       and a GPU entry without a name. The providers show load and memory there and leave the
       rest out (tested so on Linux).
+- [x] **The first Mac build** (CI run 50741790502 on d46ac1e, its Mac job green end to end):
+      clippy for the Mac crate, the core and the app on Apple silicon; the Mac's readings; the
+      core's tests (1,088) and the app's; then `Clokrix.app` and `Clokrix_3.0.0_aarch64.dmg`,
+      kept 3 days as `clokrix-mac-<commit>` (6.4 MB). Not signed yet; the app has no vibrancy,
+      menu bar entry or login item of its own yet (next).
 - [x] **The benchmark on a fast Mac**: a measured pass shorter than a reading's tick (CI's
       shortened run on GitHub's Mac) had no reading for its power, so "CPU points per watt"
       was missing. A pass that ends between readings now counts the next one, and the last
