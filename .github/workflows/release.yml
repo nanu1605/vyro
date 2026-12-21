@@ -358,7 +358,7 @@ jobs:
             platforms = @{ 'windows-x86_64' = $platform; 'windows-x86_64-msi' = $platform }
           } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 release\latest.json
           # The manifest changes when the Mac's update joins it (3.1), so it is not summed.
-          Get-ChildItem release -File -Exclude latest.json | ForEach-Object {
+          Get-ChildItem release -File | Where-Object Name -ne 'latest.json' | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii release\SHA256SUMS.txt
           Get-Content release\SHA256SUMS.txt | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
