@@ -3,7 +3,7 @@
 // Plain HTML in the system font, light or dark as the buyer's system is; the only script from
 // elsewhere is Razorpay's.
 
-import { PRICES, REFUND_DAYS, shownPrice, type Currency } from './rules';
+import { PRODUCTS, priceOf, REFUND_DAYS, shownPrice, type Currency, type Product } from './rules';
 import { STATES } from './gst';
 
 export function esc(s: string): string {
@@ -142,9 +142,10 @@ export function pageHeaders(nonce: string): Record<string, string> {
   };
 }
 
-/** `/buy` in `currency`, the app's code kept. */
-function buyIn(currency: Currency, claim: string | null): string {
+/** `/buy` in `currency`, the app's code and the product (3.1: `p=mac`) kept. */
+function buyIn(currency: Currency, claim: string | null, product: Product = 'windows'): string {
   const q = new URLSearchParams(claim ? { c: claim } : {});
+  if (product === 'mac') q.set('p', 'mac');
   q.set('cur', currency.toLowerCase());
   return `/buy?${q}`;
 }
@@ -162,14 +163,24 @@ export function checkoutPage(o: {
   currency: Currency;
   country: string | null;
   countries: Array<[string, string]>;
+  /** Clokrix Pro for Windows, or for Mac (3.1), at its own price. */
+  product?: Product;
 }): string {
-  const p = PRICES[o.currency];
-  const price = shownPrice(o.currency);
-  const options = { key: o.keyId, amount: p.amount, currency: p.currency, name: o.seller, description: 'Clokrix Pro: lifetime, one PC' };
+  const product = o.product ?? 'windows';
+  const what = PRODUCTS[product];
+  const p = priceOf(product, o.currency);
+  const price = shownPrice(o.currency, product);
+  const options = {
+    key: o.keyId,
+    amount: p.amount,
+    currency: p.currency,
+    name: o.seller,
+    description: `${what.name}: lifetime, one ${what.computer}`,
+  };
   const other =
     o.currency === 'INR'
-      ? `<a href="${esc(buyIn('USD', o.claim))}">Not in India? Pay ${shownPrice('USD')} instead.</a>`
-      : `<a href="${esc(buyIn('INR', o.claim))}">In India? Pay ${shownPrice('INR')} instead.</a>`;
+      ? `<a href="${esc(buyIn('USD', o.claim, product))}">Not in India? Pay ${shownPrice('USD', product)} instead.</a>`
+      : `<a href="${esc(buyIn('INR', o.claim, product))}">In India? Pay ${shownPrice('INR', product)} instead.</a>`;
   // The connection's country first; in rupees, India if it is not known.
   const here = o.country ?? (o.currency === 'INR' ? 'IN' : '');
   const countryOptions = [`<option value=""${here ? '' : ' selected'}>Choose your country</option>`]
@@ -183,14 +194,14 @@ export function checkoutPage(o: {
     )
     .join('');
   return page({
-    title: 'Clokrix Pro',
+    title: what.name,
     seller: o.seller,
     nonce: o.nonce,
-    body: `<h1>Clokrix Pro</h1>
+    body: `<h1>${esc(what.name)}</h1>
 <p class="price">${price} <span class="muted">once, for life${o.currency === 'INR' ? ', including all taxes' : ''}</span></p>
 <ul>
   <li>Every part of Clokrix, not only the Dashboard</li>
-  <li>On one PC; you can move it to another</li>
+  <li>On one ${what.computer}; you can move it to another${product === 'mac' ? ' Mac' : ''}</li>
   <li>Every update, for good</li>
 </ul>
 <form id="paid" method="post" action="/paid">
@@ -217,8 +228,8 @@ export function checkoutPage(o: {
 <label for="business">The business's legal name</label>
 <input id="business" name="business" autocomplete="organization" maxlength="120">
 </details>
-<p id="rupees" class="muted" hidden>In India, Clokrix Pro is ${shownPrice('INR')}, GST included:
-<a href="${esc(buyIn('INR', o.claim))}">pay in rupees</a>.</p>
+<p id="rupees" class="muted" hidden>In India, ${esc(what.name)} is ${shownPrice('INR', product)}, GST included:
+<a href="${esc(buyIn('INR', o.claim, product))}">pay in rupees</a>.</p>
 <button id="pay" type="button">Pay ${price}</button>
 <p class="muted after">${o.claim ? 'Clokrix turns Pro on by itself once you have paid. ' : ''}Sold by ${esc(o.seller)}; Razorpay
 takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a></p>
@@ -313,7 +324,7 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
       const res = await fetch('/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({ c: claim, cur, name }, bill)),
+        body: JSON.stringify(Object.assign({ c: claim, cur, name, product: ${JSON.stringify(product)} }, bill)),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(String(res.status)), { code: j.error });

@@ -474,6 +474,71 @@ describe('a key on one PC', () => {
   });
 });
 
+describe('Clokrix Pro for Mac (3.1): its own purchase, at ₹15,000 or $180', () => {
+  async function macOrder(c: string, cur?: string): Promise<string> {
+    const res = await fetch(`${base}/order`, {
+      method: 'POST',
+      headers: { ...from(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ c, name: BUYER, product: 'mac', ...(cur ? { cur } : {}), ...BILL }),
+    });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { order_id: string }).order_id;
+  }
+
+  async function macKey(): Promise<string> {
+    const c = claimCode();
+    expect((await paid(payment(await macOrder(c), { amount: 18000, currency: 'USD' }))).status).toBe(200);
+    const got = await claim(c);
+    expect(got.status).toBe(200);
+    return got.key!;
+  }
+
+  const payload = (token: string) => JSON.parse(Buffer.from(token.split('.')[0]!, 'base64url').toString()) as Record<string, unknown>;
+
+  it('has a page of its own, and makes its order at its price', async () => {
+    const page = await (await fetch(`${base}/buy?p=mac&cur=usd`, { headers: from() })).text();
+    expect(page).toContain('<h1>Clokrix Pro for Mac</h1>');
+    expect(page).toContain('$180');
+    expect(page).toContain('On one Mac');
+    expect(page).toContain('/buy?p=mac&amp;cur=inr');
+    const c = claimCode();
+    const id = await macOrder(c);
+    const o = orders.find((x) => x.id === id)!;
+    expect([o.body.amount, o.body.currency]).toEqual([18000, 'USD']);
+    expect(o.body.notes).toEqual({ product: 'clokrix-pro-mac', claim: c, name: BUYER });
+    const rupees = await macOrder(claimCode(), 'inr');
+    const r = orders.find((x) => x.id === rupees)!;
+    expect([r.body.amount, r.body.currency]).toEqual([1500000, 'INR']);
+  });
+
+  it('turns Pro on on a Mac only, signed so, and a Windows key on Windows only', async () => {
+    const mac = await macKey();
+    const pc = pcId();
+    const on = await post('/activate', { key: mac, pc, platform: 'mac' });
+    expect(on.status).toBe(200);
+    expect(payload(on.body.activation as string)).toMatchObject({ v: 1, pc, edition: 'pro', platform: 'mac' });
+    // Windows' app says no platform: the Mac's key is refused, and stays on its Mac.
+    expect(await post('/activate', { key: mac, pc: pcId(), move: true })).toEqual({ status: 409, body: { error: 'other-product', product: 'mac' } });
+    expect((await post('/check', { key: mac, pc })).body).toEqual({ ok: true });
+    const win = await bought();
+    expect(await post('/activate', { key: win, pc: pcId(), platform: 'mac' })).toEqual({
+      status: 409,
+      body: { error: 'other-product', product: 'windows' },
+    });
+    const w = await post('/activate', { key: win, pc: pcId() });
+    expect(w.status).toBe(200);
+    expect(payload(w.body.activation as string)).not.toHaveProperty('platform');
+  });
+
+  it('paid in rupees at ₹15,000 gives a Mac key', async () => {
+    const c = claimCode();
+    expect((await paid(payment(await macOrder(c, 'inr'), { amount: 1500000, currency: 'INR' }))).status).toBe(200);
+    const got = await claim(c);
+    expect(got.status).toBe(200);
+    expect((await post('/activate', { key: got.key, pc: pcId(), platform: 'mac' })).status).toBe(200);
+  });
+});
+
 describe('one address asking too often', () => {
   it('waits after 40 requests in a minute', async () => {
     // The limit counts each clock minute's requests: 41 sent across the turn of a minute would be

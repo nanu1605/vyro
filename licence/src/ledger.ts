@@ -28,7 +28,7 @@
 // next start (setting a secret, or a deploy, starts it again), whatever its age.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc } from './rules';
+import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, productOf, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc, type Product } from './rules';
 import {
   CREDIT_SERIES,
   financialYear,
@@ -76,14 +76,24 @@ export interface Licence {
   key: string;
   pc: string | null;
   revoked: boolean;
+  /** What it was bought for (3.1): a key works on its own product's computers only. */
+  product: Product;
 }
 
 /** Who turned a key off: the owner, on the dashboard (2.6), or a refund. */
 export type OffBy = 'owner' | 'refund';
 
 export type Activated =
-  | { ok: true; lic: string }
-  | { ok: false; status: number; error: 'no-key' | 'revoked' | 'in-use' | 'moved-recently'; until?: number; by?: 'owner' };
+  | { ok: true; lic: string; product: Product }
+  | {
+      ok: false;
+      status: number;
+      error: 'no-key' | 'revoked' | 'in-use' | 'moved-recently' | 'other-product';
+      until?: number;
+      by?: 'owner';
+      /** With `other-product`: what the key is for. */
+      product?: Product;
+    };
 
 export type Checked = { ok: true } | { ok: false; reason: 'no-key' | 'revoked' | 'moved' | 'released'; by?: 'owner' };
 
@@ -231,6 +241,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
       ['amount', 'INTEGER'],
       ['currency', 'TEXT'],
       ['label', 'TEXT'],
+      // Added with Clokrix Pro for Mac (3.1): every key before it is Windows'.
+      ['product', "TEXT NOT NULL DEFAULT 'windows'"],
     ]) {
       if (!cols.some((c) => c.name === name)) this.sql.exec(`ALTER TABLE licences ADD COLUMN ${name} ${type}`);
     }
@@ -368,7 +380,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       const lic = paid?.lic ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
       if (!paid) {
         this.sql.exec(
-          'INSERT INTO licences (lic, key, payment, issued, test, amount, currency) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO licences (lic, key, payment, issued, test, amount, currency, product) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           lic,
           newKey(),
           paymentId,
@@ -376,6 +388,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
           test ? 1 : 0,
           amount,
           currency,
+          // The price paid says which: ₹15,000 or $180 is the Mac's (3.1).
+          (amount !== null && currency !== null ? productOf(amount, currency) : null) ?? 'windows',
         );
         // An invoice that cannot be made never keeps the key from the buyer.
         if (seller && amount !== null && currency !== null) {
@@ -590,13 +604,21 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** A key given, not sold (the key page), to `label` if the owner named who (the dashboard). */
-  give(label: string | null = null, bill: Bill | null = null, seller: SellerTax | null = null): Licence {
+  give(label: string | null = null, bill: Bill | null = null, seller: SellerTax | null = null, product: Product = 'windows'): Licence {
     const lic = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     const payment = `given:${crypto.randomUUID()}`;
     // The key and its bill together, or neither (the owner's accountant, 2026-12-17: a bill for
     // each key given, priced ₹0); emailed straight after, as an invoice is.
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('INSERT INTO licences (lic, key, payment, issued, test, label) VALUES (?, ?, ?, ?, 0, ?)', lic, newKey(), payment, this.now(), label);
+      this.sql.exec(
+        'INSERT INTO licences (lic, key, payment, issued, test, label, product) VALUES (?, ?, ?, ?, 0, ?, ?)',
+        lic,
+        newKey(),
+        payment,
+        this.now(),
+        label,
+        product,
+      );
       if (bill && seller) this.addInvoice(lic, null, payment, false, 0, 'INR', seller, bill, undefined, true);
     });
     if (bill && seller) void this.ctx.storage.setAlarm(Date.now());
@@ -699,9 +721,12 @@ export class Ledger extends DurableObject<LedgerEnv> {
 
   private licence(lic: string): Licence | null {
     const r = this.sql
-      .exec<{ lic: string; key: string; pc: string | null; revoked: number | null }>('SELECT lic, key, pc, revoked FROM licences WHERE lic = ?', lic)
+      .exec<{ lic: string; key: string; pc: string | null; revoked: number | null; product: string }>(
+        'SELECT lic, key, pc, revoked, product FROM licences WHERE lic = ?',
+        lic,
+      )
       .toArray()[0];
-    return r ? { lic: r.lic, key: r.key, pc: r.pc, revoked: !!r.revoked } : null;
+    return r ? { lic: r.lic, key: r.key, pc: r.pc, revoked: !!r.revoked, product: r.product === 'mac' ? 'mac' : 'windows' } : null;
   }
 
   /** The key of a paid purchase the app started, once: a code seen again gets nothing. */
@@ -726,8 +751,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
 
   private byKey(key: string) {
     return this.sql
-      .exec<{ lic: string; pc: string | null; moved: number | null; revoked: number | null; revoked_by: string | null; test: number }>(
-        'SELECT lic, pc, moved, revoked, revoked_by, test FROM licences WHERE key = ?',
+      .exec<{ lic: string; pc: string | null; moved: number | null; revoked: number | null; revoked_by: string | null; test: number; product: string }>(
+        'SELECT lic, pc, moved, revoked, revoked_by, test, product FROM licences WHERE key = ?',
         key,
       )
       .toArray()[0];
@@ -747,11 +772,14 @@ export class Ledger extends DurableObject<LedgerEnv> {
   /** Pro on `pc`: the PC the key is on already, or a key on none. With `move`, also a key on another
    * PC, at most once in MOVE_DAYS: that PC is then no longer Pro. `about` is what the app (2.6)
    * says of the PC: a PC the key moves to starts with its own, or none. */
-  activate(key: string, pc: string, move: boolean, live: boolean, about: AboutPc | null = null): Activated {
+  activate(key: string, pc: string, move: boolean, live: boolean, about: AboutPc | null = null, platform: Product = 'windows'): Activated {
     return this.ctx.storage.transactionSync((): Activated => {
       const l = this.byKey(key);
       if (!l) return { ok: false, status: 404, error: 'no-key' };
       if (this.off(l, live)) return { ok: false, status: 403, error: 'revoked', ...this.by(l) };
+      // A key for the other kind of computer (3.1) turns nothing on, and its PC stays as it was.
+      const product: Product = l.product === 'mac' ? 'mac' : 'windows';
+      if (product !== platform) return { ok: false, status: 409, error: 'other-product', product };
       const now = this.now();
       const said = about ? JSON.stringify(about) : null;
       if (l.pc && l.pc !== pc) {
@@ -763,7 +791,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       } else {
         this.sql.exec('UPDATE licences SET checked = ?, about = COALESCE(?, about) WHERE lic = ?', now, said, l.lic);
       }
-      return { ok: true, lic: l.lic };
+      return { ok: true, lic: l.lic, product };
     });
   }
 

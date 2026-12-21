@@ -7365,8 +7365,20 @@ phone wheel, the lighting, and Windows settings.
 
 ### Step 3: Pro for Mac
 
-- [ ] The second product, keys that carry their platform, invoices, the dashboard, the legal
-      pages, and the website's Mac download.
+- [x] **The second product** (`licence/src/rules.ts`, `PRODUCTS`): Clokrix Pro for Mac at
+      ₹15,000 (GST included) or $180. `/buy?p=mac` is its page ("Clokrix Pro for Mac", "On one
+      Mac", the other currency a click away keeping the product); its order is made at its price,
+      noted `clokrix-pro-mac`.
+- [x] **Keys carry their product**: the ledger keeps it (`product`, every key before it
+      Windows'), from the price paid, or the owner's choice for a key given. `/activate` takes
+      the app's `platform` (`mac`; none is Windows) and refuses the other product's key with
+      `other-product` and what the key is for, leaving it where it is. A Mac's activation is
+      signed with `platform: "mac"`; Windows' are signed as before, so every key sold works as
+      it did. Tests (3 new, 108 in all): the page and its orders in both currencies, a Mac key
+      on a Mac only and a Windows key on Windows only, the rupee price.
+- [ ] Invoices and emails naming the product, the dashboard's product per key and in Give a
+      key, the legal pages with both prices, and the website's Mac download (deployed with
+      3.1).
 
 ### Step 5: records
 

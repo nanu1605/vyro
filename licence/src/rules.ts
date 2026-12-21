@@ -22,14 +22,54 @@ export function chosenCurrency(cur: unknown): Currency | null {
   return c === 'INR' || c === 'USD' ? c : null;
 }
 
-/** "₹10,000" or "$100". */
-export function shownPrice(c: Currency): string {
-  return c === 'INR' ? '₹10,000' : '$100';
+/** What is sold (3.1): Clokrix Pro for Windows, and Clokrix Pro for Mac, a purchase of its own at
+ * its own price (the owner, 2026-12-21: "15000", then "$180 elsewhere": ₹15,000 in India,
+ * including all taxes, and $180 elsewhere). A key works on its own product's computers only. */
+export type Product = 'windows' | 'mac';
+
+export const PRODUCTS: Record<Product, { name: string; line: string; computer: string; prices: Record<Currency, number>; shown: Record<Currency, string> }> = {
+  windows: {
+    name: 'Clokrix Pro',
+    line: 'Clokrix Pro: lifetime licence for one PC',
+    computer: 'PC',
+    prices: { INR: PRICES.INR.amount, USD: PRICES.USD.amount },
+    shown: { INR: '₹10,000', USD: '$100' },
+  },
+  mac: {
+    name: 'Clokrix Pro for Mac',
+    line: 'Clokrix Pro for Mac: lifetime licence for one Mac',
+    computer: 'Mac',
+    prices: { INR: 1_500_000, USD: 18_000 },
+    shown: { INR: '₹15,000', USD: '$180' },
+  },
+};
+
+/** `x` as a product: `mac`, else Windows'. */
+export function chosenProduct(x: unknown): Product {
+  return x === 'mac' ? 'mac' : 'windows';
 }
 
-/** `amount` in `currency` is Clokrix Pro's price in it. */
+/** A product's price in `currency`, as Razorpay counts it. */
+export function priceOf(p: Product, currency: Currency): { amount: number; currency: Currency } {
+  return { amount: PRODUCTS[p].prices[currency], currency };
+}
+
+/** "₹10,000" or "$100" (Windows'), "₹15,000" or "$180" (the Mac's). */
+export function shownPrice(c: Currency, p: Product = 'windows'): string {
+  return PRODUCTS[p].shown[c];
+}
+
+/** The product `amount` in `currency` buys; null if it is no product's price. */
+export function productOf(amount: number, currency: string): Product | null {
+  for (const p of Object.keys(PRODUCTS) as Product[]) {
+    if ((Object.entries(PRODUCTS[p].prices) as [Currency, number][]).some(([c, a]) => a === amount && c === currency)) return p;
+  }
+  return null;
+}
+
+/** `amount` in `currency` is a product's price in it. */
 export function isPrice(amount: number, currency: string): boolean {
-  return Object.values(PRICES).some((p) => p.amount === amount && p.currency === currency);
+  return productOf(amount, currency) !== null;
 }
 /** A key moves to another PC at most once in this long. */
 export const MOVE_DAYS = 30;
@@ -217,6 +257,8 @@ export interface Activation {
   edition: 'pro';
   /** When it was signed, Unix seconds. */
   issued: number;
+  /** A Mac's key (3.1); none on Windows' activations, which stay as they were signed before. */
+  platform?: 'mac';
 }
 
 /** The app's private key (PKCS #8, base64), as set on the Worker. */

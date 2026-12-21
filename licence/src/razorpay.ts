@@ -3,7 +3,7 @@
 // dashboard also reads its lists of payments and orders, for each buyer's name, email and phone:
 // read when the dashboard opens, never kept here.
 
-import { isPrice, PRICES, type Currency } from './rules';
+import { isPrice, priceOf, type Currency, type Product } from './rules';
 
 export interface Razorpay {
   /** https://api.razorpay.com, or the tests' stand-in. */
@@ -47,13 +47,21 @@ async function call<T>(r: Razorpay, method: string, path: string, body?: unknown
   return (await res.json()) as T;
 }
 
-/** A new order for Clokrix Pro at its price in `currency`; `claim` is the app's code, when the app
- * started the purchase, and `name` the buyer's (2.6), kept by Razorpay with the order. */
-export async function createOrder(r: Razorpay, receipt: string, claim: string | null, currency: Currency, name?: string): Promise<string> {
-  const notes: Record<string, string> = { product: 'clokrix-pro' };
+/** A new order for Clokrix Pro (or Clokrix Pro for Mac, 3.1) at its price in `currency`; `claim`
+ * is the app's code, when the app started the purchase, and `name` the buyer's (2.6), kept by
+ * Razorpay with the order. */
+export async function createOrder(
+  r: Razorpay,
+  receipt: string,
+  claim: string | null,
+  currency: Currency,
+  name?: string,
+  product: Product = 'windows',
+): Promise<string> {
+  const notes: Record<string, string> = { product: product === 'mac' ? 'clokrix-pro-mac' : 'clokrix-pro' };
   if (claim) notes.claim = claim;
   if (name) notes.name = name;
-  const o = await call<{ id: string }>(r, 'POST', '/v1/orders', { ...PRICES[currency], receipt, notes });
+  const o = await call<{ id: string }>(r, 'POST', '/v1/orders', { ...priceOf(product, currency), receipt, notes });
   if (typeof o.id !== 'string' || !o.id) throw new Error('Razorpay gave no order id');
   return o.id;
 }

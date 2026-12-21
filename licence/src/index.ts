@@ -105,6 +105,7 @@ import {
   b64url,
   chosenCurrency,
   cleanName,
+  chosenProduct,
   currencyFor,
   DASH_SECONDS,
   deviceName,
@@ -443,6 +444,7 @@ export default {
           currency: currency(req, url.searchParams.get('cur')),
           country: COUNTRIES.has(country) ? country : null,
           countries: countries(),
+          product: chosenProduct(url.searchParams.get('p')),
         }),
       );
     }
@@ -464,7 +466,7 @@ export default {
       if ('error' in bill) return json(400, { error: bill.error });
       let order: string;
       try {
-        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, cur, name);
+        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, cur, name, chosenProduct(b?.product));
       } catch {
         return json(502, { error: 'razorpay' });
       }
@@ -860,14 +862,24 @@ export default {
       const about = aboutPc(b?.about);
       if (path === '/check') return json(200, await ledger.check(key, pc, live(env), about));
       if (!env.LICENCE_SIGNING_KEY) return json(503, { error: 'not-open' });
-      const a = await ledger.activate(key, pc, b?.move === true, live(env), about);
-      if (!a.ok) return json(a.status, { error: a.error, ...(a.until ? { until: a.until } : {}), ...(a.by ? { by: a.by } : {}) });
+      // The app's computer (3.1): a Mac says so; an app that says nothing is Windows'.
+      const platform = chosenProduct(b?.platform);
+      const a = await ledger.activate(key, pc, b?.move === true, live(env), about, platform);
+      if (!a.ok) {
+        return json(a.status, {
+          error: a.error,
+          ...(a.until ? { until: a.until } : {}),
+          ...(a.by ? { by: a.by } : {}),
+          ...(a.product ? { product: a.product } : {}),
+        });
+      }
       const token = await signActivation(await signingKey(env.LICENCE_SIGNING_KEY), {
         v: 1,
         lic: a.lic,
         pc,
         edition: 'pro',
         issued: Math.floor(Date.now() / 1000),
+        ...(a.product === 'mac' ? { platform: 'mac' as const } : {}),
       });
       return json(200, { activation: token, key });
     }
