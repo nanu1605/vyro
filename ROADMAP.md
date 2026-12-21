@@ -7772,7 +7772,9 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
   - Settings' search does not list the views' cards, on Windows either.
 - [x] **Records:** 3.2.0's notes; the website's Mac page (what it has, what stays System
       Settings'); README; `docs/control-safety.md`; `docs/field-check-3.2.md`; version 3.2.0.
-- [ ] **Push** to `claude/vyro-3.2` (a new branch: the owner's go first), then CI.
+- [x] **Pushed** to `claude/vyro-3.2`: the owner, asked whether to push it so CI checks it: "Push
+      it (Recommended)".
+- [ ] **CI on the branch**: its Mac job (the only one that builds the Mac's own code).
 - [ ] **Release 3.2** on the owner's "release 3.2", and the website deployed on their go.
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 
