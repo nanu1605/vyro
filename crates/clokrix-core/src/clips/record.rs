@@ -983,6 +983,9 @@ mod screen {
         unsafe { SendInput(&all, std::mem::size_of::<INPUT>() as i32) };
     }
 
+    /// Small enough for any display a test may run on.
+    const WINDOW: (u32, u32) = (640, 480);
+
     /// A window of this program's that changes colour, as a game would, until `stop` hears of it.
     fn window(stop: Receiver<()>) -> Option<()> {
         // SAFETY: a window of a system class, used and destroyed on this thread.
@@ -994,8 +997,8 @@ mod screen {
                 WINDOW_STYLE(WS_POPUP.0 | WS_VISIBLE.0),
                 100,
                 80,
-                1280,
-                720,
+                WINDOW.0 as i32,
+                WINDOW.1 as i32,
                 None,
                 None,
                 None,
@@ -1016,8 +1019,8 @@ mod screen {
                 let r = RECT {
                     left: 0,
                     top: 0,
-                    right: 1280,
-                    bottom: 720,
+                    right: WINDOW.0 as i32,
+                    bottom: WINDOW.1 as i32,
                 };
                 FillRect(dc, &r, brush);
                 let _ = GdiFlush();
@@ -1115,7 +1118,7 @@ mod screen {
                 size.1,
                 last / 10_000
             );
-            assert_eq!(size, (1280, 720), "only the window");
+            assert_eq!(size, WINDOW, "only the window");
             assert!(secs > 2.0 && seen >= 20, "{seen} pictures in {secs} s");
             files.push(file);
         }

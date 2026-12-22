@@ -254,7 +254,7 @@ fn device(adapter: &IDXGIAdapter) -> Result<(ID3D11Device, ID3D11DeviceContext),
             Some(&mut ctx),
         )
     }
-    .map_err(|e| other("Direct3D", &e))?;
+    .map_err(|e| CaptureError::Other(format!("the graphics card cannot process video ({e})")))?;
     let (Some(device), Some(ctx)) = (device, ctx) else {
         return Err(CaptureError::Other("Direct3D: no device".into()));
     };
