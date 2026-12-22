@@ -8049,7 +8049,9 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
     nothing burns in. Esc or a double click turns it off.
 - [x] **Checked here** (2026-12-22): the core and page tests, clippy for Linux and Windows, and new
       sweep checks of the window at 1920 × 480, 480 × 1280 and 800 × 480 and of its card.
-- [ ] **CI** on the pushed branch.
+- [x] **CI** (run 51025110687, 217a58b): Linux, Windows, the accessibility sweep and the Mac. The
+      Mac job was first cancelled before any step ran, having found no machine; its one re-run
+      passed. This is the commit a release of 3.5 is made from.
 - [ ] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`.
 - [ ] **Release 3.5**, on the owner's go.
 
