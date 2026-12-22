@@ -9,7 +9,7 @@
 import { esc } from './page';
 import { figure, istDate, type CreditNote, type Invoice } from './gst';
 import { invoiceFile, invoicePdf, isCredit } from './pdf';
-import { PRODUCTS, REFUND_DAYS } from './rules';
+import { PRODUCTS, refundDays } from './rules';
 
 /** Where the Worker serves the emails' moving logo. A new picture takes a new name: whoever
  * fetched this one (an email app, or its image proxy) may keep it a year. */
@@ -123,12 +123,13 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
         : 'Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.',
     );
   }
+  const days = refundDays(inv.paid ?? inv.issued);
   // A key given was not paid for, so there is nothing to refund.
   const ask = inv.free
     ? 'Questions: reply to this email.'
     : m
-      ? `The next month is charged on ${istDate(m.to)}. Cancel at any time in Clokrix (Settings → Clokrix Pro) or at ${inv.seller.website ? `https://${inv.seller.website}/cancel` : 'the website'}. Questions${m.n === 1 ? `, or a refund within ${REFUND_DAYS} days` : ''}: reply to this email.`
-      : `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`;
+      ? `The next month is charged on ${istDate(m.to)}. Cancel at any time in Clokrix (Settings → Clokrix Pro) or at ${inv.seller.website ? `https://${inv.seller.website}/cancel` : 'the website'}. Questions${m.n === 1 ? `, or a refund within ${days} days` : ''}: reply to this email.`
+      : `Questions, or a refund within ${days} days: reply to this email.`;
   lines.push('', ask, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
   const text = lines.join('\n');
   const body = [

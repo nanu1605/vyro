@@ -8029,12 +8029,22 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       the commit a release of 3.4 is made from.
 - [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
 - [x] **Released within 3.5.0.**
-- [ ] **The owner, in Razorpay's dashboard:** `docs/pro.md`, Setting it up, step 8: Subscriptions on,
-      foreign cards charged monthly in dollars, the webhook's `subscription.` events.
-- [ ] **The owner's read** of the terms, privacy and refunds pages for a plan.
-- [ ] **Turn the plan on**, on the owner's go: the policy pages' dates set to that day,
-      `MONTHLY` set to `on`, and a note in the next version's What's new. The website is not
-      deployed from this branch before that, since its policy pages already speak of the plan.
+- [x] **The owner, in Razorpay's dashboard** (`docs/pro.md`, Setting it up, step 8), 2026-12-22:
+      "Subscription is on."; the webhook's ten `subscription.` events ticked beside
+      `payment.captured`, `order.paid` and `refund.processed`; and on foreign cards in dollars: "They
+      have no problem with dollars. They have already accepted international payments for my
+      account."
+- [x] **The owner's read** (2026-12-22). Of the three rules (the first month refunded, the starting
+      price kept, 5 days after a missed payment) and the privacy page's Game clips paragraph: "Both
+      are fine". Then: "Refunds will only be given under 3 days, not 14."
+- [x] **Refunds within 3 days**, for a lifetime key and a plan's first month: `REFUND_DAYS`, on the
+      payment page, the home page, the terms, the refunds page and the invoice's email. A purchase
+      from before 23 December 2026 keeps its 14 days (`refundDays`), as the terms say; the 2.5.1
+      note no longer names a number.
+- [ ] **Turn the plan on**, on the owner's go: `MONTHLY` is set to `on` and the policy pages are
+      dated 23 December 2026, so the deploy opens the plan. If it is deployed on a later day, that
+      day goes in `UPDATED` and `REFUND_DAYS_SINCE` first. Then a note in the next version's What's
+      new. The website is not deployed from this branch before that.
 
 ### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
 

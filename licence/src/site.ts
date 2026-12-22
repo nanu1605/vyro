@@ -35,9 +35,9 @@ export interface Seller {
 const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
-  '/terms': '22 December 2026',
-  '/privacy': '22 December 2026',
-  '/refunds': '22 December 2026',
+  '/terms': '23 December 2026',
+  '/privacy': '23 December 2026',
+  '/refunds': '23 December 2026',
   '/delivery': '21 December 2026',
 };
 

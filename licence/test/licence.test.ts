@@ -677,7 +677,7 @@ describe('the website', () => {
     expect(home).toContain('Download for Windows');
     expect(home).toContain('7 days');
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
-    expect(refunds).toContain('within 14 days');
+    expect(refunds).toContain('within 3 days');
     expect(refunds).toContain('help@example.test');
   });
 
@@ -810,7 +810,7 @@ describe('the website', () => {
     }
   });
 
-  it('keeps the courts and consumer routes, and puts things right after 14 days', async () => {
+  it('keeps the courts and consumer routes, and puts things right after 3 days', async () => {
     const terms = await (await fetch(`${base}/terms`, { headers: from() })).text();
     for (const text of [
       'Indian law governs these terms. A dispute that may be brought in the courts at Indore, Madhya Pradesh, goes\nto those courts.',
@@ -866,7 +866,7 @@ describe('the website', () => {
     const counts: Record<string, number> = { '/terms': 5, '/privacy': 7, '/refunds': 4, '/delivery': 2 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated (21|22) December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated (21|23) December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -928,7 +928,7 @@ describe('the website', () => {
     expect(delivery2).toContain('<a href="/download">Download for Windows</a>.</p>');
     // Before the monthly plan: the terms, privacy and refunds as they were, until the version that has it.
     const terms5 = await (await fetch(`${base}/terms/v5`, { headers: from() })).text();
-    expect(terms5).toContain('In force from 21 December 2026, 4:22 pm IST, until the version of 22 December 2026.');
+    expect(terms5).toContain('In force from 21 December 2026, 4:22 pm IST, until the version of 23 December 2026.');
     expect(terms5).toContain('There is no subscription and nothing renews.');
     expect(terms5).toContain('Phone: <a href="tel:+910000000000">+91 00000 00000</a>');
     const privacy7 = await (await fetch(`${base}/privacy/v7`, { headers: from() })).text();
@@ -940,7 +940,7 @@ describe('the website', () => {
 
   it('names the Mac on the policies, with its price and what a Mac sends (3.1)', async () => {
     const terms = (await (await fetch(`${base}/terms`, { headers: from() })).text()).replace(/\s+/g, ' ');
-    expect(terms).toContain('Last updated 22 December 2026.');
+    expect(terms).toContain('Last updated 23 December 2026.');
     expect(terms).toContain('a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time');
     expect(terms).toContain('works only on its own kind of computer');
     expect(terms).toContain('Clokrix Pro for Windows costs ₹10,000 in India, including all taxes, and $100 elsewhere (in US dollars)');

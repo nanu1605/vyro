@@ -94,8 +94,15 @@ export function isPrice(amount: number, currency: string): boolean {
 }
 /** A key moves to another PC at most once in this long. */
 export const MOVE_DAYS = 30;
-/** A purchase is refunded in full if asked for within this long (the owner, 2026-11-16). */
-export const REFUND_DAYS = 14;
+/** A purchase is refunded in full if asked for within this long (the owner, 2026-12-22). */
+export const REFUND_DAYS = 3;
+/** One made before the policy pages said so, on 23 December 2026 (IST), keeps the 14 days it was
+ * made under: the terms on the day of a purchase apply to it. */
+const REFUND_DAYS_SINCE = Date.UTC(2026, 11, 22, 18, 30) / 1000;
+/** How many days a purchase paid at `at` (seconds) has. */
+export function refundDays(at: number): number {
+  return at < REFUND_DAYS_SINCE ? 14 : REFUND_DAYS;
+}
 /** Requests one address may make in a minute, beyond which it waits. */
 export const RATE_PER_MIN = 40;
 /** The key page's passphrase is at least this long (2.5.5): it is all that stands between the

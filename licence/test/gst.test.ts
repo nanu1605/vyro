@@ -460,6 +460,22 @@ describe('an invoice made later, for a sale from before invoices', () => {
     expect(makeInvoice({ ...inv, seq: 1, seller, paid: inv.issued }).paid).toBeUndefined();
   });
 
+  it('offers the refund days of the day it was paid, also when sent again later', () => {
+    const mail = (issued: number, paid?: number, month?: { n: number; from: number; to: number }) =>
+      invoiceMail(
+        makeInvoice({ seq: 1, issued, test: false, seller, bill: india('27'), total: 19_900, currency: 'INR', payment: 'pay_R', order: null, ...(paid ? { paid } : {}), ...(month ? { month } : {}) }),
+        null,
+      ).text;
+    // 23 December 2026 begins in India, and the second before.
+    const day = Date.UTC(2026, 11, 22, 18, 30) / 1000;
+    expect(mail(day - 1)).toContain('a refund within 14 days');
+    expect(mail(day)).toContain('a refund within 3 days');
+    expect(mail(day + 86_400, day - 1)).toContain('a refund within 14 days');
+    const month = { from: day, to: day + 30 * 86_400 };
+    expect(mail(day, undefined, { n: 1, ...month })).toContain('a refund within 3 days');
+    expect(mail(day, undefined, { n: 2, ...month })).not.toContain('refund');
+  });
+
   it('takes a buyer in India in what the sale was paid in', () => {
     const b = { name: 'A', email: 'a@example.test', country: 'IN', state: '27' };
     expect(billFrom(b, 'USD')).toEqual({ error: 'currency' });
