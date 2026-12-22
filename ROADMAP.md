@@ -8130,7 +8130,16 @@ count days backward."
       trial's changed only when Clokrix had news of the edition.
 - [x] **Checked here:** 386 page tests, and the sweep's parts for Free and Pro (with the browser's
       clock moved on), the top bar, Settings and narrow windows.
-- [ ] **CI**, then **release 3.6.1** on the owner's go.
+- [x] **CI** (run 51171341274, 92a0054): Linux, Windows, the accessibility sweep and the Mac. GitHub
+      had no Mac free for the Mac job ("capacity constraints"), nor for its one re-run; tried once
+      more an hour later, on the owner's go, it passed.
+- [x] **Released 3.6.1** (2026-12-22, 23:25 UTC for Windows, 23:39 for the Mac), on the owner's go:
+      "Retry, then release". Tag v3.6.1 on 92a0054, Release run 51194751643, both jobs passed the
+      first time.
+  - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.1
+    to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
+  - The website's What's new shows 3.6.1 from its next deploy.
+- [ ] **The owner, on the PC:** the countdown in the top bar, on the test month cancelled.
 
 ## Risks
 
