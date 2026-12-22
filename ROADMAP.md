@@ -8044,10 +8044,15 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **14 days in the EU and the UK**, on the same pages, on the payment page in dollars and in
       the email to a buyer there: asked "Deploy the website and start the monthly plan, with the EU
       and UK refund line?", the owner answered "Deploy with EU line" (2026-12-22).
-- [ ] **Turn the plan on**, on the owner's go: `MONTHLY` is set to `on` and the policy pages are
-      dated 23 December 2026, so the deploy opens the plan. If it is deployed on a later day, that
-      day goes in `UPDATED` and `REFUND_DAYS_SINCE` first. Then a note in the next version's What's
-      new. The website is not deployed from this branch before that.
+- [x] **The plan is on** (23 December 2026, 12:02 am IST), on the owner's go: "Deploy with EU line".
+      CI run 51128935131 (e2d1dd5) passed on every job, `main` was moved to it, and Licence run
+      51136926708 deployed it: 126 tests, `MONTHLY` "on" among the checkout's settings, no key in
+      the log. The website now also has the words of 3.3 to 3.6. The live pages cannot be opened
+      from here, so they were not looked at.
+- [ ] **The owner's first month** (`docs/pro.md`, Setting it up, step 8): bought at ₹199, its
+      invoice's email, cancelled in Clokrix, refunded in Razorpay. No real subscription has been
+      made yet.
+- [ ] A note on the monthly plan in the next version's What's new.
 
 ### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
 
@@ -8109,8 +8114,7 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       re-run passed.
   - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.0
     to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
-  - The website is not deployed: its policy pages on this branch already speak of the monthly plan,
-    and the privacy page of game clips.
+  - The website followed on 23 December, with the monthly plan (3.4.0, above).
 
 ## Risks
 
