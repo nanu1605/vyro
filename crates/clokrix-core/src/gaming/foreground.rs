@@ -24,9 +24,12 @@ pub struct Foreground {
     pub class: String,
     pub window: Rect,
     pub monitor: Rect,
+    /// An ordinary window, maximised: Windows calls it zoomed, and it still has its frame.
+    pub maximised: bool,
 }
 
-/// Desktop, shell and video / browser windows are fullscreen without being games.
+/// Desktop, shell and video / browser windows are fullscreen without being games. So are the
+/// apps below them, which people work in at full screen (F11) or keep the GPU busy with.
 const NOT_GAMES: &[&str] = &[
     "explorer.exe",
     "clokrix.exe",
@@ -57,6 +60,31 @@ const NOT_GAMES: &[&str] = &[
     "video.ui.exe",
     "microsoft.media.player.exe",
     "powerpnt.exe",
+    "winword.exe",
+    "excel.exe",
+    "onenote.exe",
+    "outlook.exe",
+    "olk.exe",
+    "acrobat.exe",
+    "claude.exe",
+    "chatgpt.exe",
+    "code.exe",
+    "cursor.exe",
+    "devenv.exe",
+    "windowsterminal.exe",
+    "discord.exe",
+    "slack.exe",
+    "ms-teams.exe",
+    "zoom.exe",
+    "whatsapp.exe",
+    "whatsapp.root.exe",
+    "telegram.exe",
+    "spotify.exe",
+    "notion.exe",
+    "figma.exe",
+    "obs64.exe",
+    "mstsc.exe",
+    "vmconnect.exe",
 ];
 const NOT_GAME_CLASSES: &[&str] = &[
     "Progman",
@@ -97,11 +125,14 @@ pub fn is_candidate(fg: &Foreground, own_pid: u32, known: Known, busy: bool) -> 
     if known == Known::Game {
         return true;
     }
+    // Where the taskbar hides itself, every maximised window covers its monitor (the owner's PC,
+    // 2026-12-22: Claude's, taken for a game, put the Gaming profile in force until it closed).
+    let fullscreen = covers(fg.window, fg.monitor) && !fg.maximised;
     let excluded = fg
         .exe
         .as_deref()
         .is_some_and(|e| NOT_GAMES.contains(&e.to_ascii_lowercase().as_str()));
-    !excluded && (covers(fg.window, fg.monitor) || busy)
+    !excluded && (fullscreen || busy)
 }
 
 /// Picks the capture target from foreground samples taken about once a second.
@@ -179,7 +210,8 @@ mod win {
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+        GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+        GetWindowThreadProcessId, IsZoomed, GWL_STYLE, WINDOW_STYLE, WS_CAPTION, WS_THICKFRAME,
     };
 
     use super::{Foreground, Rect};
@@ -191,6 +223,12 @@ mod win {
             right: r.right,
             bottom: r.bottom,
         }
+    }
+
+    /// Whether a window with this style has a frame. A borderless game's has neither; an app that
+    /// draws its own title bar keeps both, so that Windows still snaps and maximises it.
+    fn framed(style: WINDOW_STYLE) -> bool {
+        style.contains(WS_CAPTION) || style.contains(WS_THICKFRAME)
     }
 
     /// The foreground window's process, class and placement.
@@ -216,12 +254,14 @@ mod win {
             }
             let mut class = [0u16; 256];
             let n = usize::try_from(GetClassNameW(hwnd, &mut class)).unwrap_or(0);
+            let style = WINDOW_STYLE(GetWindowLongW(hwnd, GWL_STYLE).cast_unsigned());
             Some(Foreground {
                 pid,
                 exe: exe_name(pid),
                 class: String::from_utf16_lossy(&class[..n.min(class.len())]),
                 window: rect(window),
                 monitor: rect(info.rcMonitor),
+                maximised: IsZoomed(hwnd).as_bool() && framed(style),
             })
         }
     }
@@ -258,6 +298,22 @@ mod win {
             ok && code == STILL_ACTIVE.0 as u32
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            WS_MAXIMIZE, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
+        };
+
+        use super::framed;
+
+        #[test]
+        fn a_borderless_game_has_no_frame() {
+            assert!(framed(WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_MAXIMIZE));
+            assert!(!framed(WS_POPUP | WS_VISIBLE));
+            assert!(!framed(WS_POPUP | WS_VISIBLE | WS_MAXIMIZE));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -278,6 +334,29 @@ mod tests {
             class: "UnrealWindow".into(),
             window,
             monitor: MON,
+            maximised: false,
+        }
+    }
+
+    /// The owner's PC: the taskbar hides itself, so a maximised window reaches past every edge.
+    #[test]
+    fn a_maximised_window_is_not_a_full_screen_game() {
+        let over = Rect {
+            left: -8,
+            top: -8,
+            right: 2568,
+            bottom: 1448,
+        };
+        let mut app = fg(10, "Studio.exe", over);
+        assert!(is_candidate(&app, 1, Known::Unknown, false), "borderless");
+        app.maximised = true;
+        assert!(!is_candidate(&app, 1, Known::Unknown, false), "maximised");
+        assert!(is_candidate(&app, 1, Known::Unknown, true), "a busy GPU");
+        assert!(is_candidate(&app, 1, Known::Game, false), "saved as a game");
+        for (exe, busy) in [("claude.exe", false), ("Code.exe", true)] {
+            let full = fg(10, exe, MON);
+            assert!(!is_candidate(&full, 1, Known::Unknown, busy), "{exe}, F11");
+            assert!(is_candidate(&full, 1, Known::Game, busy), "{exe}, saved");
         }
     }
 

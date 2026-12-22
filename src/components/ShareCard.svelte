@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { DEFAULT_TITLE, POWERED_BY, SIZES, STYLES, TITLE_MAX, cardModel, fileName, font, layout, paint, type CardPalette, type CardSize, type CardStyle } from '../card';
+  import { onRestored } from '../canvas';
   import { stamp } from '../diag';
   import { getDrives, getPerformanceScore, getSystemInfo, revealCard, saveShareCard } from '../ipc';
   import { prefs } from '../prefs.svelte';
@@ -35,6 +36,7 @@
     void getPerformanceScore()
       .then((r) => (score = r.latest))
       .catch(() => {});
+    return onRestored(canvas, draw);
   });
 
   const hasScore = $derived(score?.score != null);
@@ -65,7 +67,7 @@
       .join('. '),
   );
 
-  $effect(() => {
+  function draw(): void {
     const ctx = canvas?.getContext('2d');
     if (!ctx) return;
     canvas.width = dims.w;
@@ -75,7 +77,8 @@
       return ctx.measureText(text).width;
     };
     paint(ctx, layout(model, size, style, measure), size, palette, style === 'transparent');
-  });
+  }
+  $effect(draw);
 
   function png(): Promise<Blob> {
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not draw the card'))), 'image/png'));

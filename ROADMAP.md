@@ -7883,6 +7883,44 @@ How each is made is in `docs/control-safety.md` ("A Mac's settings from Clokrix"
   - The relay is not deployed (unchanged since 3.0).
 - [ ] **The owner, on the MacBook:** `docs/field-check-3.2.md`.
 
+### 3.2.1 — the dials' scale, and a maximised window taken for a game
+
+The owner, 2026-12-22, with a screenshot of 3.1.2 on Windows: "Sometimes this kind of bug is there.
+There is nothing on this speedometer for CPU and GPU both. Also, the alignment is automatically
+selected by default like this. Sometimes, not always. If I restart the software, it works perfectly
+fine." Two causes, and starting Clokrix again hides both. Branch `claude/vyro-3.2`.
+
+- [x] **The dials without their scale.** The track, ticks and numbers were drawn once, on a hidden
+      canvas each frame copied. When the graphics process restarts (a driver reset, memory running
+      out: the screenshot has it at 96 %), every canvas comes back empty, and that one was drawn
+      again only when the window changed size.
+  - Seen here by ending the preview's graphics process: the same arc and needle, and no scale.
+  - The face is now an SVG, which the browser keeps (`src/gauge.ts`, `GaugePanel.svelte`).
+  - The same would have emptied the picture to share and the model in My PC, and left the graphs
+    blank until their next reading. All are drawn again when graphics are back (`src/canvas.ts`).
+- [x] **The layout.** The screenshot's "Game FPS" tile names `claude.exe`: Clokrix took it for a
+      game.
+  - A game was any window covering its monitor. On a PC whose taskbar hides itself, every maximised
+    window does. The Gaming profile then hid five cards, and stayed until that app closed.
+  - A maximised window with its frame no longer counts as fullscreen
+    (`crates/clokrix-core/src/gaming/foreground.rs`). A borderless game's has no frame. A game
+    played maximised in a window is still found once saved, or by the GPU load trigger.
+  - Work, chat and streaming apps join the browsers and players that never count, unless saved as
+    a game.
+  - The hole at the right came with a real game too: "Game FPS" is a ninth tile, and the last row
+    was a column short all the way down. The narrowest in such a row now grow into the room
+    (`filled` in `src/packing.ts`); a layout without a game is as it was.
+- [x] **Why the sweep had passed:** it turns the preview's Gaming profile off to see every card, and
+      never restarted the graphics. It now checks the Dashboard with the game's tile and the hidden
+      cards, and ends the graphics process with the Dashboard and My PC open. On the code before,
+      those find 8 problems; on this, none.
+- [x] **Checked here:** 1,115 core tests, 354 page tests, 114 website tests, clippy for Linux and
+      Windows, and the whole sweep in seven parts: 3,344 checks clean.
+  - The screen's quality-switch test gave each step 2 seconds, and ran out while the sweep had the
+    machine. It has 10 now; what it guards against would not come however long it waited.
+- [ ] **CI**, then the owner's "release 3.2.1".
+- [ ] **The owner, on the PC:** `docs/field-check-3.2.md`, section 7, steps 5 to 7.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

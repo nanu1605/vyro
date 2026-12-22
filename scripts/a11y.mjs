@@ -26,7 +26,9 @@
 // a change listed with its Undo, the login items and the Trash asked for only on a click, and the
 // updates Software Update offers. Since 3.2 also: the highlight in a row sits on what is chosen, in
 // a window growing open too; every view with long real names stays inside the window; and the page
-// is the whole window wide, scroll bar or not.
+// is the whole window wide, scroll bar or not. Since 3.2.1 also: with a game running, and cards the
+// Gaming profile hides, the Dashboard's rows still reach its right edge; and what was drawn is
+// there again after the graphics process restarts (the dials, the graphs, My PC's model).
 // The phone app itself is swept by scripts/relay-e2e.mjs.
 // Runs against the browser preview
 // (sample data, two GPUs as on the owner's PC) of a finished build:
@@ -1200,6 +1202,102 @@ async function sweepScrollBar(launch) {
   }
 }
 
+// --- The Dashboard while a game runs (3.2.1). ---------------------------------------------------
+// The preview's game brings a ninth tile, and its Gaming profile hides five cards (the other checks
+// turn that off to see them): the last row was a column short, and empty all the way down.
+
+async function sweepGameLayout(browser, width) {
+  const { ctx, page } = await open(browser, BASE, { width, theme: 'dark' });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  const where = `Dashboard with a game · ${width}px`;
+  const got = await page.evaluate(async () => {
+    await window.__a11yDrawn();
+    const grid = document.querySelector('.dash-grid').getBoundingClientRect();
+    const cells = [...document.querySelectorAll('.dash-grid .dash-cell')].map((c) => ({ name: c.textContent.trim().slice(0, 20), r: c.getBoundingClientRect() }));
+    // Beside the top of every cell, something reaches the right edge.
+    const short = cells.filter(({ r }) => !cells.some((o) => o.r.right > grid.right - 2 && o.r.top <= r.top + 4 && o.r.bottom > r.top + 4));
+    return { game: cells.some((c) => c.name.startsWith('Game FPS')), hidden: /detail cards? hidden/.test(document.body.innerText), short: short.map((c) => c.name) };
+  });
+  checks++;
+  if (!got.game || !got.hidden) problem(where, `the game's tile shows: ${got.game}, cards are hidden: ${got.hidden}; nothing was checked`);
+  for (const n of got.short) problem(where, `the row of "${n}" stops short of the right edge`);
+  await ctx.close();
+}
+
+// --- The graphics process restarting (3.2.1). ---------------------------------------------------
+// A driver reset, or memory running out, empties every canvas. The dials' faces were drawn on one
+// that nothing drew again (the owner's screenshot: an arc and a needle, no scale). In a browser of
+// its own, with canvases on its graphics process as in the app's window.
+
+async function sweepLostGraphics(launch) {
+  const browser = await launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--force-gpu-rasterization'] });
+  try {
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
+    const cdp = await browser.newBrowserCDPSession();
+    // Ends the process, and waits until every canvas in `sel` that lost its picture is back.
+    const restart = async (where, sel, back) => {
+      await page.evaluate(([q, e]) => {
+        const all = [...document.querySelectorAll(q)];
+        window.__back = Promise.all(all.map((c) => new Promise((r) => c.addEventListener(e, r, { once: true })))).then(() => all.length);
+      }, [sel, back]);
+      await cdp.send('Browser.crashGpuProcess').catch(() => {});
+      const n = await page.evaluate(() => Promise.race([window.__back, new Promise((r) => setTimeout(() => r(0), 15_000))]));
+      checks++;
+      if (!n) problem(where, 'no canvas was lost in this browser: nothing was checked');
+    };
+    await page.goto(`${BASE}/`);
+    await page.locator('.gauge-panel canvas').first().waitFor();
+    await page.waitForTimeout(1500);
+    // How much of the first dial's track is drawn: its colour differs from the card beside it.
+    const scale = async () => {
+      const dial = page.locator('.gauge-panel .dial').first();
+      const png = (await dial.screenshot()).toString('base64');
+      return page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${data}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [img.width, img.height];
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const w = img.width;
+        const at = (a, d) => [...g.getImageData(Math.round(w / 2 + Math.cos(a) * d * w), Math.round(w / 2 + Math.sin(a) * d * w), 1, 1).data];
+        const differ = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 12;
+        let on = 0;
+        for (let i = 1; i < 40; i++) {
+          const a = (0.75 + (1.5 * i) / 40) * Math.PI;
+          if (differ(at(a, 0.38), at(a, 0.45))) on++;
+        }
+        return on / 39;
+      }, png);
+    };
+    const before = await scale();
+    if (before < 0.95) problem('Dashboard · graphics restart', `the dial's track is ${Math.round(before * 100)} % drawn to begin with`);
+    await restart('Dashboard · graphics restart', '.gauge-panel canvas, .shell canvas.spark', 'contextrestored');
+    await page.waitForTimeout(300);
+    const after = await scale();
+    if (after < 0.95) problem('Dashboard · graphics restart', `${Math.round(after * 100)} % of the dial's track is left`);
+
+    await tab(page, 'My PC');
+    const model = page.locator('canvas[role="img"]');
+    await page.waitForFunction(() => Number(document.querySelector('canvas[role="img"]')?.dataset.frames) > 3, null, { timeout: 30_000 });
+    await model.evaluate((c) => (c.dataset.old = '1'));
+    await restart('My PC · graphics restart', 'canvas[role="img"]', 'webglcontextrestored');
+    checks++;
+    const again = await page
+      .waitForFunction(() => {
+        const c = document.querySelector('canvas[role="img"]');
+        return c && !c.dataset.old && Number(c.dataset.frames) > 3;
+      }, null, { timeout: 30_000 })
+      .then(() => true, () => false);
+    if (!again) problem('My PC · graphics restart', 'the model is not made again');
+    await ctx.close();
+  } finally {
+    await browser.close();
+  }
+}
+
 // --- The highlight in a window that grows open (3.2). -------------------------------------------
 // The preview's game turns the animation down, and windows fade in instead; with it all on, as on
 // the Desktop profile, they grow from half their size. Opened twice: the second time nothing loads.
@@ -2223,6 +2321,8 @@ try {
     await Promise.all([sweepLongNames(browser, 1600, '', TABS), sweepLongNames(browser, 900, '', TABS), sweepLongNames(browser, 500, '', TABS), sweepLongNames(browser, 1440, '?mac', MAC_TABS)]);
     await sweepHighlight(browser);
     await sweepScrollBar((o) => chromium.launch(o));
+    await Promise.all([1920, 1440].map((w) => sweepGameLayout(browser, w)));
+    await sweepLostGraphics((o) => chromium.launch(o));
     await sweepResize(browser);
     await sweepSections(browser);
     await sweepLinks(browser);

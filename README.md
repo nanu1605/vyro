@@ -12,7 +12,7 @@ and alerts, with direct sensor access (no third-party monitoring app or library)
 - **Build spec:** [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build and why.
 - **Roadmap:** [`ROADMAP.md`](ROADMAP.md) — milestones, phase tracker, decision log.
 
-**Status:** 3.2.0. New in 3.2: macOS's own settings from Clokrix, each with an Undo. New in 3.1:
+**Status:** 3.2.1. New in 3.2: macOS's own settings from Clokrix, each with an Undo. New in 3.1:
 [Clokrix for Mac](#clokrix-for-mac-31), on Macs with Apple silicon and macOS 14 or later, with Pro
 for Mac as a licence of its own. New in 3.0: [a new look
 made of glass](#looks-layouts-and-your-pc), always on, with the apps behind showing through as
@@ -277,7 +277,8 @@ into a processor are not tuned.
   settings, overlay, update rate 0.5–5 s), and everything goes back when it closes. A saved
   game is also recognised in a window; an opt-in trigger also counts an app using at least 60 %
   of the GPU for 10 s. A profile you pick during a game wins until the game closes; the Gaming
-  tab offers "Keep Desktop" and "Not a game". Settings → Gaming turns it off.
+  tab offers "Keep Desktop" and "Not a game". A maximised window never counts as fullscreen, nor
+  do browsers, players, work and chat apps (3.2.1). Settings → Gaming turns it off.
 - **Overlay.** Minimal, Performance, Full and Graph modes; corner and offset, size, background
   opacity, your own choice of readings, refresh every 0.5 / 1 / 2 s, colour and a compact
   layout (Settings → Overlay, with a live preview). It is click-through, never takes focus,

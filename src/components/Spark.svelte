@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { onRestored } from '../canvas';
   import { onTheme } from '../themes';
   import { Ring, drawSparkline } from '../sparkline';
 
@@ -51,8 +52,10 @@
     const ro = new ResizeObserver(draw);
     ro.observe(canvas);
     const offTheme = onTheme(draw);
+    const offRestored = onRestored(canvas, draw);
     return () => {
       ro.disconnect();
+      offRestored();
       offTheme();
     };
   });

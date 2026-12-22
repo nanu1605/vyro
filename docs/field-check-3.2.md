@@ -88,6 +88,14 @@ The same version on Windows, for what you reported in 3.1.2:
    tilted or two fingers on a touchpad either. Long names wrap.
 4. Settings: the search field is in the middle, over the tiles.
 
+5. (3.2.1) Bring Claude, maximised, to the front for a few seconds, then go back to Clokrix. The
+   Dashboard has no "Game FPS" tile, every card is there, and the Gaming tab names no game.
+6. (3.2.1) The dials: with the Dashboard open, press Win + Ctrl + Shift + B. Windows restarts the
+   graphics driver: the screen goes black for a moment and beeps. Both dials still have their
+   scale, 0 to 100, and My PC still shows its model.
+7. (3.2.1) Start a game, full screen or borderless, then look at the Dashboard: "Game FPS" is
+   there, and the cards reach the live panel with no empty strip beside them.
+
 ## 8. What to send back
 
 For each step: done as written, or what happened instead (a screenshot of the card helps). Also

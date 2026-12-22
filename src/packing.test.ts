@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { balancedColumns, cardSpan, dense, rowSpan, skyline } from './packing';
+import { DEFAULT_SPEC } from './dashboard';
+import { balancedColumns, cardSpan, dense, filled, rowSpan, skyline } from './packing';
 
 describe('Dashboard packing', () => {
   it('spans the rows a widget is tall, with its gap', () => {
@@ -58,6 +59,34 @@ describe('Dashboard packing', () => {
       { col: 0, row: 0 },
       { col: 0, row: 5 },
     ]);
+  });
+
+  it('leaves no hole at the end of a row when a game’s tile comes or cards are hidden', () => {
+    const def = DEFAULT_SPEC.map(([, w, , source]) => ({ w, source }));
+    const cards = new Set(['cores', 'memory', 'power', 'board', 'self']);
+    const some = (game: boolean, compact: boolean) =>
+      def.filter((x) => (game || x.source !== 'game.fps') && !(compact && cards.has(x.source!))).map((x) => x.w);
+    // Default as it is designed: eight tiles, then the cards. Nothing changes, the last one too.
+    expect(filled(some(false, false), 12)).toEqual(some(false, false));
+    // The owner's screenshot (2026-12-22): a ninth tile, and five cards hidden. The fan's tile was
+    // 3 beside two cards of 4, and a column stayed empty all the way down.
+    expect(some(true, true).slice(-3)).toEqual([3, 4, 4]);
+    expect(filled(some(true, true), 12, true)).toEqual([6, 6, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4]);
+    // The ninth tile with every card; and the cards hidden without a game.
+    expect(filled(some(true, false), 12)).toEqual([6, 6, ...Array<number>(8).fill(3), ...Array<number>(8).fill(4)]);
+    expect(filled(some(false, true), 12, true)).toEqual([6, 6, ...Array<number>(8).fill(3), 6, 6]);
+  });
+
+  it('leaves room a widget could take as the owner left it, unless cards are hidden', () => {
+    expect(filled([6, 12], 12)).toEqual([6, 12]);
+    expect(filled([6, 12], 12, true)).toEqual([12, 12]);
+    // Too little room for any widget.
+    expect(filled([3, 8], 12)).toEqual([4, 8]);
+    expect(filled([4, 6, 12], 12)).toEqual([6, 6, 12]);
+    // Under a row it lines up with, a last tile stays a tile.
+    expect(filled([3, 3, 3, 3, 3], 12, true)).toEqual([3, 3, 3, 3, 3]);
+    expect(filled([], 12)).toEqual([]);
+    expect(filled([20], 12)).toEqual([12]);
   });
 
   it('lays a row of thread bars across the whole card', () => {

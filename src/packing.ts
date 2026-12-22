@@ -55,6 +55,38 @@ export function dense(items: ReadonlyArray<{ w: number; rows: number }>, cols: n
   });
 }
 
+/** The narrowest widget's columns (`WIDTHS` in dashboard.ts): less room than this holds none. */
+const NARROWEST = 3;
+
+/**
+ * Widths that leave no hole at the end of a row (3.2.1). The tiles and cards shown come and go (a
+ * game's readings, a compact profile's cards), and then the rest no longer add up to whole rows. In
+ * a row with room no widget could take, its narrowest grow into it; with `all` (cards are hidden),
+ * into any room. The last row is left alone if it lines up with the one above: its cards go up
+ * under the shortest there. `w` is in columns, in order; so is the answer.
+ */
+export function filled(w: readonly number[], cols: number, all = false): number[] {
+  const out = w.map((x) => Math.min(Math.max(1, x), cols));
+  const edges = (from: number, to: number) => {
+    let sum = 0;
+    return out.slice(from, to).map((x) => (sum += x));
+  };
+  let above: number[] = [];
+  for (let from = 0, to = 0; from < out.length; from = to) {
+    let room = cols;
+    while (to < out.length && out[to]! <= room) room -= out[to++]!;
+    const under = to === out.length && edges(from, to).every((e) => above.includes(e));
+    if (room > 0 && (room < NARROWEST || (all && !under))) {
+      for (; room > 0; room--) {
+        const row = out.slice(from, to);
+        out[from + row.indexOf(Math.min(...row))]! += 1;
+      }
+    }
+    above = edges(from, to);
+  }
+  return out;
+}
+
 /**
  * Columns for `n` equal items in `width` px, each at least `min` px with `gap` px between: as few
  * rows as fit, then as few columns as fill them, so the last row is never one or two strays.

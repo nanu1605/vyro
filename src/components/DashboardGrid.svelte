@@ -6,7 +6,7 @@
   import DashWidget from './DashWidget.svelte';
   import { activeLayout, DETAIL_CARDS, initial, narrowSpan, replaceLayout, shown, type Needs } from '../dashboard';
   import { getDashboard, setDashboard } from '../ipc';
-  import { pack } from '../packing';
+  import { filled, pack } from '../packing';
   import type { Dashboard, SensorSnapshot } from '../types';
 
   interface Props {
@@ -43,6 +43,7 @@
   const layout = $derived(activeLayout(dash));
   const visible = $derived(layout.widgets.filter((w) => shown(w, snap, compact)));
   const hiddenCards = $derived(compact ? layout.widgets.filter((w) => w.kind === 'card' && DETAIL_CARDS.has(w.source ?? '')).length : 0);
+  const widths = $derived(filled(visible.map((w) => w.w), 12, hiddenCards > 0));
 
   /** Shows the change at once and keeps it if the app stores it. */
   async function save(next: Dashboard): Promise<boolean> {
@@ -101,7 +102,7 @@
 {:else}
   <div class="dash-grid" use:pack>
     {#each visible as w, i (w.id)}
-      <div class="dash-cell" style:--w={w.w} style:--wn={narrowSpan(w.w)} style:--h={w.h} style:--span0={23 * w.h} style:--i={i}>
+      <div class="dash-cell" style:--w={widths[i]} style:--wn={narrowSpan(w.w)} style:--h={w.h} style:--span0={23 * w.h} style:--i={i}>
         <DashWidget widget={w} {snap} {active} {needs} {uiFps} {onselect} />
       </div>
     {/each}

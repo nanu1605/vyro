@@ -21,6 +21,21 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.2.1',
+    items: [
+      {
+        icon: 'gauge',
+        title: 'The dials keep their scale',
+        text: 'After the graphics driver restarted, or memory ran out, the Dashboard’s dials could lose their scale until Clokrix was started again, leaving only the needle. They keep it now, and the graphs, the model in My PC and the picture to share are drawn again by themselves.',
+      },
+      {
+        icon: 'sparkles',
+        title: 'A maximised window is not a game',
+        text: 'With a taskbar that hides itself, any maximised window counted as a full-screen game: Clokrix went to the Gaming profile and hid some of the Dashboard’s cards until that program closed. It no longer does, and work and chat apps never count. While you do play, the Dashboard’s cards fill the whole width.',
+      },
+    ],
+  },
+  {
     version: '3.2.0',
     items: [
       {

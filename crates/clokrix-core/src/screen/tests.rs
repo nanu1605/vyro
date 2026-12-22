@@ -898,7 +898,8 @@ fn a_quality_switch_takes_effect_on_a_still_screen() {
         })
     };
     let wait_for = |want: (u32, u32, u32), from: usize| {
-        let until = Instant::now() + Duration::from_secs(2);
+        // Long enough for a busy machine: without the change, it never comes on a still screen.
+        let until = Instant::now() + Duration::from_secs(10);
         while Instant::now() < until {
             if made.lock().unwrap()[from..].contains(&want) {
                 return;

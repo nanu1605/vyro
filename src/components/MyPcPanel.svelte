@@ -202,7 +202,11 @@
 
   // A fresh canvas per scene: a canvas whose context was freed cannot have another.
   let wrap = $state<HTMLDivElement | undefined>();
+  /** Counts the times graphics came back: the scene is made again for each. Its reflections and
+   * painted textures are drawn once, on the graphics card or on canvases, and were lost with it. */
+  let restored = $state(0);
   $effect(() => {
+    void restored;
     if (!active || !threeD || !wrap || !hw) return;
     const kind = view === 'gpu' ? 'gpu' : laptop ? 'laptop' : 'pc';
     // From the settings, not the page's computed style: a theme or accent change rebuilds the
@@ -222,6 +226,9 @@
     canvas = el;
     let gone = false;
     let made: PcScene | null = null;
+    el.addEventListener('webglcontextrestored', () => {
+      if (!gone) restored += 1;
+    });
     void import('../scene3d').then(({ createScene }) => {
       if (gone) return;
       made = createScene(el, kind, pal, (id) => (selected = id));

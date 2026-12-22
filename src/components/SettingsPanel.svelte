@@ -500,7 +500,7 @@
             '60% or more of the GPU for 10 s.',
             prefs.games.loadTrigger,
             (on) => void setGames({ loadTrigger: on }),
-            'Browsers and video players never count; mark others "Not a game" in the Gaming tab.',
+            'Browsers, video players and maximised windows never count; mark others "Not a game" in the Gaming tab.',
           )}
         </div>
       {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { GAUGE_ASPECT, Gauge } from '../gauge';
+  import { onRestored } from '../canvas';
+  import { FACE, GAUGE_ASPECT, Gauge } from '../gauge';
   import { Tween, animator } from '../anim';
   import { Ring, drawSparkline } from '../sparkline';
   import { fmt } from '../format';
@@ -59,7 +60,9 @@
     ro.observe(dial);
     ro.observe(spark);
     const off = animator.add(frame);
-    // The dial caches its colours; a new theme rebuilds it.
+    const offDial = onRestored(dial, () => frame(0));
+    const offSpark = onRestored(spark, redrawSpark);
+    // The dial caches its colours; a new theme reads them again.
     const offTheme = onTheme(() => {
       gauge?.resize();
       frame(0);
@@ -69,6 +72,8 @@
     return () => {
       ro.disconnect();
       off();
+      offDial();
+      offSpark();
       offTheme();
     };
   });
@@ -85,6 +90,12 @@
 
 <section class="panel gauge-panel" aria-label="{label} utilization">
   <div class="dial" style:aspect-ratio="1 / {GAUGE_ASPECT}" role="img" aria-label="{label} {fmt(usage)}% at {fmt(mhz)} MHz">
+    <svg class="face" viewBox={FACE.viewBox} aria-hidden="true">
+      <path class="track" d={FACE.track} stroke-width={FACE.width} />
+      <path class="tick" d={FACE.minor} />
+      <path class="tick major" d={FACE.major} />
+      {#each FACE.labels as l (l.text)}<text x={l.x} y={l.y}>{l.text}</text>{/each}
+    </svg>
     <canvas bind:this={dial} aria-hidden="true"></canvas>
   </div>
   <div class="spark-row">
@@ -102,13 +113,38 @@
     gap: 0.5rem;
   }
   .dial {
+    position: relative;
     width: 100%;
     max-width: 22rem;
   }
-  .dial canvas {
+  .dial canvas,
+  .face {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .face {
+    fill: none;
+  }
+  .track {
+    stroke: var(--gauge-track);
+    stroke-linecap: round;
+  }
+  .tick {
+    stroke: var(--gauge-tick);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+  .major {
+    stroke-width: 2px;
+  }
+  .face text {
+    fill: var(--muted);
+    font: 500 4.2px var(--font-num);
+    text-anchor: middle;
+    dominant-baseline: central;
   }
   .spark-row {
     display: flex;
