@@ -8022,6 +8022,9 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       stand-in, 374 page tests, clippy for Linux and Windows, and the accessibility sweep with new
       checks for the library, the two ways to pay and a plan cancelled. No real subscription has
       been made yet, and no game has been started from Clokrix on a real PC.
+- [x] **The first CI run** (51015791700, 377565e) passed on Windows and the accessibility sweep, and
+      failed on the size budget: what the window loads at start was 201.6 kB, over its 200. The
+      library card and the trial's end dialog now load when they are first shown: 197.7 kB.
 - [ ] **CI** on the pushed branch.
 - [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
 - [ ] **Release 3.4**, on the owner's go.

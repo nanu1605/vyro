@@ -8,7 +8,6 @@
   import FrameTimeGraph from './FrameTimeGraph.svelte';
   import LoadState from './LoadState.svelte';
   import SessionTable from './gaming/SessionTable.svelte';
-  import YourGames from './gaming/YourGames.svelte';
   import { fmt, fmtDuration, NA } from '../format';
   import { byGame, gameRows, newRule, pollLabel, ruleFor, withRule, type GameRow } from '../games';
   import { getGameSessions, keepProfile } from '../ipc';
@@ -305,14 +304,16 @@
   {#if error || !sessions}
     <LoadState what="game sessions" {error} loading={!sessions} retry={load} />
   {:else}
-    <YourGames
-      known={games}
-      {playingExe}
-      {active}
-      isLow={lowNow}
-      profileOf={nameOfProfile}
-      onopen={(row, from) => (opened = { row, from })}
-    />
+    {#await import('./gaming/YourGames.svelte') then { default: YourGames }}
+      <YourGames
+        known={games}
+        {playingExe}
+        {active}
+        isLow={lowNow}
+        profileOf={nameOfProfile}
+        onopen={(row, from) => (opened = { row, from })}
+      />
+    {/await}
 
     {#await import('./gaming/SlowdownsCard.svelte') then { default: SlowdownsCard }}<SlowdownsCard {active} {onselect} />{/await}
 

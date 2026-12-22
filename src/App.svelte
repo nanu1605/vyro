@@ -5,7 +5,6 @@
   import SystemPanel from './components/SystemPanel.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import ProLocked from './components/ProLocked.svelte';
-  import TrialEnded from './components/TrialEnded.svelte';
   import { edition, full, loadEdition, locked, trialDays } from './edition.svelte';
   import { openSettingsSection } from './settings-dialog.svelte';
   import DisplaysPanel from './components/DisplaysPanel.svelte';
@@ -743,7 +742,7 @@
 {/if}
 
 {#if edition.e?.endedUnseen && !whatsNew}
-  <TrialEnded onkey={() => openSection('settings', 'pro')} />
+  {#await import('./components/TrialEnded.svelte') then { default: TrialEnded }}<TrialEnded onkey={() => openSection('settings', 'pro')} />{/await}
 {/if}
 
 {#if tour}
