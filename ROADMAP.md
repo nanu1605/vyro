@@ -7991,7 +7991,7 @@ in the checkout and the app. Then the game library and the sensor screen, then g
 - [x] **CI** (run 51006027545, ee4055f): Linux, Windows, the accessibility sweep and the Mac. The
       Mac's job first waited 15 minutes without being given a machine, and passed when run again.
 - [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
-- [ ] **Release 3.3**, on the owner's go.
+- [x] **Released within 3.5.0.**
 
 ### 3.4.0 — the game library, and a monthly plan ready to be turned on (branch `claude/vyro-3.2`)
 
@@ -8028,7 +8028,7 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **CI** (run 51020493707, 7c1bddb): Linux, Windows, the accessibility sweep and the Mac. This is
       the commit a release of 3.4 is made from.
 - [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
-- [ ] **Release 3.4**, on the owner's go.
+- [x] **Released within 3.5.0.**
 - [ ] **The owner, in Razorpay's dashboard:** `docs/pro.md`, Setting it up, step 8: Subscriptions on,
       foreign cards charged monthly in dollars, the webhook's `subscription.` events.
 - [ ] **The owner's read** of the terms, privacy and refunds pages for a plan.
@@ -8053,7 +8053,13 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       Mac job was first cancelled before any step ran, having found no machine; its one re-run
       passed. This is the commit a release of 3.5 is made from.
 - [ ] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`.
-- [ ] **Release 3.5**, on the owner's go.
+- [x] **Released 3.5.0** (2026-12-22, 11:25 UTC for Windows; the Mac's files followed in the same
+      run), on the owner's go: "Release 3.5.0". Tag v3.5.0 on 217a58b, Release run 51042696998, both
+      jobs passed the first time. It holds 3.3.0 and 3.4.0, which were not released by themselves,
+      with the monthly plan hidden until the checkout offers it.
+  - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.5.0
+    to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
+  - The website is not deployed: its policy pages on this branch already speak of the monthly plan.
 
 ### 3.6.0 — game clips (branch `claude/vyro-3.2`)
 
