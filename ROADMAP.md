@@ -7918,7 +7918,9 @@ fine." Two causes, and starting Clokrix again hides both. Branch `claude/vyro-3.
       Windows, and the whole sweep in seven parts: 3,344 checks clean.
   - The screen's quality-switch test gave each step 2 seconds, and ran out while the sweep had the
     machine. It has 10 now; what it guards against would not come however long it waited.
-- [ ] **CI**, then the owner's "release 3.2.1".
+- [x] **CI** (run 50988017857, 8175214): every job green. The Mac job was first cancelled before any
+      step ran (no runner, GitHub's macOS capacity again); its one re-run (job 157421767238) passed.
+- [ ] **Release 3.2.1**, on the owner's go; the website's notes with it.
 - [ ] **The owner, on the PC:** `docs/field-check-3.2.md`, section 7, steps 5 to 7.
 
 ## Risks
