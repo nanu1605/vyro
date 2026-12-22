@@ -1935,7 +1935,8 @@ async function sweepLists(browser) {
 // --- Clokrix Free and Pro (2.5), in the preview's stand-in. ------------------------------------
 // Free: every view but the Dashboard and Settings shows what Pro adds, with a lock in the
 // sidebar; Settings' Pro sections the same, in their window; a key turns Pro on. The trial: its
-// chip, leading to Settings → Clokrix Pro. Its end: said once, in a dialog.
+// chip, leading to Settings → Clokrix Pro. Its end: said once, in a dialog. A monthly plan: when it is
+// charged next, cancelled after a question, and Pro for life in its place.
 
 async function sweepFree(browser, theme) {
   const at = (what) => `Free · ${what} · ${theme}`;
@@ -1951,6 +1952,11 @@ async function sweepFree(browser, theme) {
     const panel = page.locator('#panel-health');
     checks++;
     if (!(await panel.getByRole('heading', { name: 'Health is part of Clokrix Pro' }).count())) problem(at('Health'), 'no Pro screen');
+    // The two ways to pay (the owner, 2026-12-22), each with its price.
+    checks++;
+    for (const name of [/^Monthly \$5\.99 a month/, /^For life \$100 once/]) {
+      if (!(await panel.getByRole('button', { name }).count())) problem(at('Health'), `no button ${name}`);
+    }
     if (await page.locator('ol.events').count()) problem(at('Health'), "Health's own content shows");
     await axe(page, at('Health'));
     await noSidewaysScroll(page, at('Health'));
@@ -2000,6 +2006,31 @@ async function sweepFree(browser, theme) {
       await inWindow(page, at('Trial chip'), 'pro');
       await axe(page, at('Trial card'));
     }
+    await ctx.close();
+  }
+  for (const width of [1440, 390]) {
+    // Pro month by month.
+    const { ctx, page } = await open(browser, BASE, { width, theme });
+    await page.goto(`${BASE}/?edition=monthly`);
+    await page.waitForTimeout(1200);
+    await tab(page, 'Settings');
+    await openGroup(page, 'pro');
+    await inWindow(page, at(`Monthly · ${width}px`), 'pro');
+    const win = page.locator('dialog.section[open]');
+    const says = (text, what) => win.getByText(text).waitFor({ timeout: 3000 }).catch(() => problem(at(`Monthly · ${width}px`), what));
+    checks++;
+    await says('It is charged again on', 'does not say when it is charged');
+    if (await win.getByRole('button', { name: /^Monthly/ }).count()) problem(at(`Monthly · ${width}px`), 'offers a second monthly plan');
+    await axe(page, at(`Monthly · ${width}px`));
+    await win.getByRole('button', { name: 'Cancel the monthly plan…' }).click();
+    await says('Cancel the monthly plan?', 'cancelled without asking');
+    await axe(page, at(`Monthly, cancelling · ${width}px`));
+    await win.getByRole('button', { name: 'Cancel the plan' }).click();
+    await says('when your monthly plan ends. Nothing more is charged.', 'does not say it was cancelled');
+    if (await win.getByRole('button', { name: /^Cancel the monthly/ }).count()) problem(at(`Monthly · ${width}px`), 'still offers to cancel');
+    await win.getByRole('button', { name: /^For life/ }).click();
+    await win.getByText('Pro is on for this PC, for life.').waitFor({ timeout: 7000 }).catch(() => problem(at(`Monthly · ${width}px`), 'not for life once paid'));
+    await noSidewaysScroll(page, at(`Monthly · ${width}px`));
     await ctx.close();
   }
   {

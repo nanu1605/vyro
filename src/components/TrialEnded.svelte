@@ -1,9 +1,10 @@
 <script lang="ts">
   // Said once, when the Pro trial has ended (2.5): what stays, what Pro keeps, and the ways to it.
   import { onMount } from 'svelte';
-  import { buyPro, editionSeen } from '../ipc';
+  import BuyPro from './BuyPro.svelte';
+  import { editionSeen } from '../ipc';
   import { edition } from '../edition.svelte';
-  import { computer, isMac } from '../platform';
+  import { isMac } from '../platform';
 
   interface Props {
     /** Opens Settings → Clokrix Pro, where a key goes in. */
@@ -42,11 +43,8 @@
       again. History kept recording.
     </p>
   {/if}
-  <p class="price"><b>{edition.e?.price ?? (isMac ? '$180' : '$100')}</b> once, for life, on this {computer}.</p>
+  <BuyPro before={() => done()} />
   <div class="actions">
-    <button type="button" class="primary" disabled={!edition.e?.canBuy} onclick={() => void done(async () => void (edition.e = await buyPro()))}>
-      Buy Pro
-    </button>
     <button type="button" onclick={() => void done(onkey)}>Enter a key</button>
     <button type="button" onclick={() => void done()}>Not now</button>
   </div>
@@ -74,9 +72,6 @@
     font-size: 0.86rem;
     line-height: 1.45;
   }
-  .price b {
-    font-size: 1.1rem;
-  }
   .actions {
     display: flex;
     flex-wrap: wrap;
@@ -93,14 +88,5 @@
     font: inherit;
     font-size: 0.85rem;
     cursor: pointer;
-  }
-  .primary {
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-    background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-    font-weight: 600;
-  }
-  button:disabled {
-    cursor: default;
-    opacity: 0.55;
   }
 </style>

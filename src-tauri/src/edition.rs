@@ -1,6 +1,6 @@
 //! Clokrix Free and Pro in the app (2.5, `clokrix_core::edition`, docs/pro.md): the trial clock,
-//! buying in the browser and collecting the key, a key entered by hand, moving and freeing it, and
-//! what switches off when the PC turns Free.
+//! buying in the browser and collecting the key, a key entered by hand, moving and freeing it, a
+//! monthly plan renewed and cancelled, and what switches off when the PC turns Free.
 //!
 //! Free keeps the Dashboard and Settings' own sections. Everything else stops: fans go back to
 //! the BIOS and the GPU to stock (their settings kept), desktop widgets and the game overlay go,
@@ -8,11 +8,12 @@
 //! recording, so it is all there once Pro comes back.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use clokrix_core::edition::checkout::{Checkout, Refusal, Standing};
-use clokrix_core::edition::{self, Claim, Edition, Stored, Tier, CHECK_EVERY, DAY};
+use clokrix_core::edition::{self, Claim, Edition, Plan, Prices, Stored, Tier, DAY};
 use clokrix_core::{files, lock, unix_now};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -25,6 +26,8 @@ const MAC: bool = cfg!(target_os = "macos");
 const BUY_WINDOW: i64 = 30 * 60;
 /// How often a purchase is asked after, while waited for.
 const CLAIM_EVERY: Duration = Duration::from_secs(5);
+/// How often the checkout is asked again to cancel the plan of a key replaced here.
+const STOP_EVERY: i64 = 10 * 60;
 
 /// The checkout and its public key, when this build carries them (the Release workflow sets
 /// both; a build without them is Pro).
@@ -45,8 +48,10 @@ pub struct EditionState {
     stored: Mutex<Stored>,
     /// The tier last told, to act once on a change.
     tier: Mutex<Tier>,
-    /// What Pro costs where Windows says this PC is (2.5.2): ₹10,000 in India, $100 elsewhere.
-    price: &'static str,
+    /// What Pro costs where Windows says this PC is (2.5.2): in rupees in India, dollars elsewhere.
+    prices: Prices,
+    /// When the plan of a key replaced here was last asked to be cancelled.
+    stop_tried: AtomicI64,
 }
 
 impl EditionState {
@@ -87,7 +92,8 @@ impl EditionState {
             key,
             stored: Mutex::new(stored),
             tier: Mutex::new(tier),
-            price: edition::price_for(edition::home_country().as_deref()),
+            prices: edition::prices_for(edition::home_country().as_deref()),
+            stop_tried: AtomicI64::new(0),
         };
         if changed {
             this.save();
@@ -110,7 +116,7 @@ impl EditionState {
             &self.pc,
             self.key.as_ref(),
             checkout().is_some(),
-            self.price,
+            self.prices,
         )
     }
 
@@ -121,6 +127,17 @@ impl EditionState {
     fn change(&self, f: impl FnOnce(&mut Stored)) {
         f(&mut lock(&self.stored));
         self.save();
+    }
+
+    /// `token` checks out, and is for this PC.
+    fn good(&self, token: &str) -> bool {
+        self.key
+            .is_some_and(|k| edition::verify(token, &k, &self.pc).is_some())
+    }
+
+    /// The key here whose monthly plan goes on.
+    fn running_plan(&self) -> Option<String> {
+        edition::running_plan(&lock(&self.stored), &self.pc, self.key.as_ref())
     }
 }
 
@@ -222,8 +239,8 @@ pub fn start(app: &AppHandle) {
     }
 }
 
-/// Once a minute: the trial's end, and the weekly look at the activation. Every 5 s while a
-/// purchase is waited for: its key.
+/// Once a minute: the trial's end or a paid month's, and the look at the activation (weekly, or
+/// daily on a monthly key). Every 5 s while a purchase is waited for: its key.
 fn watch(app: &AppHandle) {
     let mut last_minute = 0;
     loop {
@@ -255,10 +272,16 @@ fn collect(app: &AppHandle, state: &EditionState, c: &Claim) {
         Ok(Some(key)) => {
             state.change(|s| s.claim = None);
             log::info!("edition: purchase paid; turning Pro on");
-            if let Err(e) = activate(app, &key, false) {
+            if let Err(e) = activate(app, &key, false, true) {
+                // A monthly key that works here stays, and goes on being asked after.
+                let works = state.tier() == Tier::Pro;
                 state.change(|s| {
-                    s.key = Some(key.clone());
-                    s.note = Some(format!("Paid, but Pro did not turn on: {e}"));
+                    if !works {
+                        s.key = Some(key.clone());
+                    }
+                    s.note = Some(format!(
+                        "Paid, but the key did not turn Pro on: {e} It is in the email with your invoice: enter it below."
+                    ));
                 });
                 changed(app);
             }
@@ -295,59 +318,109 @@ fn about(app: &AppHandle) -> edition::About {
 
 /// At most weekly, when online: is the key still Pro on this PC? Moved, freed, refunded or
 /// cancelled: Free, with a note. Unreachable: nothing changes. What the checkout knows of this PC
-/// changed (an update, a new graphics card, a PC updated from 2.5): told within a day.
+/// changed (an update, a new graphics card, a PC updated from 2.5): told within a day. A monthly
+/// key: daily, for the activation of the next month (`edition::check_due`).
 fn recheck(app: &AppHandle, state: &EditionState, now: i64) {
-    let (key, checked, sent) = {
-        let s = lock(&state.stored);
-        (
-            s.key.clone().filter(|_| s.activation.is_some()),
-            s.checked,
-            s.about_sent.clone(),
+    let Some(checkout) = checkout() else { return };
+    stop_replaced(&checkout, state, now);
+    let due = |told| {
+        edition::check_due(
+            &lock(&state.stored),
+            &state.pc,
+            state.key.as_ref(),
+            told,
+            now,
         )
     };
-    let since = |every: i64| checked.is_none_or(|t| now - t >= every || t > now + DAY);
-    let (Some(key), true, Some(checkout)) = (key, since(DAY), checkout()) else {
-        return;
-    };
-    let about = about(app);
-    if !since(CHECK_EVERY) && sent.as_ref() == Some(&about) {
+    if !due(false) {
         return;
     }
-    let note = match checkout.check(&key, &state.pc, Some(&about)) {
-        Ok(Standing::Here) => None,
-        Ok(Standing::Moved) => Some(if MAC {
-            "Pro moved to another Mac with this key."
-        } else {
-            "Pro moved to another PC with this key."
-        }),
-        Ok(Standing::Released) => Some(if MAC {
-            "Pro was freed on this Mac."
-        } else {
-            "Pro was freed on this PC."
-        }),
-        Ok(Standing::Revoked) => Some("This key's payment was refunded."),
-        Ok(Standing::Cancelled) => Some("This key was cancelled by its seller."),
-        Ok(Standing::NoKey) => Some("The checkout no longer knows this key."),
+    let about = about(app);
+    let told = lock(&state.stored).about_sent.as_ref() == Some(&about);
+    let key = lock(&state.stored).key.clone();
+    let Some(key) = key.filter(|_| due(told)) else {
+        return;
+    };
+    let standing = match checkout.check(&key, &state.pc, Some(&about)) {
+        Ok(s) => s,
         Err(e) => {
             log::debug!("edition: check: {e}");
             return;
         }
     };
+    if stand(state, standing, now, about) {
+        changed(app);
+    }
+}
+
+/// What the checkout says of the key here, kept. True once it changes what the app shows.
+fn stand(state: &EditionState, standing: Standing, now: i64, about: edition::About) -> bool {
+    let mut next = None;
+    let mut over = false;
+    let note = match standing {
+        Standing::Here { activation } => {
+            next = activation.filter(|t| state.good(t));
+            None
+        }
+        Standing::Expired => {
+            over = true;
+            None
+        }
+        Standing::Moved => Some(if MAC {
+            "Pro moved to another Mac with this key."
+        } else {
+            "Pro moved to another PC with this key."
+        }),
+        Standing::Released => Some(if MAC {
+            "Pro was freed on this Mac."
+        } else {
+            "Pro was freed on this PC."
+        }),
+        Standing::Revoked => Some("This key's payment was refunded."),
+        Standing::Cancelled => Some("This key was cancelled by its seller."),
+        Standing::NoKey => Some("The checkout no longer knows this key."),
+    };
+    let mut shows = note.is_some();
     state.change(|s| {
         s.checked = Some(now);
         s.about_sent = Some(about);
+        shows |= s.month_over != over;
+        s.month_over = over;
+        if let Some(t) = next {
+            shows |= s.activation.as_deref() != Some(t.as_str());
+            s.activation = Some(t);
+        }
         if let Some(n) = note {
             s.activation = None;
             s.note = Some(n.into());
         }
     });
-    if note.is_some() {
-        changed(app);
+    shows
+}
+
+/// The plan of a monthly key that one bought here took the place of, cancelled: asked again until
+/// the checkout says it is, or that there is none, so nobody pays for both.
+fn stop_replaced(checkout: &Checkout, state: &EditionState, now: i64) {
+    let Some(old) = lock(&state.stored).to_stop.clone() else {
+        return;
+    };
+    if (now - state.stop_tried.load(Relaxed)).abs() < STOP_EVERY {
+        return;
+    }
+    state.stop_tried.store(now, Relaxed);
+    match checkout.stop(&old, &state.pc) {
+        Ok(()) | Err(Refusal::NoPlan | Refusal::NoKey | Refusal::Revoked) => {
+            log::info!("edition: the monthly plan replaced here is cancelled");
+            state.change(|s| s.to_stop = None);
+        }
+        Err(e) => log::warn!("edition: the monthly plan replaced here is not cancelled yet: {e}"),
     }
 }
 
-/// `key` Pro on this PC (`move_here`: also from another PC).
-fn activate(app: &AppHandle, key: &str, move_here: bool) -> Result<(), String> {
+/// `key` Pro on this PC (`move_here`: also from another PC). One `bought` here takes the place of a
+/// monthly key, whose plan is then cancelled; one typed in does not cancel it, as that key may be
+/// meant for another PC.
+fn activate(app: &AppHandle, key: &str, move_here: bool, bought: bool) -> Result<(), String> {
     let state = app.state::<EditionState>();
     let checkout = checkout().ok_or("This build of Clokrix cannot be bought from.")?;
     let about = about(app);
@@ -361,22 +434,31 @@ fn activate(app: &AppHandle, key: &str, move_here: bool) -> Result<(), String> {
             ),
             e => e.to_string(),
         })?;
-    let key_bytes = state
-        .key
-        .ok_or("This build of Clokrix cannot be bought from.")?;
-    if edition::verify(&token, &key_bytes, &state.pc).is_none() {
+    if state.key.is_none() {
+        return Err("This build of Clokrix cannot be bought from.".into());
+    }
+    if !state.good(&token) {
         return Err(
             "The checkout's answer did not check out. Try again, or update Clokrix.".into(),
         );
     }
+    let old = state.running_plan().filter(|k| k != key);
     state.change(|s| {
         s.key = Some(key.to_owned());
         s.activation = Some(token);
         s.checked = Some(unix_now());
         s.about_sent = Some(about);
-        s.note = None;
+        s.month_over = false;
         s.claim = None;
+        s.note = old.as_ref().filter(|_| !bought).map(|_| {
+            "The monthly key that was here is still charged each month. Done with it? The email with its invoice says how to cancel it.".into()
+        });
+        if bought && old.is_some() {
+            s.to_stop = old;
+        }
     });
+    state.stop_tried.store(0, Relaxed);
+    stop_replaced(&checkout, &state, unix_now());
     changed(app);
     Ok(())
 }
@@ -394,14 +476,19 @@ pub fn get_edition(state: tauri::State<'_, EditionState>) -> Edition {
     state.edition()
 }
 
-/// Buy Pro: opens the checkout in the browser with a purchase's code, then waits for its key.
+/// Buy Pro, `plan` chosen: opens the checkout in the browser with a purchase's code, then waits for
+/// its key.
 /// Pressed again while one is waited for (its tab closed before paying), it opens that one again
 /// and waits afresh (2.5.2).
 #[tauri::command]
-pub fn buy_pro(app: AppHandle, state: tauri::State<'_, EditionState>) -> Result<Edition, String> {
+pub fn buy_pro(
+    app: AppHandle,
+    state: tauri::State<'_, EditionState>,
+    plan: Plan,
+) -> Result<Edition, String> {
     let checkout = checkout().ok_or("This build of Clokrix cannot be bought from.")?;
     let code = lock(&state.stored).purchase_code(unix_now());
-    open_in_browser(&checkout.buy_url(&code))?;
+    open_in_browser(&checkout.buy_url(&code, plan))?;
     state.change(|s| {
         s.claim = Some(Claim {
             code,
@@ -417,8 +504,39 @@ pub fn buy_pro(app: AppHandle, state: tauri::State<'_, EditionState>) -> Result<
 #[tauri::command]
 pub async fn enter_key(app: AppHandle, key: String, move_here: bool) -> Result<Edition, String> {
     blocking(move || {
-        activate(&app, key.trim(), move_here)?;
+        activate(&app, key.trim(), move_here, false)?;
         Ok(app.state::<EditionState>().edition())
+    })
+    .await
+}
+
+/// Cancel the monthly plan: nothing more is charged, and Pro stays on to the end of the month that
+/// was paid for.
+#[tauri::command]
+pub async fn cancel_plan(app: AppHandle) -> Result<Edition, String> {
+    blocking(move || {
+        let state = app.state::<EditionState>();
+        let key = state
+            .running_plan()
+            .ok_or("No monthly plan runs on this key.")?;
+        let checkout = checkout().ok_or("This build of Clokrix cannot be bought from.")?;
+        checkout
+            .stop(&key, &state.pc)
+            .map_err(|e| format!("The plan is not cancelled yet. {e}"))?;
+        log::info!("edition: the monthly plan is cancelled");
+        // Until when, signed; not reached just now, it is asked again within the minute.
+        let about = about(&app);
+        match checkout.check(&key, &state.pc, Some(&about)) {
+            Ok(standing) => {
+                stand(&state, standing, unix_now(), about);
+            }
+            Err(e) => {
+                log::debug!("edition: check: {e}");
+                state.change(|s| s.checked = None);
+            }
+        }
+        changed(&app);
+        Ok(state.edition())
     })
     .await
 }

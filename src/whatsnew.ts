@@ -21,6 +21,16 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.3.1',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'Pro by the month, or for life',
+        text: 'Clokrix Pro can now be paid for month by month as well as once for life. Cancel a monthly plan whenever you like, in Settings → Clokrix Pro or on the website: nothing more is charged, and Pro stays on until the month you paid for ends. A key you already have stays yours for life.',
+      },
+    ],
+  },
+  {
     version: '3.3.0',
     items: [
       {

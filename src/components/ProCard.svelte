@@ -1,9 +1,11 @@
 <script lang="ts">
   // Settings → Clokrix Pro (2.5): what this PC is (Pro, the trial and its days, or Free), buying,
-  // a key entered by hand, moving Pro here from another PC, and freeing this one.
+  // a key entered by hand, moving Pro here from another PC, freeing this one, and a monthly plan:
+  // when it is charged next, cancelling it, and Pro for life in its place.
+  import BuyPro from './BuyPro.svelte';
   import Card from './Card.svelte';
-  import { buyPro, enterKey, releasePro } from '../ipc';
-  import { edition, trialDays } from '../edition.svelte';
+  import { cancelPlan, enterKey, releasePro } from '../ipc';
+  import { edition, proSays, trialDays } from '../edition.svelte';
   import { fmtDate } from '../format';
   import { computer, isMac } from '../platform';
 
@@ -19,6 +21,10 @@
   /** The key is Pro on another PC: offer to move it here. */
   let elsewhere = $state(false);
   let freeing = $state(false);
+  /** Cancel the monthly plan, asked first. */
+  let cancelling = $state(false);
+  /** A monthly plan that goes on. */
+  const running = $derived(e?.month != null && !e.month.ending);
 
   async function run(f: () => Promise<void>): Promise<void> {
     busy = true;
@@ -30,7 +36,6 @@
     }
     busy = false;
   }
-  const buy = () => run(async () => void (edition.e = await buyPro()));
   async function turnOn(moveHere: boolean): Promise<void> {
     await run(async () => {
       edition.e = await enterKey(key, moveHere);
@@ -39,6 +44,11 @@
     });
     if (error && /another (PC|Mac)/.test(error) && !moveHere) elsewhere = true;
   }
+  const cancel = () =>
+    run(async () => {
+      edition.e = await cancelPlan();
+      cancelling = false;
+    });
   const free = () =>
     run(async () => {
       edition.e = await releasePro();
@@ -53,7 +63,8 @@
     <p>Every part of Clokrix is open in this build.</p>
   {:else}
     {#if e.tier === 'pro'}
-      <p>Pro is on for this {computer}, for life. Key: <code>{e.key}</code></p>
+      <p>{proSays(e.month)}</p>
+      <p>Key: <code>{e.key}</code></p>
     {:else if e.tier === 'trial'}
       <p>
         Every part of Clokrix is open until {e.trialEnds ? fmtDate(e.trialEnds) : 'the trial ends'}. After that Clokrix Free
@@ -64,14 +75,11 @@
     {/if}
     {#if e.note}<p class="note" role="status">{e.note}</p>{/if}
 
-    {#if e.tier !== 'pro'}
-      <p class="price"><b>{e.price}</b> once, for life, on one {computer}; it can move to another.</p>
-      {#if e.buying}
-        <p class="note" role="status">Waiting for your payment in the browser; Pro turns on by itself once it is paid. Closed the page? Buy Pro opens it again.</p>
+    {#if e.tier !== 'pro' || e.month}
+      {#if e.month}
+        <p>Or pay once, for life{running ? '; your monthly plan is then cancelled' : ''}:</p>
       {/if}
-      <div class="actions">
-        <button type="button" class="primary" disabled={busy || !e.canBuy} onclick={() => void buy()}>Buy Pro</button>
-      </div>
+      <BuyPro lifeOnly={e.month !== null} />
       <form
         class="key"
         onsubmit={(ev) => {
@@ -79,7 +87,7 @@
           void turnOn(false);
         }}
       >
-        <label for="pro-key">Already have a key?</label>
+        <label for="pro-key">{e.month ? 'Have a key for life?' : 'Already have a key?'}</label>
         <div class="row">
           <input id="pro-key" bind:value={key} placeholder="CLKX-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" />
           <button type="submit" disabled={busy || key.trim().length < 20}>Turn Pro on</button>
@@ -94,8 +102,24 @@
           <button type="button" disabled={busy} onclick={() => void turnOn(true)}>Move Pro here</button>
         </div>
       {/if}
+    {/if}
+    {#if e.tier !== 'pro'}
+      <!-- Nothing to free or cancel. -->
+    {:else if cancelling}
+      <p>
+        Cancel the monthly plan? Nothing more is charged, and Pro stays on until {fmtDate(e.month?.renews)}. The key cannot be
+        charged again after that: to come back, start a new plan.
+      </p>
+      <div class="actions">
+        <button type="button" disabled={busy} onclick={() => void cancel()}>Cancel the plan</button>
+        <button type="button" disabled={busy} onclick={() => (cancelling = false)}>Keep it</button>
+      </div>
     {:else if freeing}
-      <p>This {computer} turns Free, and the key can then turn Pro on on another {computer}.</p>
+      <p>
+        This {computer} turns Free, and the key can then turn Pro on on another {computer}.{running
+          ? ' Its monthly plan goes on: cancel it first if you no longer want it.'
+          : ''}
+      </p>
       <div class="actions">
         <button type="button" disabled={busy} onclick={() => void free()}>Free this {computer}</button>
         <button type="button" disabled={busy} onclick={() => (freeing = false)}>Cancel</button>
@@ -103,6 +127,9 @@
     {:else}
       <p class="note">Moving to a new {computer}? Free this one first, then enter the key there.</p>
       <div class="actions">
+        {#if running}
+          <button type="button" disabled={busy} onclick={() => (cancelling = true)}>Cancel the monthly plan…</button>
+        {/if}
         <button type="button" disabled={busy} onclick={() => (freeing = true)}>Free this {computer}…</button>
       </div>
     {/if}
@@ -128,9 +155,6 @@
     color: var(--muted);
     font-size: 0.8rem;
   }
-  .price b {
-    font-size: 1.05rem;
-  }
   code {
     font-size: 0.8rem;
     overflow-wrap: anywhere;
@@ -150,11 +174,6 @@
     font: inherit;
     font-size: 0.82rem;
     cursor: pointer;
-  }
-  .primary {
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-    background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-    font-weight: 600;
   }
   button:disabled {
     cursor: default;

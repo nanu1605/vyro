@@ -156,11 +156,12 @@ Clokrix Free is the Dashboard, with its layouts and editing, and Settings. Clokr
 everything else: Health and alerts, fan control, GPU tuning, History, the Benchmark, every part
 of this PC, desktop widgets, the game overlay, the phone app, ambient lighting and the phone
 wheel (2.6). It costs $100 once, for life, on
-one PC (₹10,000 in India, including all taxes, from 2.5.2), and can move to another. Every PC
-gets Pro for 7 days from the first start of 2.5. Buy Pro (Settings → Clokrix Pro) opens the
-checkout in the browser, and Pro turns on by itself once it is paid.
-[`docs/pro.md`](docs/pro.md) explains the trial, one PC, what is sent, and the checkout's
-set-up. The code stays MIT or Apache-2.0, and a build without the checkout's settings
+one PC (₹10,000 in India, including all taxes, from 2.5.2), or $5.99 a month (₹199 in India, from
+3.3.1) until you cancel, and can move to another. Every PC gets Pro for 7 days from the first start
+of 2.5. Settings → Clokrix Pro opens the checkout in the browser, and Pro turns on by itself once it
+is paid; a monthly plan is cancelled there too.
+[`docs/pro.md`](docs/pro.md) explains the trial, the monthly plan, one PC, what is sent, and the
+checkout's set-up. The code stays MIT or Apache-2.0, and a build without the checkout's settings
 is Pro.
 
 ## Ambient lighting (2.6)

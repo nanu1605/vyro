@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{https, About};
+use super::{https, About, Plan};
 
 /// Why a call did not give what was asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +30,10 @@ pub enum Refusal {
     /// The key is for the other kind of computer (3.1): a Mac's key on Windows, or Windows' on a
     /// Mac.
     OtherProduct { mac_key: bool },
+    /// A monthly key whose last month is over (its plan cancelled, or a month not paid).
+    Expired,
+    /// The key has no monthly plan here to cancel.
+    NoPlan,
     /// Anything else the checkout said.
     Other(u16, String),
 }
@@ -61,6 +65,10 @@ impl std::fmt::Display for Refusal {
             ),
             Self::Collected => f.write_str("This purchase's key was already collected. Enter it in Settings → Clokrix Pro."),
             Self::NotHere => write!(f, "This key is not Pro on this {}.", super::COMPUTER),
+            Self::Expired => f.write_str(
+                "This key's monthly plan has ended, so it no longer turns Pro on. Start a new one, or buy Pro for life.",
+            ),
+            Self::NoPlan => f.write_str("This key has no monthly plan to cancel."),
             Self::Busy => f.write_str("The checkout was asked too often from here. Try again in a minute."),
             Self::Other(status, e) => write!(f, "The checkout answered {status}: {e}"),
         }
@@ -68,9 +76,14 @@ impl std::fmt::Display for Refusal {
 }
 
 /// Still Pro here, and if not, why.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Standing {
-    Here,
+    /// With a monthly key's activation signed again, for the months paid by now.
+    Here {
+        activation: Option<String>,
+    },
+    /// A monthly key's last month is over.
+    Expired,
     Moved,
     Released,
     Revoked,
@@ -112,6 +125,8 @@ fn refusal(status: u16, body: &str) -> Refusal {
         Some("moved-recently") => Refusal::MovedRecently { until: w.until },
         Some("collected") => Refusal::Collected,
         Some("not-here") => Refusal::NotHere,
+        Some("expired") => Refusal::Expired,
+        Some("no-plan") => Refusal::NoPlan,
         Some("other-product") => Refusal::OtherProduct {
             mac_key: w.product.as_deref() == Some("mac"),
         },
@@ -127,13 +142,17 @@ impl Checkout {
         }
     }
 
-    /// The page that pays, for the purchase `claim` (opened in the browser); on a Mac (3.1),
-    /// Clokrix Pro for Mac's.
-    pub fn buy_url(&self, claim: &str) -> String {
-        match super::PLATFORM {
-            Some(p) => format!("{}/buy?c={claim}&p={p}", self.base),
-            None => format!("{}/buy?c={claim}", self.base),
+    /// The page that pays, for the purchase `claim` (opened in the browser), with `plan` chosen;
+    /// on a Mac (3.1), Clokrix Pro for Mac's.
+    pub fn buy_url(&self, claim: &str, plan: Plan) -> String {
+        let mut url = format!("{}/buy?c={claim}", self.base);
+        if let Some(p) = super::PLATFORM {
+            url.push_str(&format!("&p={p}"));
         }
+        if plan == Plan::Monthly {
+            url.push_str("&plan=monthly");
+        }
+        url
     }
 
     fn call(
@@ -205,6 +224,17 @@ impl Checkout {
         }
     }
 
+    /// `key`'s monthly plan, cancelled: nothing more is charged, and Pro stays on to the end of the
+    /// month that was paid for.
+    pub fn stop(&self, key: &str, pc: &str) -> Result<(), Refusal> {
+        let a = self.call("POST", "/stop", Some(&json!({ "key": key, "pc": pc })))?;
+        if a.status == 200 {
+            Ok(())
+        } else {
+            Err(refusal(a.status, &a.body))
+        }
+    }
+
     /// Whether `key` is still Pro on `pc`, telling the checkout `about` this PC (2.6).
     pub fn check(&self, key: &str, pc: &str, about: Option<&About>) -> Result<Standing, Refusal> {
         let mut body = json!({ "key": key, "pc": pc });
@@ -220,11 +250,15 @@ impl Checkout {
             ok: bool,
             reason: Option<String>,
             by: Option<String>,
+            activation: Option<String>,
         }
         let g: Got = serde_json::from_str(&a.body)
             .map_err(|e| Refusal::Unreachable(format!("unexpected answer: {e}")))?;
         Ok(match (g.ok, g.reason.as_deref()) {
-            (true, _) => Standing::Here,
+            (true, _) => Standing::Here {
+                activation: g.activation,
+            },
+            (false, Some("expired")) => Standing::Expired,
             (false, Some("moved")) => Standing::Moved,
             (false, Some("released")) => Standing::Released,
             (false, Some("revoked")) if g.by.as_deref() == Some("owner") => Standing::Cancelled,
@@ -298,7 +332,10 @@ mod tests {
             Some(p) => format!("/buy?c={code}&p={p}"),
             None => format!("/buy?c={code}"),
         };
-        assert!(c.buy_url(code).ends_with(&tail));
+        assert!(c.buy_url(code, Plan::Lifetime).ends_with(&tail));
+        assert!(c
+            .buy_url(code, Plan::Monthly)
+            .ends_with(&format!("{tail}&plan=monthly")));
     }
 
     #[test]
@@ -341,7 +378,10 @@ mod tests {
                 until: Some(1_800_000_000)
             })
         );
-        assert_eq!(c.check(key, &pc, Some(&about)), Ok(Standing::Here));
+        assert_eq!(
+            c.check(key, &pc, Some(&about)),
+            Ok(Standing::Here { activation: None })
+        );
         assert_eq!(c.check(key, &pc, None), Ok(Standing::Moved));
         assert_eq!(c.release(key, &pc), Ok(()));
         assert_eq!(c.release(key, &pc), Err(Refusal::NotHere));
@@ -382,6 +422,37 @@ mod tests {
         assert_eq!(body(3)["about"]["name"], "DESK TOP 1");
         assert_eq!(body(4), json!({ "key": key, "pc": pc }));
         assert!(asked[5].starts_with("POST /release "));
+    }
+
+    #[test]
+    fn a_monthly_key_is_renewed_ends_and_is_cancelled() {
+        let (c, t) = serve(vec![
+            (200, r#"{"ok":true,"activation":"next.sig"}"#),
+            (200, r#"{"ok":false,"reason":"expired"}"#),
+            (402, r#"{"error":"expired","until":1800000000}"#),
+            (200, r#"{"ok":true,"until":1800000000}"#),
+            (404, r#"{"error":"no-plan"}"#),
+            (502, r#"{"error":"razorpay"}"#),
+        ]);
+        let pc = "ab".repeat(32);
+        let key = "CLKX-ABCDE-FGHJK-MNPQR-STVWX";
+        assert_eq!(
+            c.check(key, &pc, None),
+            Ok(Standing::Here {
+                activation: Some("next.sig".into())
+            })
+        );
+        assert_eq!(c.check(key, &pc, None), Ok(Standing::Expired));
+        assert_eq!(c.activate(key, &pc, false, None), Err(Refusal::Expired));
+        assert_eq!(c.stop(key, &pc), Ok(()));
+        assert_eq!(c.stop(key, &pc), Err(Refusal::NoPlan));
+        assert_eq!(
+            c.stop(key, &pc),
+            Err(Refusal::Other(502, "razorpay".into()))
+        );
+        let asked = t.join().unwrap();
+        assert!(asked[3].starts_with("POST /stop HTTP/1.1"));
+        assert!(asked[3].ends_with(&json!({ "key": key, "pc": pc }).to_string()));
     }
 
     #[test]

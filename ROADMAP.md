@@ -7992,12 +7992,30 @@ in the checkout and the app. Then the game library and the sensor screen, then g
 - [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
 - [ ] **Release 3.3**, on the owner's go.
 
-### Next: a monthly plan beside the lifetime key
+### 3.3.1 — a monthly plan beside the lifetime key (branch `claude/vyro-3.2`)
 
-- [ ] ₹199 a month in India and $5.99 elsewhere for Windows; ₹299 and $8.99 for a Mac. Lifetime
-      stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a lifetime key keeps it.
-- [ ] **The owner, in Razorpay's dashboard:** that Subscriptions is on for the account, and that
-      foreign cards may pay again each month in dollars.
+₹199 a month in India and $5.99 elsewhere for Windows; ₹299 and $8.99 for a Mac. Lifetime stays
+₹10,000 and $100, ₹15,000 and $180. Everyone who has a lifetime key keeps it.
+[`docs/pro.md`](docs/pro.md) (The monthly plan) says how it works.
+
+- [x] **The checkout** (`licence/`): both ways beside each other, Razorpay's subscriptions, a tax
+      invoice for each month, cancelling at `/cancel` and from the app, refunds that end the plan,
+      and the dashboard's months and next charge. Offered only with `MONTHLY` set to `on`, which it
+      is not yet.
+- [x] **The app** (`crates/clokrix-core/src/edition/`, `src-tauri/src/edition.rs`, `BuyPro.svelte`,
+      `ProCard.svelte`): Monthly and For life wherever Pro is offered, when the next charge is, Cancel
+      the monthly plan, and a lifetime key bought here that ends the plan it replaces.
+- [x] **The website's words:** the home page, the Mac's page, the terms, privacy and refunds pages
+      rewritten for a plan, with the versions they replace kept.
+- [x] **Checked here** (2026-12-22): 124 checkout tests with Razorpay played by a stand-in, the Rust
+      and page tests, clippy for Linux and Windows, and the accessibility sweep with new checks for
+      the two ways to pay and a plan cancelled. No real subscription has been made yet.
+- [ ] **CI** on the pushed branch.
+- [ ] **The owner, in Razorpay's dashboard:** `docs/pro.md`, Setting it up, step 8: Subscriptions on,
+      foreign cards charged monthly in dollars, the webhook's `subscription.` events.
+- [ ] **The owner's read** of the terms, privacy and refunds pages for a plan.
+- [ ] **Deploy, then release 3.3.1**, on the owner's go: the policy pages' dates set to that day, and
+      `MONTHLY` to `on`. `main` is not moved past 3.3.0 before that.
 
 ## Risks
 

@@ -132,6 +132,8 @@ export type { HealthReport } from './bindings/HealthReport';
 export type { SubsystemHealth } from './bindings/SubsystemHealth';
 export type { HealthEvent } from './bindings/HealthEvent';
 export type { Edition } from './bindings/Edition';
+export type { Month } from './bindings/Month';
+export type { Plan } from './bindings/Plan';
 export type { Tier } from './bindings/Tier';
 export type { AlertRule } from './bindings/AlertRule';
 export type { AlertKind } from './bindings/AlertKind';

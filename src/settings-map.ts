@@ -117,7 +117,7 @@ const ALL_SETTINGS: readonly Setting[] = [
   { id: 'set-check-updates', label: 'Check for updates daily', part: 'updates', keys: 'update automatic new version' },
   { id: 'set-update-now', label: 'Check for updates now', part: 'updates', keys: 'update install upgrade new version' },
   { id: 'set-whats-new', label: 'What’s new', part: 'updates', keys: 'release notes changelog version' },
-  { id: 'set-pro', label: 'Clokrix Pro', part: 'pro', keys: 'licence license key buy purchase activate trial free move' },
+  { id: 'set-pro', label: 'Clokrix Pro', part: 'pro', keys: 'licence license key buy purchase activate trial free move monthly plan subscription cancel' },
 ];
 
 /** The settings this computer has: on a Mac, those of the groups and Remote tabs it has. */
@@ -218,7 +218,7 @@ export function updatesLine(u: UpdateStatus | null): string | null {
 /** Clokrix Pro: Pro, the trial's days, or Free. */
 export function proLine(e: Edition | null, days: number | null): string | null {
   if (!e) return null;
-  if (e.tier === 'pro') return 'Pro';
+  if (e.tier === 'pro') return !e.month ? 'Pro' : e.month.ending ? 'Pro · until the month ends' : 'Pro · monthly';
   if (e.tier === 'trial') return `Trial · ${days ?? 0} ${days === 1 ? 'day' : 'days'} left`;
   return 'Free · Pro unlocks every view';
 }

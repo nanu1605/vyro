@@ -2,9 +2,11 @@
 //!
 //! **Pro** is everything; **Free** is the Dashboard and Settings' own sections. A new install, or
 //! one updated to 2.5, is Pro for a 7-day trial. After it, Pro needs a key from the checkout
-//! (`licence/`): paid once, for life, on one PC. The checkout binds the key to this PC and signs an
-//! *activation* saying so, which this checks offline at every start with the public key built in,
-//! so Pro needs the internet only to be bought, moved, and looked at again now and then.
+//! (`licence/`), on one PC: paid once, for life, or month by month (the owner, 2026-12-22). The
+//! checkout binds the key to this PC and signs an *activation* saying so, which this checks offline
+//! at every start with the public key built in, so Pro needs the internet only to be bought, moved,
+//! and looked at again now and then. A monthly key's activation says until when it holds, and the
+//! checkout signs the next once the next month is paid.
 //!
 //! A build without the checkout's settings (a fork, a local or CI build) is Pro: the code is open
 //! source, and the lock is for the official builds.
@@ -23,6 +25,11 @@ pub const DAY: i64 = 86_400;
 pub const TRIAL_DAYS: i64 = 7;
 /// An activation is looked at again with the checkout this often, when online.
 pub const CHECK_EVERY: i64 = 7 * DAY;
+/// A monthly key's activation, past the month it was paid for: asked this often whether the next
+/// is paid.
+pub const RENEW_EVERY: i64 = 6 * 3600;
+/// How long past its end a monthly key is still asked after, for a month paid late.
+pub const LATE_DAYS: i64 = 60;
 /// What Pro costs, as said in the app: ₹10,000 in India (including all taxes), $100 elsewhere (the
 /// owner, 2026-11-16). The checkout charges by the buyer's connection, and offers the other.
 pub const PRICE_USD: &str = "$100";
@@ -30,6 +37,12 @@ pub const PRICE_INR: &str = "₹10,000";
 /// Pro for Mac (3.1; the owner, 2026-12-21: "15000", then "$180 elsewhere").
 pub const PRICE_USD_MAC: &str = "$180";
 pub const PRICE_INR_MAC: &str = "₹15,000";
+/// Pro month by month (the owner, 2026-12-22: "₹199" in India, "$5.99 a month (Recommended)"
+/// elsewhere, "₹299 and $8.99 (Recommended)" for a Mac), as `licence/src/rules.ts` `MONTHLY`.
+pub const MONTH_USD: &str = "$5.99";
+pub const MONTH_INR: &str = "₹199";
+pub const MONTH_USD_MAC: &str = "$8.99";
+pub const MONTH_INR_MAC: &str = "₹299";
 
 /// What this computer is called in the app's words: "PC", or "Mac" (3.1).
 pub const COMPUTER: &str = if cfg!(target_os = "macos") {
@@ -38,20 +51,37 @@ pub const COMPUTER: &str = if cfg!(target_os = "macos") {
     "PC"
 };
 
-/// The price to name on this computer, set to `country` (ISO 3166): Pro for Mac's on a Mac.
-pub fn price_for(country: Option<&str>) -> &'static str {
-    price_of(country, PLATFORM == Some("mac"))
+/// How Pro is paid for: month by month until cancelled, or once, for life.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Plan {
+    Lifetime,
+    Monthly,
 }
 
-/// Pro's price in `country`, for Windows or (`mac`) for a Mac.
-pub fn price_of(country: Option<&str>, mac: bool) -> &'static str {
+/// What Pro costs, once and by the month.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Prices {
+    pub once: &'static str,
+    pub monthly: &'static str,
+}
+
+/// The prices to name on this computer, set to `country` (ISO 3166): Pro for Mac's on a Mac.
+pub fn prices_for(country: Option<&str>) -> Prices {
+    prices_of(country, PLATFORM == Some("mac"))
+}
+
+/// Pro's prices in `country`, for Windows or (`mac`) for a Mac.
+pub fn prices_of(country: Option<&str>, mac: bool) -> Prices {
     let india = country.is_some_and(|c| c.trim().eq_ignore_ascii_case("IN"));
-    match (india, mac) {
-        (true, false) => PRICE_INR,
-        (false, false) => PRICE_USD,
-        (true, true) => PRICE_INR_MAC,
-        (false, true) => PRICE_USD_MAC,
-    }
+    let (once, monthly) = match (india, mac) {
+        (true, false) => (PRICE_INR, MONTH_INR),
+        (false, false) => (PRICE_USD, MONTH_USD),
+        (true, true) => (PRICE_INR_MAC, MONTH_INR_MAC),
+        (false, true) => (PRICE_USD_MAC, MONTH_USD_MAC),
+    };
+    Prices { once, monthly }
 }
 
 /// The country Windows is set to (Settings → Time & language → Region → Country or region), as
@@ -113,7 +143,24 @@ pub struct Edition {
     pub can_buy: bool,
     /// The trial has ended and the app has not said so yet.
     pub ended_unseen: bool,
+    /// What Pro costs once, for life.
     pub price: String,
+    /// What it costs by the month.
+    pub price_monthly: String,
+    /// The key in use is paid for month by month.
+    pub month: Option<Month>,
+}
+
+/// A monthly plan, as its activation says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Month {
+    /// When the month that was paid for ends (Unix seconds), and the next is charged.
+    #[ts(type = "number")]
+    pub renews: i64,
+    /// Cancelled: nothing more is charged, and Pro ends then.
+    pub ending: bool,
 }
 
 /// A purchase the app opened in the browser, waited for until `until`.
@@ -143,6 +190,11 @@ pub struct Stored {
     pub own_pc: Option<String>,
     /// What was last told the checkout of this PC (2.6): told again soon after it changes.
     pub about_sent: Option<About>,
+    /// A monthly key a lifetime one took the place of, whose plan the checkout has not yet said is
+    /// cancelled: asked until it does, so nobody pays for both.
+    pub to_stop: Option<String>,
+    /// The checkout said this monthly key's last month is over; so until it signs another.
+    pub month_over: bool,
 }
 
 /// What the app tells the checkout of the PC its key is on (2.6), for the owner's dashboard
@@ -244,6 +296,52 @@ pub struct Activation {
     /// `mac` for Clokrix Pro for Mac (3.1); none on Windows' activations.
     #[serde(default)]
     pub platform: Option<String>,
+    /// A monthly key's: Pro until then (Unix seconds), a few days past the month that was paid for.
+    /// None on a lifetime key's.
+    #[serde(default)]
+    pub until: Option<i64>,
+    /// When that month ends, and the next is charged.
+    #[serde(default)]
+    pub renews: Option<i64>,
+    /// Cancelled: Pro ends with the month.
+    #[serde(default)]
+    pub ending: bool,
+}
+
+impl Activation {
+    /// It holds at `now`: a lifetime key's always does.
+    pub fn holds(&self, now: i64) -> bool {
+        self.until.is_none_or(|u| now < u)
+    }
+
+    /// Its monthly plan, if it has one.
+    pub fn month(&self) -> Option<Month> {
+        self.renews.or(self.until).map(|renews| Month {
+            renews,
+            ending: self.ending,
+        })
+    }
+
+    /// The checkout is to be asked now, last asked at `checked`: weekly for a lifetime key, and
+    /// `told` false (what it knows of this PC changed) within a day. A monthly key's daily, and more
+    /// often once its month is over; not at all once it was cancelled and has ended, or once its
+    /// end is long past.
+    pub fn due(&self, checked: Option<i64>, told: bool, now: i64) -> bool {
+        let every = match (self.until, self.renews) {
+            (Some(u), _) if self.ending && now >= u => return false,
+            (Some(u), _) if now > u + LATE_DAYS * DAY => return false,
+            (Some(_), Some(r)) if now >= r => RENEW_EVERY,
+            (Some(_), _) => DAY,
+            _ if told => CHECK_EVERY,
+            _ => DAY,
+        };
+        waited(checked, every, now)
+    }
+}
+
+/// `every` seconds have gone since `checked`; a clock set back since then counts as gone.
+fn waited(checked: Option<i64>, every: i64, now: i64) -> bool {
+    checked.is_none_or(|t| now - t >= every || t > now + DAY)
 }
 
 /// The computer this app is for, as the checkout names it (3.1): `mac` on a Mac; none on
@@ -276,14 +374,37 @@ pub fn verify(token: &str, key: &[u8; 32], pc: &str) -> Option<Activation> {
     (a.v == 1 && a.edition == "pro" && a.pc == pc && a.platform.as_deref() == PLATFORM).then_some(a)
 }
 
-/// What this PC is now: Pro with an activation for it, else the trial while it lasts, else Free.
-/// With no public key built in, Pro.
+/// The activation kept, if it is good for this PC (a monthly one past its end too).
+pub fn activation(s: &Stored, pc: &str, key: Option<&[u8; 32]>) -> Option<Activation> {
+    verify(s.activation.as_deref()?, key?, pc)
+}
+
+/// The checkout is to be asked now whether the key kept is still Pro here ([`Activation::due`]).
+/// Freed here, or never on: not asked. An activation not for this PC any more: as a lifetime one.
+pub fn check_due(s: &Stored, pc: &str, key: Option<&[u8; 32]>, told: bool, now: i64) -> bool {
+    if s.key.is_none() || s.activation.is_none() {
+        return false;
+    }
+    match activation(s, pc, key) {
+        Some(a) => a.due(s.checked, told, now),
+        None => waited(s.checked, if told { CHECK_EVERY } else { DAY }, now),
+    }
+}
+
+/// The key kept, if its monthly plan goes on: still to be charged, whether or not its last month was
+/// paid.
+pub fn running_plan(s: &Stored, pc: &str, key: Option<&[u8; 32]>) -> Option<String> {
+    let going = activation(s, pc, key)?.month().is_some_and(|m| !m.ending);
+    s.key.clone().filter(|_| going)
+}
+
+/// What this PC is now: Pro with an activation for it that holds, else the trial while it lasts,
+/// else Free. With no public key built in, Pro.
 pub fn tier(s: &Stored, now: i64, pc: &str, key: Option<&[u8; 32]>) -> Tier {
-    let Some(key) = key else { return Tier::Pro };
-    if s.activation
-        .as_deref()
-        .is_some_and(|t| verify(t, key, pc).is_some())
-    {
+    if key.is_none() {
+        return Tier::Pro;
+    }
+    if activation(s, pc, key).is_some_and(|a| a.holds(now) && !s.month_over) {
         return Tier::Pro;
     }
     match s.trial_ends() {
@@ -345,26 +466,46 @@ pub fn mask(key: &str) -> String {
     }
 }
 
-/// What the app shows, from what is kept; `price` as [`price_for`] names it.
+/// Said while a monthly key's last month is over and the next is not paid for.
+fn month_over(a: &Activation) -> &'static str {
+    if a.ending {
+        "Your monthly plan has ended, so Clokrix is Free again."
+    } else {
+        "Clokrix has not heard that this month was paid, so it is Free again. Pro comes back by itself, online, once it is; Razorpay's email says how to pay."
+    }
+}
+
+/// What the app shows, from what is kept; `prices` as [`prices_for`] names them.
 pub fn edition(
     s: &Stored,
     now: i64,
     pc: &str,
     key: Option<&[u8; 32]>,
     can_buy: bool,
-    price: &str,
+    prices: Prices,
 ) -> Edition {
     let tier = tier(s, now, pc, key);
     let trial_ends = key.and(s.trial_ends());
+    let activation = activation(s, pc, key);
+    let over = activation
+        .as_ref()
+        .filter(|a| !a.holds(now) || s.month_over);
     Edition {
         tier,
         trial_ends,
         key: s.key.as_deref().filter(|_| tier == Tier::Pro).map(mask),
-        note: s.note.clone(),
+        note: s
+            .note
+            .clone()
+            .or_else(|| over.map(|a| month_over(a).into())),
         buying: s.claim.as_ref().is_some_and(|c| c.until > now),
         can_buy: can_buy && key.is_some(),
         ended_unseen: tier == Tier::Free && !s.ended_seen && trial_ends.is_some_and(|e| e <= now),
-        price: price.into(),
+        price: prices.once.into(),
+        price_monthly: prices.monthly.into(),
+        month: activation
+            .filter(|_| tier == Tier::Pro)
+            .and_then(|a| a.month()),
     }
 }
 
@@ -469,50 +610,154 @@ mod tests {
         let t0 = 1_800_000_000;
         let mut s = Stored::default();
         s.start(t0);
-        let e = edition(&s, t0 + DAY, &pc(), Some(&key), true, PRICE_USD);
+        let usd = prices_of(None, false);
+        let e = edition(&s, t0 + DAY, &pc(), Some(&key), true, usd);
         assert_eq!(e.tier, Tier::Trial);
         assert_eq!(e.trial_ends, Some(t0 + 7 * DAY));
         assert!(e.can_buy && !e.ended_unseen && e.key.is_none());
-        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, PRICE_USD);
+        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd);
         assert_eq!(e.tier, Tier::Free);
         assert!(e.ended_unseen);
         s.ended_seen = true;
-        assert!(!edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, PRICE_USD).ended_unseen);
+        assert!(!edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd).ended_unseen);
         s.key = Some("CLKX-ABCDE-FGHJK-MNPQR-STVWX".into());
         s.activation = Some(TOKEN.into());
-        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, PRICE_USD);
+        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd);
         assert_eq!(e.tier, Tier::Pro);
         assert_eq!(e.key.as_deref(), Some("CLKX-•••••-•••••-•••••-STVWX"));
         s.claim = Some(Claim {
             code: new_claim(),
             until: t0 + 9 * DAY,
         });
-        assert!(edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, PRICE_USD).buying);
-        assert!(!edition(&s, t0 + 10 * DAY, &pc(), Some(&key), true, PRICE_USD).buying);
+        assert!(edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd).buying);
+        assert!(!edition(&s, t0 + 10 * DAY, &pc(), Some(&key), true, usd).buying);
         // No checkout built in: Pro, nothing to buy, no trial.
-        let e = edition(&s, t0, &pc(), None, true, PRICE_USD);
+        let e = edition(&s, t0, &pc(), None, true, usd);
         assert_eq!((e.tier, e.can_buy, e.trial_ends), (Tier::Pro, false, None));
     }
 
     #[test]
     fn names_rupees_in_india_and_dollars_elsewhere() {
-        assert_eq!(price_of(Some("IN"), false), "₹10,000");
-        assert_eq!(price_of(Some(" in "), false), "₹10,000");
+        let said = |c, mac| {
+            let p = prices_of(c, mac);
+            (p.once, p.monthly)
+        };
+        assert_eq!(said(Some("IN"), false), ("₹10,000", "₹199"));
+        assert_eq!(said(Some(" in "), false), ("₹10,000", "₹199"));
         for c in [Some("US"), Some("GB"), Some(""), None] {
-            assert_eq!(price_of(c, false), "$100");
+            assert_eq!(said(c, false), ("$100", "$5.99"));
         }
         let s = Stored::default();
+        let e = edition(&s, 0, &pc(), None, true, prices_of(Some("IN"), false));
         assert_eq!(
-            edition(&s, 0, &pc(), None, true, price_of(Some("IN"), false)).price,
-            "₹10,000"
+            (e.price.as_str(), e.price_monthly.as_str()),
+            ("₹10,000", "₹199")
         );
         // Pro for Mac (3.1): ₹15,000 in India, $180 elsewhere; this computer's own.
-        assert_eq!(price_of(Some("IN"), true), "₹15,000");
-        assert_eq!(price_of(Some("US"), true), "$180");
-        assert_eq!(price_of(None, true), "$180");
+        assert_eq!(said(Some("IN"), true), ("₹15,000", "₹299"));
+        assert_eq!(said(Some("US"), true), ("$180", "$8.99"));
+        assert_eq!(said(None, true), ("$180", "$8.99"));
         let mac = cfg!(target_os = "macos");
-        assert_eq!(price_for(Some("IN")), price_of(Some("IN"), mac));
+        assert_eq!(prices_for(Some("IN")), prices_of(Some("IN"), mac));
         assert_eq!(COMPUTER, if mac { "Mac" } else { "PC" });
+    }
+
+    /// A monthly key (2026-12-22), in constructed activations signed for this test: Pro until its
+    /// month and the days a charge is tried again in are over, then Free with the reason, and Pro
+    /// again with the next month's activation.
+    #[test]
+    fn a_monthly_key_is_pro_while_it_is_paid_for() {
+        use ring::signature::KeyPair as _;
+        let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
+        let key: [u8; 32] = pair.public_key().as_ref().try_into().unwrap();
+        let platform = PLATFORM.map_or(String::new(), |p| format!(r#","platform":"{p}""#));
+        let sign = |more: &str| {
+            let json = format!(
+                r#"{{"v":1,"lic":"l","pc":"{}","edition":"pro","issued":1{platform}{more}}}"#,
+                pc()
+            );
+            let sig = pair.sign(json.as_bytes());
+            format!(
+                "{}.{}",
+                URL_SAFE_NO_PAD.encode(&json),
+                URL_SAFE_NO_PAD.encode(sig.as_ref())
+            )
+        };
+        let t0 = 1_800_000_000;
+        let renews = t0 + 30 * DAY;
+        let until = renews + 5 * DAY;
+        let mut s = Stored {
+            trial_started: Some(t0 - 100 * DAY),
+            key: Some("CLKX-ABCDE-FGHJK-MNPQR-STVWX".into()),
+            activation: Some(sign(&format!(r#","until":{until},"renews":{renews}"#))),
+            ..Default::default()
+        };
+        let at = |s: &Stored, now| edition(s, now, &pc(), Some(&key), true, prices_of(None, false));
+        let e = at(&s, t0);
+        assert_eq!((e.tier, e.note), (Tier::Pro, None));
+        assert_eq!(
+            e.month,
+            Some(Month {
+                renews,
+                ending: false
+            })
+        );
+        assert_eq!(at(&s, until - 1).tier, Tier::Pro);
+        let e = at(&s, until);
+        assert_eq!((e.tier, e.month, e.key), (Tier::Free, None, None));
+        assert!(e
+            .note
+            .unwrap()
+            .contains("has not heard that this month was paid"));
+        assert_eq!(running_plan(&s, &pc(), Some(&key)), s.key, "still charged");
+        // The checkout's word that it is over counts before this PC's clock does.
+        s.month_over = true;
+        assert_eq!(at(&s, t0).tier, Tier::Free);
+        // The next month, paid late.
+        s.month_over = false;
+        s.activation = Some(sign(&format!(
+            r#","until":{},"renews":{}"#,
+            until + 30 * DAY,
+            renews + 30 * DAY
+        )));
+        assert_eq!(at(&s, until).tier, Tier::Pro);
+
+        // Cancelled: Pro to the end of the month, then Free, and nothing more is asked.
+        let ending = sign(&format!(
+            r#","until":{renews},"renews":{renews},"ending":true"#
+        ));
+        s.activation = Some(ending);
+        assert_eq!(at(&s, t0).month.map(|m| m.ending), Some(true));
+        assert_eq!(running_plan(&s, &pc(), Some(&key)), None);
+        let e = at(&s, renews);
+        assert_eq!(e.tier, Tier::Free);
+        assert!(e.note.unwrap().contains("has ended"));
+
+        // How often the checkout is asked.
+        let paid = verify(
+            &sign(&format!(r#","until":{until},"renews":{renews}"#)),
+            &key,
+            &pc(),
+        )
+        .unwrap();
+        assert!(!paid.due(Some(t0), true, t0 + DAY - 1) && paid.due(Some(t0), true, t0 + DAY));
+        assert!(paid.due(Some(renews), true, renews + RENEW_EVERY));
+        assert!(paid.due(Some(until), true, until + 30 * DAY), "paid late");
+        assert!(!paid.due(Some(until), true, until + 61 * DAY));
+        assert!(paid.due(None, true, t0) && paid.due(Some(t0 + 3 * DAY), true, t0));
+        let ending = activation(&s, &pc(), Some(&key)).unwrap();
+        assert!(ending.due(Some(t0), true, t0 + DAY) && !ending.due(None, true, renews));
+        // A lifetime key's: weekly, or within a day once this PC changed; no month to show.
+        let life = verify(&sign(""), &key, &pc()).unwrap();
+        assert!(life.holds(i64::MAX) && life.month().is_none());
+        assert!(!life.due(Some(t0), true, t0 + 6 * DAY) && life.due(Some(t0), true, t0 + 7 * DAY));
+        assert!(life.due(Some(t0), false, t0 + DAY) && !life.due(Some(t0), false, t0 + DAY - 1));
+        let due = |s: &Stored, now| check_due(s, &pc(), Some(&key), true, now);
+        s.checked = Some(t0);
+        s.activation = Some("no longer this PC's".into());
+        assert!(due(&s, t0 + 7 * DAY) && !due(&s, t0 + 6 * DAY));
+        s.activation = None;
+        assert!(!due(&s, t0 + 7 * DAY), "freed here");
     }
 
     #[test]

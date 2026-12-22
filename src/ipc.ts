@@ -9,7 +9,7 @@ import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, typ
 import { savedLook, type AccentChoice, type AccentFrom, type GlassKind, type OpenOn, type ThemeChoice } from './themes';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
 import { isMac } from './platform';
-import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
+import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, Plan, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -1167,10 +1167,17 @@ export async function getEdition(): Promise<Edition> {
   return invoke<Edition>('get_edition');
 }
 
-/** Opens the checkout in the browser; the app waits for the purchase's key by itself. */
-export async function buyPro(): Promise<Edition> {
-  if (!inTauri) return (await import('./sim-edition')).simBuyPro();
-  return invoke<Edition>('buy_pro');
+/** Opens the checkout in the browser, `plan` chosen; the app waits for the purchase's key by
+ * itself. */
+export async function buyPro(plan: Plan): Promise<Edition> {
+  if (!inTauri) return (await import('./sim-edition')).simBuyPro(plan);
+  return invoke<Edition>('buy_pro', { plan });
+}
+
+/** Cancels the monthly plan: nothing more is charged, and Pro stays on to the end of the month. */
+export async function cancelPlan(): Promise<Edition> {
+  if (!inTauri) return (await import('./sim-edition')).simCancelPlan();
+  return invoke<Edition>('cancel_plan');
 }
 
 /** A key typed in; `moveHere` takes it from the PC it is on. */

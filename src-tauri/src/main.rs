@@ -291,6 +291,7 @@ fn main() {
             accent::screen_recording,
             accent::open_screen_recording,
             edition::buy_pro,
+            edition::cancel_plan,
             edition::enter_key,
             edition::release_pro,
             edition::edition_seen,

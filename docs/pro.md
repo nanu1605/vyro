@@ -10,8 +10,9 @@ Clokrix comes in two packages:
   profiles and the phone app.
 
 Pro costs **$100, once, for life, on one PC**, and **₹10,000 in India** (including all taxes;
-the owner, 2026-11-16, from 2.5.2's checkout). Jainav Infotech Private Limited sells it, and
-Razorpay takes the payment.
+the owner, 2026-11-16, from 2.5.2's checkout). From 3.3.1 it can also be paid for month by month:
+**$5.99 a month**, and **₹199 in India** (The monthly plan, below). Jainav Infotech Private
+Limited sells it, and Razorpay takes the payment.
 
 - **Which price:** the checkout shows rupees to a buyer whose connection Cloudflare places in
   India, and dollars to the rest, with a link to pay the other instead (for travellers, VPNs and
@@ -44,8 +45,9 @@ views with a lock.
 
 ## Buying
 
-1. **Buy Pro** (Settings → Clokrix Pro, or any Pro view) opens the checkout in the browser. The
-   page link carries a one-time code the app made for this purchase.
+1. **Monthly or For life** (Settings → Clokrix Pro, or any Pro view; Buy Pro before 3.3.1) opens
+   the checkout in the browser with that choice made. The page link carries a one-time code the
+   app made for this purchase.
 2. **Pay ₹10,000 or $100 there.** Razorpay's own checkout takes cards and the rest (in rupees,
    also UPI and netbanking, as the Razorpay account allows).
 3. **Pro turns on by itself.** While the page is open, the app asks the checkout every 5 seconds
@@ -96,6 +98,39 @@ at a time. Windows' Pro stays ₹10,000 and $100.
 - **Invoices, bills and credit notes** name the product (`Clokrix Pro for Mac: lifetime licence
   for one Mac`); GST works as for Windows.
 - **The dashboard** marks each Mac key, counts each product, and Give a key asks which one.
+
+## The monthly plan (3.3.1)
+
+The owner, 2026-12-22: "the monthly user has to pay Rs 199 in India and for lifetime they have to
+pay 10,000 rupees"; abroad, "$5.99 a month (Recommended)"; for a Mac, "₹299 and $8.99
+(Recommended)". Lifetime prices stay as they were, and every lifetime key stays for life.
+
+- **Starting one:** the checkout offers both ways beside each other. The buyer authorises Razorpay
+  once; the first month is charged at once, and the key comes as a lifetime one does.
+- **What holds it:** the key's activation says until when it is good: the month that was paid for
+  and 5 days (`GRACE_DAYS`), in which Razorpay tries a failed charge again once a day for three
+  days. After that the PC turns Free, saying so, with its settings and history kept.
+- **The next month:** Razorpay charges it and tells the checkout (`subscription.charged`). A monthly
+  key asks the checkout daily (a lifetime one weekly) and gets its next activation, so a PC on a
+  monthly plan must be online at least once a month. A month paid late turns Pro on again by
+  itself: the app goes on asking for 60 days.
+- **Each month's tax invoice** is emailed, with the dates it covers.
+- **Cancelling:** Settings → Clokrix Pro → Cancel the monthly plan, or `/cancel` on the website with
+  the key and the email its invoices go to. Nothing more is charged, and Pro stays on to the end
+  of the month that was paid for.
+- **For life after all:** Settings → Clokrix Pro offers the lifetime key while a plan runs. Bought
+  there, it takes the monthly key's place and the plan is cancelled; if the checkout cannot be
+  reached just then, the app asks again every 10 minutes until it is. A lifetime key typed in
+  by hand does not cancel a plan, and the card says so, since that key may be meant for another PC.
+- **Refunds:** the first month, asked for within 14 days. A month refunded ends its plan and turns
+  its key off.
+- **The dashboard** shows each monthly key's months paid, when it is charged next and whether it was
+  cancelled. **Cancel** there cancels its plan too.
+- **An app before 3.3.1** takes a monthly key, and learns at its weekly check that it has ended.
+
+The checkout offers it only with `MONTHLY` set to `on` in `licence/wrangler.jsonc` (Setting it up,
+step 8). Turned off, plans already running go on. Razorpay's plans, one for each product and
+currency, are made by the checkout the first time each is needed.
 
 ## Keys given, not sold (2.5.5)
 
@@ -350,6 +385,9 @@ key page signs the dashboard out at its next action.
 - since 2.6, what the owner's dashboard shows of that PC: its name as Windows shows it, its
   processor and graphics card, and its Windows and Clokrix versions.
 
+It is asked at most weekly whether the key is still good; on a monthly plan daily, and every 6 hours
+once a month is over, until the next is paid.
+
 The checkout keeps orders, keys, the price paid, the PC each key is on and what the app said of
 it, and when that PC last checked in. Since invoices, it also keeps each sale's tax invoice: the
 buyer's name, email and billing details, as Indian law has a seller keep its accounts. An order
@@ -412,7 +450,8 @@ last two variables.
    - **API keys:** start in Test mode, then make the Live keys. Each is a key id and a key
      secret.
    - **Webhooks:** add one to `<checkout>/razorpay/webhook`, with a secret of your choosing, for
-     the events `payment.captured`, `order.paid` and `refund.processed`.
+     the events `payment.captured`, `order.paid` and `refund.processed`, and for the monthly plan
+     every `subscription.` event (step 8).
 2. **The website:** Razorpay gives Live keys only after checking it, and takes live payments
    only from its domain. The checkout serves it (see The website below), so it needs only an
    address and the contact details:
@@ -477,7 +516,17 @@ last two variables.
      April.
    - **Try it** under Test keys: buy with a test card, and the TEST invoice comes to the email
      given, with a copy to the contact email.
-7. **Release:** on "release 2.5.0", as before.
+8. **The monthly plan** (above), before `MONTHLY` is turned on:
+   - **In Razorpay, in Live mode:** Subscriptions opens in the menu (if it asks for activation, ask
+     for it there). For the price in dollars, ask Razorpay's support to confirm that foreign cards
+     may be charged monthly on this account.
+   - **The webhook:** edit the Live one and tick every event that starts with `subscription.`.
+   - **Then deploy** with `"MONTHLY": "on"` in `licence/wrangler.jsonc`, on your go, and release the
+     app that offers it after that.
+   - **Try it** with a purchase of your own: buy a month at ₹199, see the invoice's email, cancel it
+     in Clokrix, see the subscription cancelled in Razorpay, then refund the payment there. The PC
+     turns Free at its next check.
+9. **Release:** on "release" and its version, as before.
 
 The checkout's code and tests are in `licence/`. CI runs its tests with Razorpay played by a
 local stand-in, and `licence.yml` deploys it.
