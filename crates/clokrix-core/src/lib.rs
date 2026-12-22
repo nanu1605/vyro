@@ -52,6 +52,7 @@ pub mod rename;
 pub mod report;
 pub mod score;
 pub mod screen;
+pub mod sensor_screen;
 pub mod sim;
 pub mod sio;
 pub mod snapshot;

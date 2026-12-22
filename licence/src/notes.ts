@@ -7,6 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
+    "version": "3.5.0",
+    "items": [
+      {
+        "title": "A sensor screen",
+        "text": "A small display in your case, or a second one, can now show your readings full screen: large dials, the time, and the frame rate while you play. Choose the display and up to eight readings on Widgets. It starts with Clokrix, and goes and comes back when its display is unplugged and plugged in again."
+      }
+    ]
+  },
+  {
     "version": "3.4.0",
     "items": [
       {

@@ -7,9 +7,10 @@ import { evaluate } from './curve';
 import { DEFAULT_GAMES, effectiveFor } from './games';
 import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, type OverlaySettings } from './overlay';
 import { savedLook, type AccentChoice, type AccentFrom, type GlassKind, type OpenOn, type ThemeChoice } from './themes';
+import type { SensorScreenView } from './sensor-screen';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
 import { isMac } from './platform';
-import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, Plan, PowerState, ScreenStatus, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
+import type { AlertFired, AlertRule, BackendStatus, Edition, DiagReport, DiagSummary, BenchMode, BenchProgress, BenchRun, Preflight, RunSummary, Effective, GameAutomation, FanConfig, FanEvent, FanEventKind, FanStatus, HeaderStatus, GameSession, GameSnapshot, GameTimeline, WindowSeries, Insights, Profile, ProfileSpec, ScoreReport, TempUnit, HealthEvent, Control, Dashboard, DeviceInfo, Devices, LinkState, PhoneAction, Plan, PowerState, ScreenStatus, SensorScreen, WakeReadiness, DisplayInfo, DriveInfo, HardwareChange, HardwareId, NetAdapterInfo, HistoryRange, PawnIoStatus, HistorySeries, RemoteBrief, RemoteStatus, SensorSnapshot, SensorTree, SystemInfo, GpuTestDone, GpuTestKind, GpuTestProgress, TuneConfig, TuneEvent, TuneSettings, TuneStatus, LightingSettings, LightingStatus, WheelOptions, WheelStatus, ZoneSize } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -1089,6 +1090,30 @@ export async function onWidgets(cb: (w: Widgets) => void): Promise<() => void> {
 export async function onWidgetSensors(cb: (s: SensorSnapshot) => void): Promise<() => void> {
   if (!inTauri) return onSensors(cb);
   return listen<SensorSnapshot>('widget-sensors', (e) => cb(e.payload));
+}
+
+// The sensor screen (3.5). The browser preview keeps it in `sim-sensor-screen.ts`.
+
+export async function getSensorScreen(): Promise<SensorScreenView> {
+  if (!inTauri) return (await import('./sim-sensor-screen')).simSensorScreen();
+  return invoke<SensorScreenView>('get_sensor_screen');
+}
+
+/** Saves it; the app opens, moves or closes its window. */
+export async function setSensorScreen(screen: SensorScreen): Promise<SensorScreenView> {
+  if (!inTauri) return (await import('./sim-sensor-screen')).simSetSensorScreen(screen);
+  return invoke<SensorScreenView>('set_sensor_screen', { screen });
+}
+
+/** From its own window: turns it off. */
+export async function closeSensorScreen(): Promise<void> {
+  if (!inTauri) return (await import('./sim-sensor-screen')).simCloseSensorScreen();
+  await invoke('close_sensor_screen');
+}
+
+export async function onSensorScreen(cb: (v: SensorScreenView) => void): Promise<() => void> {
+  if (!inTauri) return (await import('./sim-sensor-screen')).onSimSensorScreen(cb);
+  return listen<SensorScreenView>('sensor-screen-changed', (e) => cb(e.payload));
 }
 
 /** Moves the widget's window with the pointer (pressed on an unlocked widget). */

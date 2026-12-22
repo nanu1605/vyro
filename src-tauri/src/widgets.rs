@@ -348,9 +348,14 @@ pub fn active(app: &AppHandle) -> bool {
     }) && crate::edition::full(app)
 }
 
-/// Each snapshot to the widget windows (only they listen to this event).
+/// Whether a widget or the sensor screen (3.5) shows: both are fed the same way.
+pub fn fed(app: &AppHandle) -> bool {
+    active(app) || crate::sensor_screen::active(app)
+}
+
+/// Each snapshot to the widget windows and the sensor screen (only they listen to this event).
 pub fn update(app: &AppHandle, snap: &SensorSnapshot) {
-    if active(app) {
+    if fed(app) {
         if let Err(e) = app.emit(DATA_EVENT, snap) {
             log::debug!("emit {DATA_EVENT}: {e}");
         }
@@ -387,7 +392,7 @@ fn areas(app: &AppHandle) -> Vec<Area> {
 /// thread.
 pub fn sync(app: &AppHandle) {
     if let Some(engine) = app.try_state::<Engine>() {
-        engine.set_widgets(active(app));
+        engine.set_widgets(fed(app));
     }
     let handle = app.clone();
     let queued = std::thread::Builder::new()

@@ -584,6 +584,11 @@ in the tray. Widgets behind your windows stay in view when you use Show desktop 
 back under your windows when you switch to one (1.1.1); "On top" keeps a widget over
 everything.
 
+**The sensor screen** (3.5) fills a small display in your case, or a second one, with up to eight
+readings on large dials, the time, and the frame rate while a game runs. Choose the display on
+Widgets, where a preview shows it in that display's own shape. It starts with Clokrix, goes on from
+the tray, and closes and comes back with its display. Esc or a double click turns it off.
+
 ## Phone app, from anywhere (1.4)
 
 **Off by default.** Settings → Remote → **From anywhere** lets your phone show this PC's

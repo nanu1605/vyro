@@ -1900,6 +1900,65 @@ async function sweepLibrary(browser, theme, width) {
   await ctx.close();
 }
 
+/** The sensor screen (3.5): its window on a case's strip, upright and small, and its card. */
+async function sweepSensorScreen(browser, theme) {
+  const at = (what) => `Sensor screen · ${what} · ${theme}`;
+  const expect = (ok, what, why) => {
+    checks++;
+    if (!ok) problem(at(what), why);
+  };
+  for (const [width, height] of [[1920, 480], [480, 1280], [800, 480]]) {
+    const what = `${width} × ${height}`;
+    const { ctx, page } = await open(browser, BASE, { width, theme });
+    await page.setViewportSize({ width, height });
+    await page.goto(`${BASE}/#sensor-screen`);
+    await page.getByRole('img', { name: /^CPU usage: \d+ %$/ }).waitFor({ timeout: 6000 }).catch(() => problem(at(what), 'no CPU usage'));
+    await axe(page, at(what));
+    // Every tile whole, and none over another.
+    const boxes = await page.locator('.face .tile > *').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
+    expect(boxes.length === 6, what, `${boxes.length} tiles, not 6`);
+    expect(boxes.every(([l, t, r, b]) => l >= -1 && t >= -1 && r <= width + 1 && b <= height + 1), what, 'a tile runs off the display');
+    const over = boxes.some((a, i) => boxes.some((b, j) => j > i && a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1));
+    expect(!over, what, 'two tiles overlap');
+    await ctx.close();
+  }
+  for (const width of [1440, 390]) {
+    const what = `its card, ${width}px`;
+    const { ctx, page } = await open(browser, BASE, { width, theme });
+    await page.goto(`${BASE}/`);
+    await page.waitForTimeout(1200);
+    await tab(page, 'Widgets');
+    const card = page.locator('#sensor-screen');
+    await card.getByRole('button', { name: 'Show it on that display' }).click();
+    await card.getByRole('button', { name: 'Turn it off' }).waitFor({ timeout: 3000 }).catch(() => problem(at(what), 'did not turn on'));
+    await axe(page, at(what));
+    await noSidewaysScroll(page, at(what));
+    await card.getByRole('button', { name: 'Remove Memory load' }).click();
+    await page.waitForTimeout(300);
+    const picked = card.getByRole('list', { name: 'Readings on the sensor screen' }).getByRole('listitem');
+    expect((await picked.count()) === 4, what, `${await picked.count()} readings after one was removed, not 4`);
+    expect((await card.getByRole('img', { name: /^Memory load/ }).count()) === 0, what, 'the preview still shows it');
+    await card.getByRole('combobox', { name: 'Add a reading' }).click();
+    await page.getByRole('option', { name: 'CPU power' }).click();
+    await page.waitForTimeout(300);
+    expect((await card.getByRole('img', { name: /^CPU power/ }).count()) === 1, what, 'the preview does not show the one added');
+    await card.getByRole('button', { name: 'Turn it off' }).click();
+    await card.getByRole('button', { name: 'Show it on that display' }).waitFor({ timeout: 3000 }).catch(() => problem(at(what), 'did not turn off'));
+    await ctx.close();
+  }
+  {
+    // One display: nothing is offered over the desktop.
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme });
+    await page.goto(`${BASE}/?displays=1`);
+    await page.waitForTimeout(1200);
+    await tab(page, 'Widgets');
+    const card = page.locator('#sensor-screen');
+    await card.getByText('Connect a second display to use it.').waitFor({ timeout: 3000 }).catch(() => problem(at('one display'), 'does not say to connect another'));
+    expect(await card.getByRole('button', { name: 'Show it on that display' }).isDisabled(), 'one display', 'offers to cover the desktop');
+    await ctx.close();
+  }
+}
+
 async function sweepSettingsSearch(browser) {
   const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
@@ -2497,6 +2556,7 @@ try {
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepBloat(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepTuning(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepLibrary(browser, theme, w)));
+    await Promise.all(THEMES.map((t) => sweepSensorScreen(browser, t)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);

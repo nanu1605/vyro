@@ -181,6 +181,7 @@ fn changed(app: &AppHandle) {
 fn apply(app: &AppHandle, on: bool) {
     crate::tray::set_pro(app, on);
     crate::widgets::sync(app);
+    crate::sensor_screen::sync(app);
     if let Some(r) = app.try_state::<crate::remote::Remote>() {
         if on {
             r.resume(app);

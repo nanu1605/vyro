@@ -31,6 +31,7 @@ mod remote;
 mod remote_api;
 mod report;
 mod screen;
+mod sensor_screen;
 mod share;
 mod smoke;
 mod snap;
@@ -110,6 +111,7 @@ fn main() {
             report::start(app.handle());
             app.manage(remote::Remote::load(app.handle()));
             app.manage(widgets::WidgetStore::load(app.handle()));
+            app.manage(sensor_screen::ScreenStore::load(app.handle()));
             app.manage(device_watch::DeviceWatch::default());
             app.manage(remote_api::PhoneState::load(app.handle()));
             app.manage(screen::ScreenState::load(app.handle()));
@@ -127,6 +129,7 @@ fn main() {
             changes::check(app.handle(), changes::Reason::Start);
             // Desktop widgets come back with Clokrix, also when it starts in the tray.
             widgets::sync(app.handle());
+            sensor_screen::sync(app.handle());
             updates::watch(app.handle());
             device_watch::start(app.handle());
             // CI's smoke test of the installed app (only with CLOKRIX_SMOKE set).
@@ -144,6 +147,7 @@ fn main() {
         .on_window_event(|window, event| {
             tray::on_window_event(window, event);
             widgets::on_window_event(window, event);
+            sensor_screen::on_window_event(window, event);
         })
         .on_page_load(smoke::on_page_load)
         .invoke_handler(tauri::generate_handler![
@@ -211,6 +215,9 @@ fn main() {
             widgets::get_widgets,
             widgets::set_widgets,
             widgets::widget_action,
+            sensor_screen::get_sensor_screen,
+            sensor_screen::set_sensor_screen,
+            sensor_screen::close_sensor_screen,
             smoke::smoke_report,
             commands::get_drives,
             commands::get_network,

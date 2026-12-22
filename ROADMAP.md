@@ -8025,7 +8025,8 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **The first CI run** (51015791700, 377565e) passed on Windows and the accessibility sweep, and
       failed on the size budget: what the window loads at start was 201.6 kB, over its 200. The
       library card and the trial's end dialog now load when they are first shown: 197.7 kB.
-- [ ] **CI** on the pushed branch.
+- [x] **CI** (run 51020493707, 7c1bddb): Linux, Windows, the accessibility sweep and the Mac. This is
+      the commit a release of 3.4 is made from.
 - [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
 - [ ] **Release 3.4**, on the owner's go.
 - [ ] **The owner, in Razorpay's dashboard:** `docs/pro.md`, Setting it up, step 8: Subscriptions on,
@@ -8035,9 +8036,25 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       `MONTHLY` set to `on`, and a note in the next version's What's new. The website is not
       deployed from this branch before that, since its policy pages already speak of the plan.
 
+### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
+
+- [x] **A display filled with readings** (`crates/clokrix-core/src/sensor_screen.rs`,
+      `src-tauri/src/sensor_screen.rs`, `SensorScreen.svelte`, `SensorFace.svelte`), chosen on
+      Widgets with a preview in that display's own shape.
+  - Up to 8 readings on dials, the time and date, and the frame rate while a game is measured. They
+    share a strip, an upright or an ordinary display so that the dials come out largest.
+  - Its window fills the display chosen. Unplugged, it closes and never lands on the main display;
+    plugged in again, also under another name, it comes back.
+  - It starts with Clokrix, keeps going from the tray, and moves by a pixel or two each minute so
+    nothing burns in. Esc or a double click turns it off.
+- [x] **Checked here** (2026-12-22): the core and page tests, clippy for Linux and Windows, and new
+      sweep checks of the window at 1920 × 480, 480 × 1280 and 800 × 480 and of its card.
+- [ ] **CI** on the pushed branch.
+- [ ] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`.
+- [ ] **Release 3.5**, on the owner's go.
+
 ### Next
 
-- [ ] **Sensor screen:** a small or second display showing the sensors full screen.
 - [ ] **Game clips:** the last moments of a game, saved.
 
 ## Risks

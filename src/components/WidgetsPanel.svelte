@@ -361,6 +361,7 @@
     the tray.
   </p>
   <p class="sr-only" role="status" aria-live="polite">{status}</p>
+  {#await import('./SensorScreenCard.svelte') then { default: SensorScreenCard }}<SensorScreenCard {snap} />{/await}
 </div>
 
 <style>
