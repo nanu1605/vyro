@@ -710,6 +710,14 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
     case 'untune_game':
       tuned.delete(String(args.exe).toLowerCase());
       return out(tuning(String(args.exe)));
+    case 'get_clips':
+    case 'set_clips':
+    case 'save_clip':
+    case 'saved_clips':
+    case 'clip_picture':
+    case 'clip_action':
+    case 'open_clips_folder':
+      return out((await import('./sim-clips')).simClips(cmd, args));
     case 'installed_games':
       return out(isMac ? [] : LIBRARY.map((g) => ({ ...g, tuned: g.exe !== null && tuned.has(g.exe) })));
     case 'game_cover':

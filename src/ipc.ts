@@ -7,6 +7,7 @@ import { evaluate } from './curve';
 import { DEFAULT_GAMES, effectiveFor } from './games';
 import { DEFAULT_OVERLAY, overlayData, type OverlayCorner, type OverlayData, type OverlaySettings } from './overlay';
 import { savedLook, type AccentChoice, type AccentFrom, type GlassKind, type OpenOn, type ThemeChoice } from './themes';
+import type { ClipSaid, ClipsView } from './clips';
 import type { SensorScreenView } from './sensor-screen';
 import { EMPTY as NO_WIDGETS, type Widgets } from './widgets';
 import { isMac } from './platform';
@@ -1114,6 +1115,18 @@ export async function closeSensorScreen(): Promise<void> {
 export async function onSensorScreen(cb: (v: SensorScreenView) => void): Promise<() => void> {
   if (!inTauri) return (await import('./sim-sensor-screen')).onSimSensorScreen(cb);
   return listen<SensorScreenView>('sensor-screen-changed', (e) => cb(e.payload));
+}
+
+// Game clips (3.6): how the recorder goes, and how saving one went (`clips.ts` has the rest).
+
+export async function onClips(cb: (v: ClipsView) => void): Promise<() => void> {
+  if (!inTauri) return (await import('./sim-clips')).onSimClips(cb);
+  return listen<ClipsView>('clips-changed', (e) => cb(e.payload));
+}
+
+export async function onClipSaved(cb: (s: ClipSaid) => void): Promise<() => void> {
+  if (!inTauri) return (await import('./sim-clips')).onSimClipSaved(cb);
+  return listen<ClipSaid>('clip-saved', (e) => cb(e.payload));
 }
 
 /** Moves the widget's window with the pointer (pressed on an unlocked widget). */

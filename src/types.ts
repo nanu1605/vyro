@@ -26,6 +26,8 @@ export type { Bound } from './bindings/Bound';
 export type { FramePoint } from './bindings/FramePoint';
 export type { CaptureState } from './bindings/CaptureState';
 export type { GameSession } from './bindings/GameSession';
+export type { Clip } from './bindings/Clip';
+export type { ClipSettings } from './bindings/ClipSettings';
 export type { GameSample } from './bindings/GameSample';
 export type { GameTimeline } from './bindings/GameTimeline';
 export type { GameEvent } from './bindings/GameEvent';

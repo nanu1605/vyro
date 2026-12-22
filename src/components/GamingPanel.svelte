@@ -315,6 +315,8 @@
       />
     {/await}
 
+    {#await import('./gaming/ClipsCard.svelte') then { default: ClipsCard }}<ClipsCard {active} />{/await}
+
     {#await import('./gaming/SlowdownsCard.svelte') then { default: SlowdownsCard }}<SlowdownsCard {active} {onselect} />{/await}
 
     {#await import('./windows/WindowsGamingCard.svelte') then { default: WindowsGamingCard }}<WindowsGamingCard />{/await}

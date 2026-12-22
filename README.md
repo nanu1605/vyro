@@ -293,6 +293,11 @@ into a processor are not tuned.
 - **The game library** (3.4, Windows). Your games lists every game installed from Steam, Epic Games,
   GOG and Ubisoft Connect, beside the ones Clokrix has seen played, with Steam's own covers. Play
   starts one through its store; Tune and play tunes it first.
+- **Game clips** (3.6, Windows; off until you turn it on). While a game is in front, its last 15
+  seconds to 2 minutes stay in memory; Alt+F8 (or the key you choose, or the button in Gaming)
+  saves them as an MP4 in Videos\Clokrix, with the sound you hear. The graphics card's own encoder
+  (NVIDIA, AMD or Intel) records up to 1440p at 60 FPS; without one the processor does, up to 720p
+  at 30. Only the game's window is recorded, only while it is in front, and never the microphone.
 - **Tuning a game** (3.3). A game's window has a goal in FPS (60 until you change it) and says how
   the game runs against it and what holds it back: the graphics card, the processor or a limit.
   "Tune this game" then does what would help on this PC, each part listed first and yours to

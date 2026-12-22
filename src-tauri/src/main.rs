@@ -12,6 +12,7 @@ mod accent;
 mod bench;
 mod bloat;
 mod changes;
+mod clips;
 mod commands;
 mod controls;
 mod dashboard;
@@ -49,6 +50,12 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use engine::Engine;
 
 fn main() {
+    // This program started a second time to record a game (3.6): nothing of the app opens.
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(clokrix_core::clips::ARG) {
+        clokrix_core::clips::record::main();
+        return;
+    }
     clokrix_core::process_start();
     let log = tauri_plugin_log::Builder::new()
         .targets([
@@ -108,6 +115,7 @@ fn main() {
             app.manage(dashboard::DashboardStore::load(app.handle()));
             app.manage(controls::Controls::load(app.handle()));
             app.manage(tune::Tunes::load(app.handle()));
+            app.manage(clips::Clips::load(app.handle()));
             report::start(app.handle());
             app.manage(remote::Remote::load(app.handle()));
             app.manage(widgets::WidgetStore::load(app.handle()));
@@ -160,6 +168,13 @@ fn main() {
             library::installed_games,
             library::game_cover,
             library::play_game,
+            clips::get_clips,
+            clips::set_clips,
+            clips::save_clip,
+            clips::saved_clips,
+            clips::clip_picture,
+            clips::clip_action,
+            clips::open_clips_folder,
             bloat::bloatware,
             bloat::stop_bloatware,
             bloat::remove_bloatware,
@@ -351,6 +366,8 @@ pub(crate) fn wind_down(handle: &tauri::AppHandle, why: &str) {
     wheel::release(handle);
     // A microphone left playing without a session too.
     voice::mic_off(handle, why);
+    // A clip being written is finished.
+    clips::wind_down(handle);
     // The lights back as they were.
     lighting::wind_down(handle);
 }

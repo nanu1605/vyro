@@ -12,6 +12,7 @@ mod background;
 pub mod bench;
 pub mod bloat;
 pub mod changes;
+pub mod clips;
 pub mod control;
 pub mod cpu_msr;
 pub mod dashboard;

@@ -7,19 +7,20 @@ use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 use std::sync::OnceLock;
 
-use windows::core::{Interface, GUID, HRESULT};
+use windows::core::{Interface, BOOL, GUID, HRESULT};
 use windows::Win32::Media::MediaFoundation::{
     eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_Base, eAVEncH264VProfile_ConstrainedBase,
     CLSID_MSH264EncoderMFT, CODECAPI_AVEncCommonMeanBitRate, CODECAPI_AVEncCommonRateControlMode,
     CODECAPI_AVEncMPVGOPSize, CODECAPI_AVEncVideoForceKeyFrame, CODECAPI_AVLowLatencyMode,
-    ICodecAPI, IMFMediaBuffer, IMFMediaType, IMFSample, IMFTransform, MFMediaType_Video,
-    MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFSTARTUP_LITE,
-    MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_END_OF_STREAM,
+    ICodecAPI, IMFActivate, IMFMediaBuffer, IMFMediaType, IMFSample, IMFTransform,
+    MFMediaType_Video, MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive,
+    MFSTARTUP_LITE, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_END_OF_STREAM,
     MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
-    MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MF_E_NOTACCEPTING,
-    MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_MT_AVG_BITRATE,
-    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
-    MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_VERSION,
+    MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
+    MFT_REGISTER_TYPE_INFO, MF_E_NOTACCEPTING, MF_E_TRANSFORM_NEED_MORE_INPUT,
+    MF_E_TRANSFORM_STREAM_CHANGE, MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
+    MF_MT_SUBTYPE, MF_VERSION,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
@@ -39,7 +40,26 @@ pub(crate) struct Mf {
     media_type: unsafe extern "system" fn(*mut *mut c_void) -> HRESULT,
     memory_buffer: unsafe extern "system" fn(u32, *mut *mut c_void) -> HRESULT,
     sample: unsafe extern "system" fn(*mut *mut c_void) -> HRESULT,
+    /// For a graphics card's encoder (3.6).
+    pub(crate) enumerate: Option<EnumEx>,
+    pub(crate) device_manager: Option<DeviceManager>,
+    pub(crate) surface_buffer: Option<SurfaceBuffer>,
 }
+
+/// `MFTEnumEx`.
+pub(crate) type EnumEx = unsafe extern "system" fn(
+    GUID,
+    u32,
+    *const MFT_REGISTER_TYPE_INFO,
+    *const MFT_REGISTER_TYPE_INFO,
+    *mut *mut Option<IMFActivate>,
+    *mut u32,
+) -> HRESULT;
+/// `MFCreateDXGIDeviceManager`.
+pub(crate) type DeviceManager = unsafe extern "system" fn(*mut u32, *mut *mut c_void) -> HRESULT;
+/// `MFCreateDXGISurfaceBuffer`.
+pub(crate) type SurfaceBuffer =
+    unsafe extern "system" fn(*const GUID, *mut c_void, u32, BOOL, *mut *mut c_void) -> HRESULT;
 
 pub(crate) fn mf() -> Result<&'static Mf, String> {
     static MF: OnceLock<Option<Mf>> = OnceLock::new();
@@ -53,6 +73,9 @@ pub(crate) fn mf() -> Result<&'static Mf, String> {
                 media_type: lib.get(c"MFCreateMediaType")?,
                 memory_buffer: lib.get(c"MFCreateMemoryBuffer")?,
                 sample: lib.get(c"MFCreateSample")?,
+                enumerate: lib.get(c"MFTEnumEx"),
+                device_manager: lib.get(c"MFCreateDXGIDeviceManager"),
+                surface_buffer: lib.get(c"MFCreateDXGISurfaceBuffer"),
             })
         }
     })
@@ -69,7 +92,7 @@ impl Mf {
     ///
     /// # Safety
     /// `make` must store an owned `T` in its argument on success.
-    unsafe fn make<T: Interface>(
+    pub(crate) unsafe fn make<T: Interface>(
         make: impl FnOnce(*mut *mut c_void) -> HRESULT,
     ) -> windows::core::Result<T> {
         let mut p = std::ptr::null_mut();
@@ -95,11 +118,11 @@ impl Mf {
 }
 
 /// Two 32-bit values in one attribute, as `MFSetAttributeSize` packs them.
-fn pack(hi: u32, lo: u32) -> u64 {
+pub(crate) fn pack(hi: u32, lo: u32) -> u64 {
     (u64::from(hi) << 32) | u64::from(lo)
 }
 
-fn err(what: &str, e: &windows::core::Error) -> String {
+pub(crate) fn err(what: &str, e: &windows::core::Error) -> String {
     format!("{what}: {e}")
 }
 
@@ -124,7 +147,7 @@ unsafe impl Send for Encoder {}
 ///
 /// # Safety
 /// `c` is the encoder's live codec interface.
-unsafe fn tune(c: &ICodecAPI, gop: u32) {
+pub(crate) unsafe fn tune(c: &ICodecAPI, gop: u32) {
     // SAFETY: plain property sets; an encoder without one of these still encodes.
     unsafe {
         let _ = c.SetValue(&CODECAPI_AVLowLatencyMode, &VARIANT::from(true));
@@ -268,59 +291,20 @@ impl Encoder {
 
     /// Every picture the encoder has ready.
     fn drain(&mut self, out: &mut Vec<Encoded>) -> Result<(), String> {
+        let own = (!self.provides).then_some(self.out_size);
         loop {
-            // SAFETY: the output buffer struct owns at most one sample and one collection, taken
-            // back out right after the call; a sample's buffer is locked only while copied.
-            unsafe {
-                let mine = if self.provides {
-                    None
-                } else {
-                    let mf = mf()?;
-                    let buf = mf
-                        .memory_buffer(self.out_size)
-                        .map_err(|e| err("buffer", &e))?;
-                    let s = mf.sample().map_err(|e| err("sample", &e))?;
-                    s.AddBuffer(&buf).map_err(|e| err("sample", &e))?;
-                    Some(s)
-                };
-                let mut db = [MFT_OUTPUT_DATA_BUFFER {
-                    dwStreamID: 0,
-                    pSample: ManuallyDrop::new(mine),
-                    dwStatus: 0,
-                    pEvents: ManuallyDrop::new(None),
-                }];
-                let mut status = 0u32;
-                let r = self.mft.ProcessOutput(0, &mut db, &mut status);
-                let sample = ManuallyDrop::take(&mut db[0].pSample);
-                drop(ManuallyDrop::take(&mut db[0].pEvents));
-                match r {
-                    Ok(()) => {
-                        if let Some(s) = sample {
-                            let data = bytes(&s)?;
-                            if !data.is_empty() {
-                                // The input's time comes through; failing that, the latest one.
-                                let time_100ns = s
-                                    .GetSampleTime()
-                                    .unwrap_or_else(|_| out.last().map_or(0, |e| e.time_100ns));
-                                out.push(Encoded {
-                                    data: self.complete(data),
-                                    time_100ns,
-                                });
-                            }
-                        }
-                    }
-                    Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => return Ok(()),
-                    Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
-                        let t = self
-                            .mft
-                            .GetOutputAvailableType(0, 0)
-                            .map_err(|e| err("output type", &e))?;
-                        self.mft
-                            .SetOutputType(0, &t, 0)
-                            .map_err(|e| err("output type", &e))?;
-                    }
-                    Err(e) => return Err(err("encoding", &e)),
+            // SAFETY: a live MFT, its one output stream.
+            match unsafe { output(&self.mft, 0, own) }? {
+                Out::Data(data, at) => {
+                    // The input's time comes through; failing that, the latest one.
+                    let time_100ns = at.unwrap_or_else(|| out.last().map_or(0, |e| e.time_100ns));
+                    out.push(Encoded {
+                        data: self.complete(data),
+                        time_100ns,
+                    });
                 }
+                Out::Empty => {}
+                Out::Done => return Ok(()),
             }
         }
     }
@@ -331,6 +315,73 @@ impl Encoder {
             self.headers = parameter_sets(&data);
         }
         frames::with_headers(data, &self.headers)
+    }
+}
+
+/// What one look at an MFT's output gave.
+pub(crate) enum Out {
+    /// A sample's bytes and its time.
+    Data(Vec<u8>, Option<i64>),
+    /// Nothing to keep (an empty sample, or the output's type set anew): look again.
+    Empty,
+    /// It needs more input first.
+    Done,
+}
+
+/// One sample from `mft`'s output `stream`, in a buffer of `own` bytes where it brings none.
+///
+/// # Safety
+/// `mft` is a live transform with its types set, and `stream` one of its outputs.
+pub(crate) unsafe fn output(
+    mft: &IMFTransform,
+    stream: u32,
+    own: Option<u32>,
+) -> Result<Out, String> {
+    // SAFETY: the output buffer struct owns at most one sample and one collection, taken back out
+    // right after the call; a sample's buffer is locked only while copied.
+    unsafe {
+        let mine = match own {
+            None => None,
+            Some(size) => {
+                let mf = mf()?;
+                let buf = mf.memory_buffer(size).map_err(|e| err("buffer", &e))?;
+                let s = mf.sample().map_err(|e| err("sample", &e))?;
+                s.AddBuffer(&buf).map_err(|e| err("sample", &e))?;
+                Some(s)
+            }
+        };
+        let mut db = [MFT_OUTPUT_DATA_BUFFER {
+            dwStreamID: stream,
+            pSample: ManuallyDrop::new(mine),
+            dwStatus: 0,
+            pEvents: ManuallyDrop::new(None),
+        }];
+        let mut status = 0u32;
+        let r = mft.ProcessOutput(0, &mut db, &mut status);
+        let sample = ManuallyDrop::take(&mut db[0].pSample);
+        drop(ManuallyDrop::take(&mut db[0].pEvents));
+        match r {
+            Ok(()) => {
+                let Some(s) = sample else {
+                    return Ok(Out::Empty);
+                };
+                let data = bytes(&s)?;
+                if data.is_empty() {
+                    return Ok(Out::Empty);
+                }
+                Ok(Out::Data(data, s.GetSampleTime().ok()))
+            }
+            Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => Ok(Out::Done),
+            Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
+                let t = mft
+                    .GetOutputAvailableType(stream, 0)
+                    .map_err(|e| err("output type", &e))?;
+                mft.SetOutputType(stream, &t, 0)
+                    .map_err(|e| err("output type", &e))?;
+                Ok(Out::Empty)
+            }
+            Err(e) => Err(err("encoding", &e)),
+        }
     }
 }
 
@@ -367,7 +418,7 @@ unsafe fn bytes(s: &IMFSample) -> Result<Vec<u8>, String> {
 }
 
 /// The SPS and PPS NAL units of `data`, with their start codes.
-fn parameter_sets(data: &[u8]) -> Vec<u8> {
+pub(crate) fn parameter_sets(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut starts = Vec::new();
     let mut i = 0;

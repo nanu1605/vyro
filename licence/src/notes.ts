@@ -7,6 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
+    "version": "3.6.0",
+    "items": [
+      {
+        "title": "Game clips",
+        "text": "Something great just happened? Press Alt + F8 and the last 30 seconds of your game become a video, with its sound. Turn it on in Gaming, and choose how long clips are, how sharp, and the key. Your graphics card does the recording where it can, only the game’s window is recorded, and nothing leaves your PC. Watch, copy or delete your clips in Gaming."
+      }
+    ]
+  },
+  {
     "version": "3.5.0",
     "items": [
       {

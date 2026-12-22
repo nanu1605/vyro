@@ -46,7 +46,7 @@ pub use super::producer::{CaptureError, Picture};
 use super::reduce::Reduce;
 use crate::lighting::colour::{Thumb, THUMB_H, THUMB_W};
 
-fn other(what: &str, e: &windows::core::Error) -> CaptureError {
+pub(crate) fn other(what: &str, e: &windows::core::Error) -> CaptureError {
     // The secure desktop: DXGI's word, or (opening a duplication) Windows' plain "access denied".
     if e.code() == DXGI_ERROR_ACCESS_DENIED || e.code() == E_ACCESSDENIED {
         CaptureError::Secure
@@ -69,7 +69,7 @@ pub struct Monitor {
 }
 
 /// Every monitor attached to the desktop, adapter by adapter.
-fn outputs() -> Vec<(IDXGIAdapter1, IDXGIOutput, Monitor)> {
+pub(crate) fn outputs() -> Vec<(IDXGIAdapter1, IDXGIOutput, Monitor)> {
     let mut out = Vec::new();
     // SAFETY: plain DXGI enumeration; results are owned COM references.
     unsafe {
@@ -122,13 +122,13 @@ pub fn monitors() -> Vec<Monitor> {
 }
 
 /// 8-bit BGRA: what Desktop Duplication gives and the conversion reads.
-fn readable(f: DXGI_FORMAT) -> bool {
+pub(crate) fn readable(f: DXGI_FORMAT) -> bool {
     f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB
 }
 
 /// Why a duplication did not open: "invalid argument" when this process duplicates the monitor
 /// already (ambient lighting, letting go of it for a screen session).
-fn duplicating(e: &windows::core::Error) -> CaptureError {
+pub(crate) fn duplicating(e: &windows::core::Error) -> CaptureError {
     if e.code() == E_INVALIDARG {
         CaptureError::Busy
     } else {
@@ -137,7 +137,7 @@ fn duplicating(e: &windows::core::Error) -> CaptureError {
 }
 
 /// Logs what Windows duplicates: a field report then says what the PC's capture was given.
-fn describe(monitor: &Monitor, dup: &IDXGIOutputDuplication) {
+pub(crate) fn describe(monitor: &Monitor, dup: &IDXGIOutputDuplication) {
     // SAFETY: a live duplication.
     let d = unsafe { dup.GetDesc() };
     log::info!(
@@ -798,8 +798,16 @@ impl Capture {
     }
 }
 
+/// Whether GDI sees something on the display at `rect` (the game clips' check of a duplication
+/// that gives nothing but black).
+pub(crate) fn gdi_sees(rect: Rect) -> bool {
+    Gdi::open(rect)
+        .and_then(|mut g| g.grab())
+        .is_ok_and(|p| !frames::blank(&p.bgra))
+}
+
 /// The rows of a mapped staging texture holding `width` x `height` BGRA pixels, packed.
-pub(super) fn read(
+pub(crate) fn read(
     ctx: &ID3D11DeviceContext,
     staging: &ID3D11Texture2D,
     width: u32,

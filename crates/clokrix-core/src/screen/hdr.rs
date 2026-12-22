@@ -10,9 +10,9 @@ use windows::Win32::Graphics::Direct3D::{ID3DBlob, ID3DInclude};
 use windows::Win32::Graphics::Direct3D11::{
     ID3D11Buffer, ID3D11ComputeShader, ID3D11Device, ID3D11DeviceContext, ID3D11ShaderResourceView,
     ID3D11Texture2D, ID3D11UnorderedAccessView, D3D11_BIND_CONSTANT_BUFFER,
-    D3D11_BIND_SHADER_RESOURCE, D3D11_BIND_UNORDERED_ACCESS, D3D11_BUFFER_DESC,
-    D3D11_CPU_ACCESS_READ, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC, D3D11_USAGE,
-    D3D11_USAGE_DEFAULT, D3D11_USAGE_IMMUTABLE, D3D11_USAGE_STAGING,
+    D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BIND_UNORDERED_ACCESS,
+    D3D11_BUFFER_DESC, D3D11_CPU_ACCESS_READ, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE, D3D11_USAGE_DEFAULT, D3D11_USAGE_IMMUTABLE, D3D11_USAGE_STAGING,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC,
@@ -34,7 +34,7 @@ pub fn nits(white: u32) -> u32 {
 const SHADER: &str = r"
 Texture2D<float4> src : register(t0);
 RWTexture2D<unorm float4> dst : register(u0);
-cbuffer Params : register(b0) { float scale; float3 pad; };
+cbuffer Params : register(b0) { float scale; float swap; float2 pad; };
 
 [numthreads(16, 16, 1)]
 void main(uint3 id : SV_DispatchThreadID) {
@@ -43,8 +43,8 @@ void main(uint3 id : SV_DispatchThreadID) {
     if (id.x >= w || id.y >= h) return;
     float3 c = saturate(src[id.xy].rgb * scale);
     float3 s = lerp(c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055, step(0.0031308, c));
-    // Stored as RGBA, so the bytes come out blue, green, red, alpha: BGRA.
-    dst[id.xy] = float4(s.b, s.g, s.r, 1.0);
+    // Stored as RGBA, so swapped, the bytes come out blue, green, red, alpha: BGRA.
+    dst[id.xy] = float4(swap > 0.5 ? s.bgr : s, 1.0);
 }
 ";
 
@@ -79,6 +79,26 @@ impl Hdr {
         height: u32,
         white: u32,
     ) -> Result<Self, CaptureError> {
+        Self::made(device, width, height, white, true)
+    }
+
+    /// For a picture that stays on the graphics card ([`Self::on_gpu`]): RGBA as it says.
+    pub(crate) fn for_gpu(
+        device: &ID3D11Device,
+        width: u32,
+        height: u32,
+        white: u32,
+    ) -> Result<Self, CaptureError> {
+        Self::made(device, width, height, white, false)
+    }
+
+    fn made(
+        device: &ID3D11Device,
+        width: u32,
+        height: u32,
+        white: u32,
+        swap: bool,
+    ) -> Result<Self, CaptureError> {
         let code = compile(SHADER, s!("main"), s!("cs_5_0"))?;
         let mut cs = None;
         // SAFETY: the bytecode outlives the call; out pointer valid.
@@ -86,7 +106,8 @@ impl Hdr {
             .map_err(|e| fail("shader", &e))?;
         let cs = cs.ok_or_else(|| none("shader"))?;
 
-        let p: [f32; 4] = [1000.0 / white.max(1) as f32, 0.0, 0.0, 0.0];
+        let swap = if swap { 1.0 } else { 0.0 };
+        let p: [f32; 4] = [1000.0 / white.max(1) as f32, swap, 0.0, 0.0];
         let desc = D3D11_BUFFER_DESC {
             ByteWidth: 16,
             Usage: D3D11_USAGE_IMMUTABLE,
@@ -134,7 +155,8 @@ impl Hdr {
         let out = texture(
             DXGI_FORMAT_R8G8B8A8_UNORM,
             D3D11_USAGE_DEFAULT,
-            D3D11_BIND_UNORDERED_ACCESS.0 as u32,
+            // A video processor reads it on the card, for which it is a render target too.
+            (D3D11_BIND_UNORDERED_ACCESS.0 | D3D11_BIND_RENDER_TARGET.0) as u32,
             0,
         )?;
         let staging = texture(
@@ -169,8 +191,20 @@ impl Hdr {
 
     /// Converts `tex` (this size, [`FORMAT`]); the returned staging texture holds it as BGRA.
     pub fn convert(&self, ctx: &ID3D11DeviceContext, tex: &ID3D11Texture2D) -> ID3D11Texture2D {
+        let out = self.on_gpu(ctx, tex);
+        // SAFETY: both textures are this converter's, of one size and format.
+        unsafe { ctx.CopyResource(&self.staging, &out) };
+        self.staging.clone()
+    }
+
+    /// Converts `tex` and leaves it on the graphics card.
+    pub(crate) fn on_gpu(
+        &self,
+        ctx: &ID3D11DeviceContext,
+        tex: &ID3D11Texture2D,
+    ) -> ID3D11Texture2D {
         // SAFETY: live resources of matching size and format on `ctx`'s device; views are
-        // unbound again before the result is copied out.
+        // unbound again before the result is used.
         unsafe {
             ctx.CopyResource(&self.src, tex);
             ctx.CSSetShader(&self.cs, None);
@@ -180,9 +214,8 @@ impl Hdr {
             ctx.Dispatch(self.width.div_ceil(16), self.height.div_ceil(16), 1);
             ctx.CSSetShaderResources(0, Some(&[None]));
             ctx.CSSetUnorderedAccessViews(0, 1, Some(&None), None);
-            ctx.CopyResource(&self.staging, &self.out);
         }
-        self.staging.clone()
+        self.out.clone()
     }
 }
 

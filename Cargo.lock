@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "clokrix-core",
  "log",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix-core"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -727,7 +727,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix-mac"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "block2",
  "libc",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "clokrix-service"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "clokrix-core",
  "log",

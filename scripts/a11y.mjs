@@ -1900,6 +1900,67 @@ async function sweepLibrary(browser, theme, width) {
   await ctx.close();
 }
 
+/** Game clips (3.6): turned on, how it goes, one saved, one deleted, and the card's other states. */
+async function sweepClips(browser, theme, width) {
+  const at = (what) => `Game clips · ${what} · ${theme} ${width}px`;
+  const expect = (ok, what, why) => {
+    checks++;
+    if (!ok) problem(at(what), why);
+  };
+  const card = async (query) => {
+    const { ctx, page } = await open(browser, BASE, { width, theme });
+    await page.goto(`${BASE}/${query}`);
+    await page.waitForTimeout(1200);
+    await tab(page, 'Gaming');
+    return { ctx, page, c: page.locator('#game-clips') };
+  };
+  {
+    const { ctx, page, c } = await card('');
+    const turn = c.getByRole('switch', { name: /^Keep the last moments/ });
+    await turn.waitFor({ timeout: 4000 }).catch(() => problem(at('off'), 'no switch'));
+    expect(!(await turn.isChecked()), 'off', 'it is on before it was asked for');
+    expect((await c.getByRole('combobox').count()) === 0, 'off', 'offers its choices while off');
+    await turn.click();
+    await c.getByText(/^Recording Cyberpunk 2077: 1920 × 1080 at 60 FPS, encoded by your NVIDIA graphics card\.$/).waitFor({ timeout: 3000 }).catch(() => problem(at('on'), 'does not say how it records'));
+    await c.scrollIntoViewIfNeeded();
+    await c.locator('.watch img').first().waitFor({ timeout: 3000 }).catch(() => problem(at('on'), 'no clip has a picture'));
+    await axe(page, at('on'));
+    await noSidewaysScroll(page, at('on'));
+    const clips = c.getByRole('list', { name: 'Saved clips' }).getByRole('listitem');
+    expect((await clips.count()) === 6, 'clips', `${await clips.count()} shown at first, not 6`);
+    await c.getByRole('combobox', { name: 'Length' }).click();
+    await page.getByRole('option', { name: 'Last minute' }).click();
+    await c.getByRole('button', { name: 'Save the last minute' }).click();
+    await c.getByText('Clip saved.').waitFor({ timeout: 3000 }).catch(() => problem(at('save'), 'does not say it saved'));
+    const first = clips.first();
+    await first.getByText('Cyberpunk 2077').waitFor({ timeout: 3000 }).catch(() => problem(at('save'), 'the new clip is not first'));
+    await first.getByRole('button', { name: 'Copy' }).click();
+    await c.getByText(/^Copied\./).waitFor({ timeout: 3000 }).catch(() => problem(at('copy'), 'does not say it copied'));
+    await first.getByRole('button', { name: /^Delete Cyberpunk 2077/ }).click();
+    await axe(page, at('asked to delete'));
+    await first.getByRole('button', { name: 'Delete', exact: true }).click();
+    await c.getByText('Moved to the Recycle Bin.').waitFor({ timeout: 3000 }).catch(() => problem(at('delete'), 'does not say where it went'));
+    await page.waitForTimeout(300);
+    expect((await clips.filter({ hasText: 'Cyberpunk 2077' }).count()) === 0, 'delete', 'the clip is still listed');
+    await ctx.close();
+  }
+  for (const [query, words] of [
+    ['cpu', /takes some speed from the game/],
+    ['away', /is not in front/],
+    ['failed', /cannot be recorded/],
+    ['key', /Another program already uses Alt \+ F8/],
+    ['idle', /^Ready\./],
+  ]) {
+    const { ctx, page, c } = await card(`?clips=${query}`);
+    await c.getByText(words).waitFor({ timeout: 4000 }).catch(() => problem(at(query), 'does not say so'));
+    const can = await c.getByRole('button', { name: /^Save the last/ }).isEnabled();
+    expect(can === ['cpu', 'away', 'key'].includes(query), query, can ? 'offers to save nothing' : 'does not offer to save');
+    await axe(page, at(query));
+    await noSidewaysScroll(page, at(query));
+    await ctx.close();
+  }
+}
+
 /** The sensor screen (3.5): its window on a case's strip, upright and small, and its card. */
 async function sweepSensorScreen(browser, theme) {
   const at = (what) => `Sensor screen · ${what} · ${theme}`;
@@ -2556,6 +2617,7 @@ try {
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepBloat(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepTuning(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepLibrary(browser, theme, w)));
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepClips(browser, theme, w)));
     await Promise.all(THEMES.map((t) => sweepSensorScreen(browser, t)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);

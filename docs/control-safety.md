@@ -274,6 +274,17 @@ GOG's and Ubisoft Connect's registry keys (`gaming::library`).
   seen to run under its goal keeps its own settings (`tune::at_play`).
 - **Covers** are the pictures Steam keeps of the player's library. None is fetched.
 
+## Recording a game (3.6)
+
+| Rule | Enforced in | Tests |
+|---|---|---|
+| **Off until the owner turns it on.** | `clips::Settings::default` (`on: false`) | `settings_are_held_to_what_is_on_offer` (`clips/tests.rs`) |
+| **Only a game Clokrix follows, only while it is in front, and only its window.** Another program in front stops the recording at once, and the picture is cut to the inside of the game's window. | `clips::record::front`, `clips::crop`, `clips::ring::Clock` | `only_the_games_window_is_kept`, `a_window_of_another_program_is_not_the_game`, `the_clock_stands_still_while_the_game_is_away` |
+| **Nothing is written before the owner asks,** and nothing is sent anywhere. A clip is written beside its final name first, so half of one is never found. | `clips::record::{writer, Take::write}` | `the_last_seconds_become_a_video_windows_reads` (Windows' own reader opens the file) |
+| **Never the microphone.** Only the loopback of what the PC plays is opened. | `clips::sound::Ears` | None: no code opens a recording device |
+| **It ends with the game and with Clokrix.** Its input closes with the app, also when the app is ended from outside. | `clips::record::main`, `src-tauri/src/clips.rs` | The field check |
+| **A clip deleted goes to the Recycle Bin,** and the page can name only a file in the clips' folder. | `clips::find`, `clips::win::recycle` | `clips_are_named_for_the_game_and_found_again`, `a_file_goes_to_the_recycle_bin` |
+
 ## A Mac's settings from Clokrix (3.2)
 
 The owner (2026-12-21): "add macOS settings to Clokrix". Asked how to make what only an

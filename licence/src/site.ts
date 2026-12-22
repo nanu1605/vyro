@@ -266,6 +266,9 @@ Nothing else about the computer is sent.</p>
 <p>If you choose an accent that follows the window behind Clokrix, it looks at the part of the screen behind its
 window twice a second, only to pick a colour: the picture is never kept or sent. On a Mac this needs Screen
 Recording, which macOS asks you for.</p>
+<p>If you turn on Game clips, Clokrix keeps the last seconds of the game you are playing, with the sound you hear, in
+the computer's memory. A clip is written to your Videos folder only when you save one, and none is ever sent. Your
+microphone is not recorded.</p>
 <p>Once a day, unless you turn update checks off in Settings, the app asks this website whether a newer Clokrix is
 out. That question carries no key and nothing about the computer.</p>
 <h2>Your phone</h2>

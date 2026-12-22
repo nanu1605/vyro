@@ -8055,9 +8055,26 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [ ] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`.
 - [ ] **Release 3.5**, on the owner's go.
 
-### Next
+### 3.6.0 — game clips (branch `claude/vyro-3.2`)
 
-- [ ] **Game clips:** the last moments of a game, saved.
+- [x] **The last moments of a game, saved as a video** (`crates/clokrix-core/src/clips/`,
+      `src-tauri/src/clips.rs`, `ClipsCard.svelte`), Windows only and off until the owner turns it
+      on: 15 seconds to 2 minutes, 720p to 1440p, 30 or 60 FPS, with the sound the PC plays, on a
+      key (Alt+F8 at first) or the button in Gaming.
+  - Clokrix's own program, started a second time for the game, records it: Windows lets a program
+    duplicate a display once, which ambient lighting and the phone's view already may; and a
+    driver's encoder that fails cannot take the app with it.
+  - On the graphics card all the way: Desktop Duplication, the card's video processor and its own
+    H.264 encoder through Media Foundation. Without one, the processor: 720p at 30.
+  - Only the game's window, only while it is in front. The clips' clock stands still while it is
+    not, so a clip has no hole.
+  - The MP4 file is written by Clokrix (`clips/mp4.rs`), with no new library.
+- [x] **Saved clips** in Gaming: watched, copied for a chat, shown in their folder, deleted to the
+      Recycle Bin.
+- [ ] **CI** on the pushed branch.
+- [ ] **The owner, on the PC with a game:** `docs/field-check-3.6.md`. The graphics card's way has
+      never run: GitHub's machines have no such card.
+- [ ] **Release 3.6**, on the owner's go.
 
 ## Risks
 
