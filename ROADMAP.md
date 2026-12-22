@@ -8090,7 +8090,14 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **The owner, on the PC with a game** (2026-12-22), asked "Did game clips record on your
       graphics card?": "Clips work". The single steps of `docs/field-check-3.6.md` (HDR, a game in a
       window, ambient lighting at the same time) were not reported one by one.
-- [ ] **Release 3.6**, on the owner's go.
+- [x] **Released 3.6.0** (2026-12-22, 16:37 UTC for Windows, 17:06 for the Mac), on the owner's go:
+      "Release 3.6.0". Tag v3.6.0 on e0545ba, Release run 51109431186. Windows passed the first
+      time. The Mac job was first cancelled before any step ran, having found no machine; its one
+      re-run passed.
+  - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.0
+    to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
+  - The website is not deployed: its policy pages on this branch already speak of the monthly plan,
+    and the privacy page of game clips.
 
 ## Risks
 
