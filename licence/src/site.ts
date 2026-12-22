@@ -13,7 +13,7 @@ import { esc, page } from './page';
 import { features, home, mac, whatsNew } from './home';
 import { SITE_STYLE, siteNav } from './look';
 import { MOTION } from './motion';
-import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
+import { GRACE_DAYS, MOST_MONTHS, MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
 export interface Seller {
@@ -35,9 +35,9 @@ export interface Seller {
 const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
-  '/terms': '21 December 2026',
-  '/privacy': '21 December 2026',
-  '/refunds': '16 December 2026',
+  '/terms': '22 December 2026',
+  '/privacy': '22 December 2026',
+  '/refunds': '22 December 2026',
   '/delivery': '21 December 2026',
 };
 
@@ -106,6 +106,9 @@ copy of your complaint as we recorded it.</p>`;
 /** Both prices, said once: ₹10,000 in India, including all taxes, and $100 elsewhere; a Mac's
  * (3.1) ₹15,000 and $180. */
 const BOTH = `${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere`;
+/** The month's price, both: a Windows PC's, and a Mac's. */
+const EACH = `${shownPrice('INR', 'windows', 'monthly')} a month in India, including all taxes, and ${shownPrice('USD', 'windows', 'monthly')} a month elsewhere`;
+const EACH_MAC = `${shownPrice('INR', 'mac', 'monthly')} a month in India, including all taxes, and ${shownPrice('USD', 'mac', 'monthly')} a month elsewhere`;
 const BOTH_MAC = `${shownPrice('INR', 'mac')} in India, including all taxes, and ${shownPrice('USD', 'mac')} elsewhere`;
 
 function terms(s: Seller): string {
@@ -116,23 +119,44 @@ function terms(s: Seller): string {
 ${company(s)}
 <h2>What you buy</h2>
 <p>A Clokrix Pro key, for Windows or for Mac. A key for Windows turns on every part of Clokrix on one Windows PC
-at a time; a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time. Each is
-for life, with every update, and works only on its own kind of computer. You can move it to another computer of
-the same kind once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
+at a time; a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time. Paid
+once, it is for life, with every update. On a monthly plan, it is for as long as the plan runs, with every update in
+that time. Either way it works only on its own kind of computer, and you can move it to another computer of the same
+kind once every ${MOVE_DAYS} days, in Clokrix (Settings → Clokrix Pro).</p>
 <p>Clokrix for Mac needs a Mac with Apple silicon on macOS 14 or later, and does not do everything Clokrix does on
 Windows: <a href="/mac">its page</a> lists what it does and what it cannot.</p>
 <h2>Activation</h2>
 <p>Pro checks your key with our activation service when you turn it on or move it, and about once a week while the
-computer is online. If the service cannot be reached, Pro keeps working on the computer it is on. If we ever close
+computer is online. If the service cannot be reached, Pro keeps working on the computer it is on. On a monthly plan
+the key is checked about once a day, and has to reach the service once after each month is paid: kept offline, Pro
+turns off ${GRACE_DAYS} days after the month it last heard of ends. If we ever close
 the service for good, we will first release an update of Clokrix that keeps Pro working without it, and say so here
 at least 90 days before.</p>
 <h2>Price and payment</h2>
-<p>Clokrix Pro for Windows costs ${BOTH} (in US dollars); Clokrix Pro for Mac costs
-${BOTH_MAC} (in US dollars). Each is paid once. There is no subscription and nothing renews. The
-payment page shows the price for where you are, and lets you pay the other instead.
-In India the price includes GST at 18%; elsewhere it is the whole price, with no tax added to it.
+<p>You choose how to pay:</p>
+<ul>
+  <li>Once, for life: Clokrix Pro for Windows costs ${BOTH} (in US dollars); Clokrix Pro for Mac costs
+  ${BOTH_MAC} (in US dollars). Nothing renews. The payment page shows the price for where you are, and
+  lets you pay the other instead.</li>
+  <li>Monthly: Clokrix Pro for Windows costs ${EACH} (in US dollars); Clokrix Pro for Mac costs
+  ${EACH_MAC} (in US dollars). It is charged when you start, then every month until you cancel. The price
+  in rupees is for buyers in India.</li>
+</ul>
+<p>In India the price includes GST at 18%; elsewhere it is the whole price, with no tax added to it.
 Razorpay takes the payment and emails you a receipt, and we email you a tax invoice with your key.
 The price is shown before you pay.</p>
+<h2>Monthly plans</h2>
+<ul>
+  <li>When you start a plan, you authorise Razorpay to charge the same amount each month to the card, UPI or other
+  method you choose. In India, your bank or payment app tells you before each charge. We email you a tax invoice for
+  each month.</li>
+  <li>You can cancel at any time, in Clokrix (Settings → Clokrix Pro) or at <a href="/cancel">the cancel page</a>.
+  Nothing more is charged, and Pro stays on until the month you have paid for ends.</li>
+  <li>If a charge fails, Razorpay tries again for three days. Pro stays on for ${GRACE_DAYS} days after the month ends. If the
+  month is still not paid, the computer goes back to Clokrix Free, with your settings and history kept; once it is paid,
+  the same key turns Pro on again.</li>
+  <li>A plan goes on at the price it started at, for at most ${MOST_MONTHS / 12} years; then you can start a new one.</li>
+</ul>
 <h2>Trying it first</h2>
 <p>Every PC and Mac gets Pro free for 7 days from Clokrix's first start, with no card needed, so you can check that
 Clokrix works on your computer before you buy.</p>
@@ -146,8 +170,8 @@ on; only if the money goes back to you do we turn it off for good.</p>
 settings. It is provided as it is. Fan and GPU changes are made at your own risk; Clokrix can return both to their
 defaults at any time. As far as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
 <h2>Refunds</h2>
-<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying, for any reason.
-After that, we fix or refund, as you choose, anything defective or not as described.</p>
+<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying, for any reason; on a
+monthly plan, of its first month. After that, we fix or refund, as you choose, anything defective or not as described.</p>
 <h2>Changes</h2>
 <p>We may update these terms. Each version is dated, and the terms on the day you bought apply to that purchase.
 Earlier versions are listed at the top of this page.</p>
@@ -179,7 +203,8 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
 <h2>What we keep</h2>
 <ul>
   <li>For each purchase: Razorpay's order and payment ids, the key and whether it is for Windows or for Mac, what was
-  paid and when.</li>
+  paid and when. For a monthly plan: Razorpay's id for it, each month's payment and the dates it covers, and whether the
+  plan runs, has a failed charge or is cancelled.</li>
   <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
   (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
   <li>For each key we give free of charge, its bill: the same details of the person it is given to, as we take them
@@ -203,6 +228,8 @@ Razorpay with your order.</p>
   new computer's. A key we
   turn off ourselves keeps them, so that it can be turned back on there, until we remove it.</li>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
+  <li>A monthly plan's billing details: with the plan while it runs, for each month's invoice, and deleted from it when
+  it ends. The invoices keep their own.</li>
   <li>Complaints: until three years after they are resolved, then deleted.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
   minute, then forgotten.</li>
@@ -215,8 +242,9 @@ Razorpay with your order.</p>
   PC records and invoices. Every visit, and every request from the app, passes through Cloudflare, so it handles
   visitors' network addresses, browser details and everything they send, under its own privacy policy.</li>
   <li><strong>Razorpay</strong> takes the payment. Your name, and what you type into Razorpay's payment window (such
-  as your email, phone and payment details), go to Razorpay, under its own privacy policy. We see your payment in
-  our Razorpay account, to send receipts, answer questions, make refunds and know whose key is whose.</li>
+  as your email, phone and payment details), go to Razorpay, under its own privacy policy. On a monthly plan, Razorpay
+  keeps what it needs to charge you each month. We see your payment in our Razorpay account, to send receipts,
+  answer questions, make refunds and know whose key is whose.</li>
   <li><strong>Resend</strong> sends our emails: your invoice or bill and key, and the acknowledgement of a complaint. It sees
   the emails it sends, under its own privacy policy.</li>
 </ul>
@@ -227,7 +255,9 @@ country: they may be outside India. Cloudflare serves this website from data cen
 Razorpay and Resend may also handle data in other countries.</p>
 <h2>The app</h2>
 <p>Clokrix's readings stay on your computer, unless you pair a phone (below). For Pro, the app sends this website the
-key and the computer's hash: to turn Pro on, to move it, and at most once a week to check the key is still good.
+key and the computer's hash: to turn Pro on, to move it, to cancel a monthly plan, and at most once a week to check
+the key is still good. On a monthly plan it checks about once a day, and every few hours once a month is over until the
+next is paid.
 Since version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows
 and Clokrix versions, so we can help with your key and see which PC it is on. Clokrix for Mac sends the same of a
 Mac: its name as your network knows it, its chip and graphics, its macOS and Clokrix versions, and that it is a Mac.
@@ -268,8 +298,9 @@ function refunds(s: Seller): string {
     '/refunds',
     HEADING['/refunds'],
     `<h2>${REFUND_DAYS} days, no questions</h2>
-<p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. You do not need to
-give a reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
+<p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. On a monthly plan, that is its
+first month, if you ask within ${REFUND_DAYS} days of starting the plan; refunding it ends the plan. You do not need to give a
+reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
 <p>The refund goes back to how you paid, through Razorpay. Banks usually show it within 5 to 7 working days. We
 email you a credit note for it, against your invoice.</p>
 <p>Once refunded, the key stops turning Pro on, and the PC goes back to Clokrix Free at its next check.</p>
@@ -281,7 +312,10 @@ reasonable time, or the fix does not work, you can still choose a refund.</p>
 <p>If the refund is for a case we always put right, we get the money to you within 30 days of your request.</p>
 <p>A payment taken twice, or one that never gave you a key, we refund whenever you tell us.</p>
 <h2>Cancellation</h2>
-<p>Clokrix Pro is one payment, not a subscription, so there is nothing to cancel and nothing renews.</p>
+<p>Paid once, Clokrix Pro has nothing to cancel, and nothing renews.</p>
+<p>A monthly plan you can cancel at any time: in Clokrix (Settings → Clokrix Pro), at <a href="/cancel">the cancel
+page</a>, or by writing to us. Nothing more is charged, and Pro stays on until the month you have paid for ends. Months
+after the first are not refunded for a change of mind; everything under “After ${REFUND_DAYS} days” still holds for them.</p>
 ${company(s)}
 ${grievance(s)}`,
   );
@@ -319,11 +353,11 @@ function contact(s: Seller): string {
   return `<h1>Contact</h1>\n${lines.filter(Boolean).join('\n')}`;
 }
 
-const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) => string }> = {
-  '/': { title: 'Clokrix: a hardware monitor for Windows', body: (s, c) => home(s.name, c) },
+const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency, monthly: boolean) => string }> = {
+  '/': { title: 'Clokrix: a hardware monitor for Windows', body: (s, c, monthly) => home(s.name, c, monthly) },
   '/features': { title: 'Clokrix: features', body: () => features() },
   '/whats-new': { title: 'Clokrix: what’s new', body: () => whatsNew() },
-  '/mac': { title: 'Clokrix for Mac', body: (_s, c) => mac(c) },
+  '/mac': { title: 'Clokrix for Mac', body: (_s, c, monthly) => mac(c, monthly) },
   '/terms': { title: 'Clokrix: terms of sale', body: terms },
   '/privacy': { title: 'Clokrix: privacy', body: privacy },
   '/refunds': { title: 'Clokrix: refunds and cancellation', body: refunds },
@@ -331,13 +365,14 @@ const PAGES: Record<SitePath, { title: string; body: (s: Seller, c: Currency) =>
   '/contact': { title: 'Clokrix: contact', body: contact },
 };
 
-/** One of the website's pages, with the price in `c` (the visitor's) where it names one. */
-export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency): string {
+/** One of the website's pages, with the price in `c` (the visitor's) where it names one, and the
+ * monthly plan's while it is offered. */
+export function sitePage(path: SitePath, s: Seller, nonce: string, c: Currency, monthly = false): string {
   const p = PAGES[path];
   // The website's own pages run from edge to edge and move (3.2, motion.ts); the policy pages are a
   // column to read. Each has the website's bar.
   const own = path === '/' || path === '/features' || path === '/whats-new' || path === '/mac';
-  const body = own ? p.body(s, c) : `${siteNav(path)}\n${p.body(s, c)}`;
+  const body = own ? p.body(s, c, monthly) : `${siteNav(path)}\n${p.body(s, c, monthly)}`;
   return page({ title: p.title, body, nonce, seller: s.name, wide: !own, bleed: own, index: true, style: SITE_STYLE, ...(own ? { script: MOTION } : {}) });
 }
 

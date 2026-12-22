@@ -3,7 +3,7 @@
 // dashboard also reads its lists of payments and orders, for each buyer's name, email and phone:
 // read when the dashboard opens, never kept here.
 
-import { isPrice, priceOf, type Currency, type Product } from './rules';
+import { isPrice, MONTHLY, MOST_MONTHS, priceOf, type Currency, type Product } from './rules';
 
 export interface Razorpay {
   /** https://api.razorpay.com, or the tests' stand-in. */
@@ -73,6 +73,47 @@ export async function getPayment(r: Razorpay, id: string): Promise<Payment> {
 /** A payment only authorised (an account set to capture by hand) is captured here. */
 export async function capture(r: Razorpay, p: Payment): Promise<Payment> {
   return call<Payment>(r, 'POST', `/v1/payments/${encodeURIComponent(p.id)}/capture`, { amount: p.amount, currency: p.currency });
+}
+
+/** A subscription as Razorpay gives it: the month paid for is `current_start` to `current_end`. */
+export interface Subscription {
+  id: string;
+  status: string;
+  current_start?: number | null;
+  current_end?: number | null;
+  paid_count?: number;
+}
+
+/** A monthly plan of Razorpay's: what is charged each month. One is made for each product and
+ * currency, once, and kept (Ledger.plan). */
+export async function createPlan(r: Razorpay, product: Product, currency: Currency): Promise<string> {
+  const p = await call<{ id: string }>(r, 'POST', '/v1/plans', {
+    period: 'monthly',
+    interval: 1,
+    item: { name: MONTHLY[product].line, ...priceOf(product, currency, 'monthly') },
+  });
+  if (typeof p.id !== 'string' || !p.id) throw new Error('Razorpay gave no plan id');
+  return p.id;
+}
+
+/** A new subscription to `plan`, charged at once when the buyer authorises it, then each month.
+ * Razorpay tells the buyer before each charge. */
+export async function createSubscription(r: Razorpay, plan: string, claim: string | null, name: string, product: Product): Promise<string> {
+  const notes: Record<string, string> = { product: product === 'mac' ? 'clokrix-pro-mac' : 'clokrix-pro', name };
+  if (claim) notes.claim = claim;
+  const s = await call<{ id: string }>(r, 'POST', '/v1/subscriptions', { plan_id: plan, total_count: MOST_MONTHS, customer_notify: 1, notes });
+  if (typeof s.id !== 'string' || !s.id) throw new Error('Razorpay gave no subscription id');
+  return s.id;
+}
+
+export async function getSubscription(r: Razorpay, id: string): Promise<Subscription> {
+  return call<Subscription>(r, 'GET', `/v1/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/** No more charges: Pro stays until the month paid for ends, or with `now` the subscription ends
+ * at once (its payment was refunded). */
+export async function cancelSubscription(r: Razorpay, id: string, now = false): Promise<Subscription> {
+  return call<Subscription>(r, 'POST', `/v1/subscriptions/${encodeURIComponent(id)}/cancel`, now ? undefined : { cancel_at_cycle_end: 1 });
 }
 
 /** Paid in full for this order: captured, at Clokrix Pro's price in rupees or in dollars. (Razorpay

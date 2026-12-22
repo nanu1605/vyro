@@ -9,7 +9,7 @@ import { lock, logo, siteNav } from './look';
 import { LANES, rates } from './motion';
 import { NOTES } from './notes';
 import { esc } from './page';
-import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
+import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency, type Product } from './rules';
 import { shotUrl, SHOTS, type ShotName } from './shots';
 
 /** The newest installer, from this website (downloads.ts). */
@@ -30,9 +30,14 @@ const CARDS: Array<{ shot: ShotName; title: string; text: string }> = [
   { shot: 'health', title: 'Health that explains', text: 'What needs a look, and why the PC restarted, in plain words; a weekly report on Monday mornings.' },
 ];
 
-const FAQ: Array<[string, string]> = [
+/** "₹199 in India and $5.99 elsewhere": the month's price, both. */
+const eachMonth = (p: Product): string => `${shownPrice('INR', p, 'monthly')} in India, including all taxes, and ${shownPrice('USD', p, 'monthly')} elsewhere`;
+
+const faq = (monthly: boolean): Array<[string, string]> => [
   ['Which Windows does it need?', 'Windows 10 or 11, 64-bit. The window you can see through needs Windows 11 22H2 or later; on Windows 10 the glass is inside the window.'],
-  ['Is Pro a subscription?', 'No. Pro is one payment, for life, with every update.'],
+  monthly
+    ? ['Is Pro a subscription?', 'Only if you choose it. Pay once for life, or month by month and <a href="/cancel">cancel at any time</a>. Both turn on the same Pro.']
+    : ['Is Pro a subscription?', 'No. Pro is one payment, for life, with every update.'],
   ['Can I move Pro to a new PC?', `Yes: Pro is on one PC at a time, and moves to another once every ${MOVE_DAYS} days.`],
   ['Can I get my money back?', `Yes: a full refund if you ask within ${REFUND_DAYS} days. See <a href="/refunds">Refunds</a>.`],
   ['Does it change Windows settings by itself?', 'Never. It changes one only when you do, lists each change with what it was before and an Undo, and asks Windows for a restore point before the first change each day that needs administrator rights.'],
@@ -123,8 +128,9 @@ const TOYS: Array<{ title: string; text: string; scene: string; control: string 
   },
 ];
 
-export function home(sellerName: string, c: Currency): string {
+export function home(sellerName: string, c: Currency, monthly = false): string {
   const price = shownPrice(c);
+  const month = shownPrice(c, 'windows', 'monthly');
   return `${siteNav('/')}
 <header class="hero">
   <canvas id="road" aria-hidden="true"></canvas>
@@ -134,7 +140,7 @@ export function home(sellerName: string, c: Currency): string {
     tuning, lights and a phone app, in one window of glass. It reads the hardware directly, with no other monitoring app.</p>
     <div class="actions">
       <a class="button" href="${DOWNLOAD}">Download for Windows</a>
-      <a class="button quiet" href="/buy">Buy Pro, ${price}</a>
+      <a class="button quiet" href="/buy">Buy Pro, ${monthly ? `from ${month} a month` : price}</a>
     </div>
     <p class="muted">Free to try: every PC gets Pro for 7 days from Clokrix’s first start, no card needed. On a Mac? See
     <a href="/mac">Clokrix for Mac</a>.</p>
@@ -183,18 +189,31 @@ ${strip()}
       <p>The Dashboard, with its layouts and editing, and Settings.</p>
     </div>
     <div class="plan pro" data-rise style="--i: 1">
-      <h3>Pro: ${price}, once, for life</h3>
+      ${
+        monthly
+          ? `<h3>Pro: monthly, or once for life</h3>
+      <p class="price">${month} <small>a month</small></p>
+      <p><b>Or ${price} once, for life.</b> The same Pro either way; a monthly plan stops whenever you say.</p>
+      <p class="muted">Monthly: ${eachMonth('windows')}. For life: ${shownPrice('INR')} in India, including all taxes, and
+      ${shownPrice('USD')} elsewhere.</p>`
+          : `<h3>Pro: ${price}, once, for life</h3>
       <p class="price">${price}</p>
-      <p class="muted">${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere.</p>
+      <p class="muted">${shownPrice('INR')} in India, including all taxes, and ${shownPrice('USD')} elsewhere.</p>`
+      }
       <p>Everything: Health and alerts, Insights, Gaming, the Benchmark, Cooling, GPU tuning, History, My PC, every part of
       this PC with Windows’ settings beside it, desktop widgets, the game overlay, profiles and the phone app.</p>
-      <a class="button" href="/buy">Buy Pro</a>
+      <div class="actions">${
+        monthly
+          ? `<a class="button" href="/buy?plan=monthly">${month} a month</a>
+      <a class="button" href="/buy">${price} for life</a>`
+          : '<a class="button" href="/buy">Buy Pro</a>'
+      }</div>
     </div>
   </div>
 </div></section>
 <section class="band faq" aria-labelledby="faq"><div class="in-band">
   ${lock('h2', 'Questions', 'id="faq"')}
-  ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n  ')}
+  ${faq(monthly).map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n  ')}
 </div></section>
 <section class="band last" aria-labelledby="get"><div class="in-band">
   <div>
@@ -296,7 +315,7 @@ const MAC_HAS_NOT = [
 ];
 
 /** Clokrix for Mac (3.1): what it does and does not, its price, and how to open it the first time. */
-export function mac(c: Currency): string {
+export function mac(c: Currency, monthly = false): string {
   const price = shownPrice(c, 'mac');
   return `${siteNav('/mac')}
 ${top(
@@ -306,7 +325,7 @@ insights in the same window of glass.`,
   `
 <div class="actions">
   <a class="button" href="${DOWNLOAD_MAC}">Download for Mac</a>
-  <a class="button quiet" href="/buy?p=mac">Buy Pro for Mac, ${price}</a>
+  <a class="button quiet" href="/buy?p=mac">Buy Pro for Mac, ${monthly ? `from ${shownPrice(c, 'mac', 'monthly')} a month` : price}</a>
 </div>
 <p class="muted">Free to try: every Mac gets Pro for 7 days from Clokrix’s first start, no card needed.</p>`,
 )}
@@ -334,7 +353,7 @@ insights in the same window of glass.`,
 <section aria-labelledby="mac-pro">
   ${lock('h2', 'Pro for Mac', 'id="mac-pro"')}
   <p>${shownPrice('INR', 'mac')} in India, including all taxes, and ${shownPrice('USD', 'mac')} elsewhere: once, for life, with
-  every update, on one Mac at a time. It is a licence of its own: a key for Windows does not turn Pro on on a Mac, nor a
+  every update, on one Mac at a time.${monthly ? ` Or month by month, until you cancel: ${eachMonth('mac')}.` : ''} It is a licence of its own: a key for Windows does not turn Pro on on a Mac, nor a
   Mac’s on a PC.</p>
 </section>
 </div></div>`;

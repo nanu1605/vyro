@@ -4,7 +4,7 @@
 // passkeys; the page holds nothing until then, and every part of it is built from the data with
 // textContent: what a PC says of itself comes from anyone's app.
 
-import { IN_USE_DAYS } from './rules';
+import { GRACE_DAYS, IN_USE_DAYS } from './rules';
 import { esc, page, PASSKEY_SCRIPT } from './page';
 import { STATES } from './gst';
 
@@ -248,7 +248,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     <div><label for="status">Status</label><select id="status">
       <option value="">All</option><option value="use">In use</option><option value="quiet">Quiet</option>
       <option value="none">On no PC</option><option value="new">Not turned on yet</option>
-      <option value="cancelled">Cancelled</option><option value="refunded">Refunded</option><option value="test">Test, off</option>
+      <option value="ended">Plan ended</option><option value="cancelled">Cancelled</option><option value="refunded">Refunded</option><option value="test">Test, off</option>
     </select></div>
     <div><label for="source">Source</label><select id="source">
       <option value="">All</option><option value="bought">Bought</option><option value="given">Given</option><option value="test">Test keys</option>
@@ -299,10 +299,13 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'complaint-received': 'When it came in must be within the last year, and not later than now.',
     'complaint-resolution': 'Say how it was resolved.',
     'no-complaint': 'That complaint is not in the register any more.',
+    plan: 'Razorpay did not take the cancelling of its monthly plan, so nothing was changed. Try again, or cancel the subscription in Razorpay first.',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
 ${PASSKEY_SCRIPT}
   const IN_USE = ${IN_USE_DAYS * 86400};
+  // A monthly plan's days after its month, while Razorpay tries a failed charge again.
+  const GRACE = ${GRACE_DAYS * 86400};
   const $ = (id) => document.getElementById(id);
   const err = $('err');
   const done = $('done');
@@ -328,11 +331,13 @@ ${PASSKEY_SCRIPT}
     return e;
   };
   const day = (t) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  // Whole amounts without their cents ($100), others with them ($5.99).
   const money = (amount, currency) => {
+    const digits = amount % 100 ? 2 : 0;
     try {
-      return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount / 100);
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount / 100);
     } catch {
-      return (amount / 100).toFixed(0) + ' ' + currency;
+      return (amount / 100).toFixed(digits) + ' ' + currency;
     }
   };
   const nowS = () => Math.floor(Date.now() / 1000);
@@ -342,6 +347,8 @@ ${PASSKEY_SCRIPT}
     if (k.revokedBy === 'refund') return { code: 'refunded', label: 'Refunded', tone: 'off' };
     if (k.revokedBy === 'owner') return { code: 'cancelled', label: 'Cancelled', tone: 'off' };
     if (k.source === 'test' && live) return { code: 'test', label: 'Test, off', tone: 'off' };
+    // A monthly plan whose month ended unpaid (its grace days over), or that was cancelled.
+    if (k.sub && nowS() > k.sub.until + (k.sub.ending ? 0 : GRACE)) return { code: 'ended', label: 'Plan ended', tone: 'off' };
     if (k.pc) {
       const seen = k.checked || k.activated || 0;
       return nowS() - seen <= IN_USE ? { code: 'use', label: 'In use', tone: 'good' } : { code: 'quiet', label: 'Quiet', tone: 'quiet' };
@@ -398,10 +405,11 @@ ${PASSKEY_SCRIPT}
     const sold = keys.filter((k) => k.source === 'bought');
     const kept = sold.filter((k) => k.revokedBy !== 'refund');
     const revenue = {};
-    for (const k of kept) if (k.amount && k.currency) revenue[k.currency] = (revenue[k.currency] || 0) + k.amount;
+    for (const k of kept) if (k.amount && k.currency) revenue[k.currency] = (revenue[k.currency] || 0) + k.amount * (k.sub ? k.sub.months : 1);
     const list = [
       [String(sold.length), 'bought'],
       ...(keys.some((k) => k.product === 'mac') ? [[String(n((k) => k.product === 'mac' && k.source !== 'test')), 'for Mac']] : []),
+      ...(keys.some((k) => k.sub) ? [[String(n((k) => k.sub && !k.sub.ending && !k.revokedBy && k.source === 'bought' && status(k).code !== 'ended')), 'monthly plans running']] : []),
       ...Object.keys(revenue).sort().map((c) => [money(revenue[c], c), 'taken in ' + c + ', refunds left out']),
       [String(n((k) => k.source === 'given')), 'given'],
       [String(n((k) => status(k).code === 'quiet')), 'quiet: on a PC not seen in ' + Math.round(IN_USE / 86400) + ' days'],
@@ -581,8 +589,14 @@ ${PASSKEY_SCRIPT}
           }),
         );
         const src = el('div');
-        src.append(el('b', null, k.source === 'given' ? 'Given' : k.source === 'test' ? 'Test key' : k.amount && k.currency ? money(k.amount, k.currency) : 'Bought'));
+        src.append(el('b', null, k.source === 'given' ? 'Given' : k.source === 'test' ? 'Test key' : k.amount && k.currency ? money(k.amount, k.currency) + (k.sub ? ' a month' : '') : 'Bought'));
         src.append(el('span', 'muted', day(k.issued)));
+        if (k.sub) {
+          src.append(el('span', 'muted', k.sub.months + (k.sub.months === 1 ? ' month paid' : ' months paid')),
+            el('span', 'muted', k.sub.ending ? 'Cancelled: ends ' + day(k.sub.until)
+              : k.sub.status === 'pending' || k.sub.status === 'halted' ? 'A charge failed: paid until ' + day(k.sub.until)
+              : 'Next charge ' + day(k.sub.until)));
+        }
         if (k.invoice) {
           const iv = k.invoice;
           src.append(el('span', 'muted', iv.free ? 'Bill ' + iv.number + ' (' + money(0, 'INR') + ')' : iv.number),
@@ -686,7 +700,7 @@ ${PASSKEY_SCRIPT}
   }
   const nameOf = (k) => owner(k).name || pcName(k) || masked(k.key);
   async function cancelKey(k) {
-    const paid = k.source === 'bought' ? ' Cancelling refunds nothing: refunds are made in Razorpay, which then cancels the key by itself.' : '';
+    const paid = (k.sub && !k.sub.ending ? ' Its monthly plan is cancelled too, so nothing more is charged.' : '') + (k.source === 'bought' ? ' Cancelling refunds nothing: refunds are made in Razorpay, which then cancels the key by itself.' : '');
     if (!confirm('Cancel the key of ' + nameOf(k) + '? Its PC turns Free at its next weekly check-in, and it cannot be turned on again unless you restore it.' + paid)) return;
     await act('cancel', k, {}, 'Cancelled: its PC turns Free at its next weekly check-in.');
   }
@@ -865,7 +879,7 @@ ${PASSKEY_SCRIPT}
   }
   function csv() {
     const head = ['Status', 'Name', 'Email', 'Phone', 'Given to', 'Key', 'Product', 'Source', 'Amount', 'Currency', 'Bought or given', 'PC', 'PC name',
-      'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded',
+      'Processor', 'Graphics', 'Windows', 'Clokrix', 'Turned on', 'Moved', 'Last seen', 'Cancelled or refunded', 'Months paid', 'Paid until',
       'Invoice', 'Invoice date', 'Billed to', 'Business', 'Buyer GSTIN', 'Country', 'State', 'Billing address', 'Place of supply', 'Tax treatment',
       'Taxable value', 'CGST', 'SGST', 'IGST', 'Invoice total', 'Credit notes', 'Credit note dates', 'Credited taxable value', 'Credited CGST',
       'Credited SGST', 'Credited IGST', 'Credited total'];
@@ -889,6 +903,7 @@ ${PASSKEY_SCRIPT}
       const credited = (f) => (cn.length ? cn.reduce((a, c) => a + c[f], 0) / 100 : '');
       lines.push([status(k).label, b.name, b.email, b.phone, k.label, k.key, k.product === 'mac' ? 'Mac' : 'Windows', k.source, k.amount ? k.amount / 100 : '', k.currency, iso(k.issued), k.pc,
         a.name, a.cpu, a.gpu, a.windows, a.app, iso(k.activated), iso(k.moved), iso(k.checked), iso(k.revoked),
+        k.sub ? k.sub.months : '', k.sub ? iso(k.sub.until) : '',
         iv && iv.number, iv && iso(iv.issued), bill.name, bill.business, bill.gstin, bill.country, bill.state, bill.address, iv && iv.placeOfSupply,
         iv && iv.treatment, iv && sum(iv.taxable), iv && sum(iv.cgst), iv && sum(iv.sgst), iv && sum(iv.igst), iv && sum(iv.total),
         cn.map((c) => c.number).join(' '), cn.map((c) => iso(c.issued)).join(' '), credited('taxable'), credited('cgst'), credited('sgst'),

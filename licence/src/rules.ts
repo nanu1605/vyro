@@ -44,19 +44,40 @@ export const PRODUCTS: Record<Product, { name: string; line: string; computer: s
   },
 };
 
+/** How Pro is paid for: once, for life, or month by month until cancelled (the owner, 2026-12-22:
+ * "the monthly user has to pay Rs 199 in India and for lifetime they have to pay 10,000 rupees";
+ * abroad "$5.99 a month (Recommended)"; for a Mac "₹299 and $8.99 (Recommended)"). */
+export type Plan = 'lifetime' | 'monthly';
+
+export const MONTHLY: Record<Product, { line: string; prices: Record<Currency, number>; shown: Record<Currency, string> }> = {
+  windows: { line: 'Clokrix Pro: one month for one PC', prices: { INR: 19_900, USD: 599 }, shown: { INR: '₹199', USD: '$5.99' } },
+  mac: { line: 'Clokrix Pro for Mac: one month for one Mac', prices: { INR: 29_900, USD: 899 }, shown: { INR: '₹299', USD: '$8.99' } },
+};
+
+/** The most months one subscription runs: ten years. Razorpay asks for a number. */
+export const MOST_MONTHS = 120;
+/** Pro stays on this many days past a month that was paid for, while Razorpay tries a failed
+ * charge again (once a day for three days). */
+export const GRACE_DAYS = 5;
+
+/** `x` as a plan: `monthly`, else lifetime. */
+export function chosenPlan(x: unknown): Plan {
+  return x === 'monthly' ? 'monthly' : 'lifetime';
+}
+
 /** `x` as a product: `mac`, else Windows'. */
 export function chosenProduct(x: unknown): Product {
   return x === 'mac' ? 'mac' : 'windows';
 }
 
-/** A product's price in `currency`, as Razorpay counts it. */
-export function priceOf(p: Product, currency: Currency): { amount: number; currency: Currency } {
-  return { amount: PRODUCTS[p].prices[currency], currency };
+/** A product's price in `currency`, as Razorpay counts it: once, or each month. */
+export function priceOf(p: Product, currency: Currency, plan: Plan = 'lifetime'): { amount: number; currency: Currency } {
+  return { amount: (plan === 'monthly' ? MONTHLY : PRODUCTS)[p].prices[currency], currency };
 }
 
-/** "₹10,000" or "$100" (Windows'), "₹15,000" or "$180" (the Mac's). */
-export function shownPrice(c: Currency, p: Product = 'windows'): string {
-  return PRODUCTS[p].shown[c];
+/** "₹10,000" or "$100" (Windows'), "₹15,000" or "$180" (the Mac's); or the month's. */
+export function shownPrice(c: Currency, p: Product = 'windows', plan: Plan = 'lifetime'): string {
+  return (plan === 'monthly' ? MONTHLY : PRODUCTS)[p].shown[c];
 }
 
 /** The product `amount` in `currency` buys; null if it is no product's price. */
@@ -259,6 +280,13 @@ export interface Activation {
   issued: number;
   /** A Mac's key (3.1); none on Windows' activations, which stay as they were signed before. */
   platform?: 'mac';
+  /** A monthly key's: when the app stops being Pro unless told again (Unix seconds), GRACE_DAYS
+   * past the month that was paid for. None on a lifetime key's. */
+  until?: number;
+  /** When that month ends, and the next is charged. */
+  renews?: number;
+  /** Cancelled: nothing is charged at `renews`, and Pro ends then. */
+  ending?: true;
 }
 
 /** The app's private key (PKCS #8, base64), as set on the Worker. */

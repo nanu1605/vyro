@@ -100,6 +100,8 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
     : inv.test
       ? `${what.name} test payment ${inv.number}`
       : `Your ${what.name} invoice ${inv.number}`;
+  // A month of a monthly plan (3.4): the first gives the key, each one after renews it.
+  const m = inv.month;
   const lines = [
     `Hello ${inv.bill.name},`,
     '',
@@ -107,7 +109,9 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
       ? `You have been given ${what.name}, free of charge: nothing was charged, and nothing is due. Its bill, ${inv.number}, for ${paid}, is attached.`
       : inv.test
         ? `This is a test payment, made under Razorpay's Test keys: nothing was charged. Its invoice, ${inv.number}, is attached.`
-        : `Thank you for buying ${what.name}. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
+        : m
+          ? `${m.n === 1 ? `Thank you for choosing ${what.name}` : `Thank you. ${what.name} goes on`}: your month runs to ${istDate(m.to)}. Its tax invoice, ${inv.number}, for ${paid}, is attached.`
+          : `Thank you for buying ${what.name}. Your tax invoice, ${inv.number}, for ${paid} paid on ${istDate(inv.paid ?? inv.issued)}, is attached.`,
   ];
   if (key) {
     lines.push(
@@ -120,7 +124,11 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
     );
   }
   // A key given was not paid for, so there is nothing to refund.
-  const ask = inv.free ? 'Questions: reply to this email.' : `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`;
+  const ask = inv.free
+    ? 'Questions: reply to this email.'
+    : m
+      ? `The next month is charged on ${istDate(m.to)}. Cancel at any time in Clokrix (Settings → Clokrix Pro) or at ${inv.seller.website ? `https://${inv.seller.website}/cancel` : 'the website'}. Questions${m.n === 1 ? `, or a refund within ${REFUND_DAYS} days` : ''}: reply to this email.`
+      : `Questions, or a refund within ${REFUND_DAYS} days: reply to this email.`;
   lines.push('', ask, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
   const text = lines.join('\n');
   const body = [

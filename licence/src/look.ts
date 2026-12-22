@@ -103,6 +103,7 @@ export const SITE_STYLE = `
   .band { position: relative; padding: clamp(40px, 6vw, 84px) var(--gut); }
   .band > .in-band { width: min(78rem, 100%); margin: 0 auto; }
   .muted { font-size: 0.95rem; }
+  .muted.lone { margin-top: 1rem; }
   img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); }
   .js [data-rise]:not(.in) { opacity: 0; transform: translateY(36px); }
   .js [data-rise] { transition: opacity 0.7s var(--out), transform 0.7s var(--out); transition-delay: calc(var(--i, 0) * 70ms); }
@@ -200,7 +201,13 @@ export const SITE_STYLE = `
   .plan .price { margin: 2px 0 10px; font: 700 clamp(2.2rem, 5vw, 3.6rem)/1.05 'Segoe UI', system-ui, sans-serif; }
   .plan.pro { background: #fff; color: #07080c; }
   .plan.pro .muted { color: #4a5262; }
+  .plan .price small { font-size: 0.42em; font-weight: 600; }
+  .plan .actions { margin-top: 18px; }
   .plan.pro .button { color: #fff; }
+  nav.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+  nav.plans a { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); text-decoration: none; }
+  nav.plans a span { color: var(--muted); font-size: 0.86rem; }
+  nav.plans a[aria-current] { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
   .plan.pro .button::before { background: #07080c; }
   .plan.pro a:focus-visible { outline-color: #07080c; }
 

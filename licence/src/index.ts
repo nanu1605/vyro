@@ -17,15 +17,22 @@
 //                            for the invoice (gst.ts).
 //   POST /paid               where Razorpay's checkout sends a payment: checked, then the key, and
 //                            the tax invoice emailed to the buyer (mail.ts).
+//                            With `plan: 'monthly'` (3.4), a subscription instead, charged each
+//                            month until cancelled: {subscription_id}. Only with MONTHLY set.
 //   POST /razorpay/webhook   Razorpay's own word of a payment (or refund), in case the page closed.
 //                            A refund turns the key off, and makes a credit note against the
-//                            sale's invoice, emailed to the buyer.
+//                            sale's invoice, emailed to the buyer. Each month a subscription is
+//                            charged keeps its key on for that month, with an invoice of its own.
+//   GET, POST /cancel        the page that cancels a monthly plan, with its key and the email its
+//                            invoices go to: no more charges, Pro until the month ends.
 // The app's side, as JSON:
 //   GET  /claim/<claim>      the key of the purchase the app opened, once paid; given once.
 //   POST /activate           {key, pc, move?, about?}: Pro on this PC; answers a signed activation.
 //   POST /release            {key, pc}: the key off this PC, for another to take.
+//   POST /stop               {key, pc}: the monthly plan this PC's key is paid by, cancelled.
 //   POST /check              {key, pc, about?}: still Pro here? (not if moved, released, refunded
-//                            or cancelled). `about` (2.6) is what the app says of the PC (rules.ts,
+//                            or cancelled, or a monthly key's month ended unpaid). A monthly key's
+//                            answer has its activation signed again, for the month paid for. `about` (2.6) is what the app says of the PC (rules.ts,
 //                            aboutPc), kept for the dashboard.
 // The seller's side (2.5.5), in a browser: keys given, not sold (the owner, 2026-11-26: "build
 // the key page"), only to the owner's own device (webauthn.ts; the owner: "Use some safety and
@@ -86,8 +93,23 @@
 // The emails' moving logo (mail.ts), on any address, for any email app to fetch:
 //   GET  /mail/clokrix-1.gif
 
-import { capture, createOrder, getPayment, listOrders, listPayments, note, paidFor, type Payment, type Razorpay } from './razorpay';
-import { checkoutPage, errorPage, keyPage, pageHeaders, paidPage } from './page';
+import {
+  cancelSubscription,
+  capture,
+  createOrder,
+  createPlan,
+  createSubscription,
+  getPayment,
+  getSubscription,
+  listOrders,
+  listPayments,
+  note,
+  paidFor,
+  type Payment,
+  type Razorpay,
+  type Subscription,
+} from './razorpay';
+import { cancelledPage, cancelPage, checkoutPage, errorPage, keyPage, pageHeaders, paidPage } from './page';
 import { dashboardPage } from './dashboard';
 import mailLogo from './mail-logo.gif';
 import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, publicKey, signed, vouched } from './webauthn';
@@ -95,7 +117,7 @@ import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from '.
 import { download, isDownload } from './downloads';
 import { shotAt } from './shots';
 import { fontAt } from './fonts';
-import { LEDGER_NAME, type KeyRow, type Ledger, type Passkey } from './ledger';
+import { LEDGER_NAME, type KeyRow, type Ledger, type Paid, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
 import { base64, MAIL_ART, mailer } from './mail';
 import { invoiceFile, invoicePdf } from './pdf';
@@ -106,10 +128,12 @@ import {
   b64url,
   chosenCurrency,
   cleanName,
+  chosenPlan,
   chosenProduct,
   currencyFor,
   DASH_SECONDS,
   deviceName,
+  GRACE_DAYS,
   hmacHex,
   isClaim,
   isPc,
@@ -118,13 +142,16 @@ import {
   newCode,
   normalCode,
   normalKey,
+  priceOf,
   same,
   samePassphrase,
   signActivation,
   setupId,
   signingKey,
   unb64,
+  type Activation,
   type Currency,
+  type Product,
 } from './rules';
 
 export { Ledger } from './ledger';
@@ -151,6 +178,9 @@ interface Env {
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
+  /** "on" once Razorpay's Subscriptions are open on the seller's account: the checkout and the
+   * website then offer the monthly plan beside the lifetime key. */
+  MONTHLY?: string;
   LICENCE_SIGNING_KEY?: string;
   /** The key page's passphrase (2.5.5); unset or shorter than MIN_PASSPHRASE, the page is
    * closed. */
@@ -265,6 +295,43 @@ async function settled(r: Razorpay, paymentId: string, orderId: string): Promise
   return paidFor(p, orderId) ? p : null;
 }
 
+/** The monthly plan is offered (Env.MONTHLY). Turned off again, plans already running go on. */
+function monthlyOpen(env: Env): boolean {
+  return env.MONTHLY?.trim().toLowerCase() === 'on';
+}
+
+const DAY = 86_400;
+
+/** The month a subscription's charge paid for. Razorpay names it once the charge is counted; for
+ * the moment before that, a month from now, made right by the webhook's word. */
+function monthPaid(s: Subscription, now = Math.floor(Date.now() / 1000)): { start: number; until: number } {
+  const start = s.current_start ?? now;
+  if (s.current_end && s.current_end > now) return { start, until: s.current_end };
+  const d = new Date(start * 1000);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return { start, until: Math.floor(d.getTime() / 1000) };
+}
+
+/** Razorpay's plan for this product and currency, made the first time one is needed: Test keys'
+ * and Live keys' apart, and a new price a new plan. */
+async function planFor(r: Razorpay, ledger: DurableObjectStub<Ledger>, env: Env, product: Product, cur: Currency): Promise<string> {
+  const name = `${live(env) ? 'live' : 'test'}:${product}:${cur}:${priceOf(product, cur, 'monthly').amount}`;
+  return (await ledger.plan(name)) ?? (await ledger.keepPlan(name, await createPlan(r, product, cur)));
+}
+
+/** What an activation says for a key on `pc`: for a monthly key, until when. */
+function says(lic: string, pc: string, product: Product, paid: Paid | null): Activation {
+  return {
+    v: 1,
+    lic,
+    pc,
+    edition: 'pro',
+    issued: Math.floor(Date.now() / 1000),
+    ...(product === 'mac' ? { platform: 'mac' as const } : {}),
+    ...(paid ? { until: paid.until + (paid.ending ? 0 : GRACE_DAYS * DAY), renews: paid.until, ...(paid.ending ? { ending: true as const } : {}) } : {}),
+  };
+}
+
 /** A buyer as Razorpay has them: what they typed into its window, and the name at checkout. */
 interface Buyer {
   name: string | null;
@@ -293,6 +360,7 @@ function shown(k: KeyRow, buyer: Buyer | null) {
     currency: k.currency,
     label: k.label,
     product: k.product,
+    sub: k.sub,
     invoice: k.invoice,
     credits: k.credits,
     buyer,
@@ -392,6 +460,18 @@ export default {
         return json(400, { error: 'body' });
       }
       const payment = event.payload?.payment?.entity as unknown as Payment | undefined;
+      const sub = event.payload?.subscription?.entity as unknown as Subscription | undefined;
+      if (event.event?.startsWith('subscription.') && typeof sub?.id === 'string') {
+        const price = await ledger.subPrice(sub.id);
+        if (price) {
+          if (event.event === 'subscription.charged' && payment?.status === 'captured' && payment.amount === price.amount && payment.currency === price.currency) {
+            const m = monthPaid(sub);
+            await ledger.month(sub.id, payment.id, m.start, m.until, !live(env), sellerTax(env));
+          }
+          if (typeof sub.status === 'string') await ledger.subStatus(sub.id, sub.status);
+        }
+        return json(200, { ok: true });
+      }
       if ((event.event === 'payment.captured' || event.event === 'order.paid') && payment?.order_id) {
         if (paidFor(payment, payment.order_id)) {
           await ledger.issue(payment.order_id, payment.id, !live(env), payment.amount, payment.currency, sellerTax(env));
@@ -400,6 +480,11 @@ export default {
         const refund = event.payload?.refund?.entity;
         const id = (refund?.payment_id as string | undefined) ?? payment?.id;
         if (id) {
+          // A month refunded ends its plan too, so the buyer is not charged again.
+          const plan = await ledger.subOfPayment(id);
+          const r = plan ? razorpay(env) : null;
+          if (plan && r) await cancelSubscription(r, plan, true).catch(() => null);
+          if (plan) await ledger.subEnding(plan);
           await ledger.revoke(id);
           // Its credit note: Razorpay's refund by its id and amount, when its word gives them.
           const rid = typeof refund?.id === 'string' && refund.id ? refund.id : null;
@@ -416,7 +501,7 @@ export default {
 
     const s = seller(env);
     const at = { nonce: n, seller: s.name };
-    const isPage = path === '/buy' || path === '/give' || path === '/dashboard' || isSitePage(path) || isEarlierPage(path);
+    const isPage = path === '/buy' || path === '/cancel' || path === '/give' || path === '/dashboard' || isSitePage(path) || isEarlierPage(path);
     const origin = siteOrigin(env);
     // By host: Cloudflare, not this, sends http to https.
     if (isPage && origin && url.host !== new URL(origin).host && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -428,7 +513,7 @@ export default {
 
     if (isSitePage(path)) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'not-allowed' });
-      return html(200, n, sitePage(path, s, n, currency(req, null)));
+      return html(200, n, sitePage(path, s, n, currency(req, null), monthlyOpen(env)));
     }
     const was = isEarlierPage(path) ? earlierPage(path, s, n) : null;
     if (was) {
@@ -459,8 +544,32 @@ export default {
           country: COUNTRIES.has(country) ? country : null,
           countries: countries(),
           product: chosenProduct(url.searchParams.get('p')),
+          monthly: monthlyOpen(env),
+          plan: monthlyOpen(env) ? chosenPlan(url.searchParams.get('plan')) : 'lifetime',
         }),
       );
+    }
+
+    // Cancelling a monthly plan: as easy as starting it, from here or from the app (/stop).
+    if (path === '/cancel') {
+      if (req.method === 'GET' || req.method === 'HEAD') return html(200, n, cancelPage(at));
+      if (req.method !== 'POST') return json(405, { error: 'not-allowed' });
+      const r = razorpay(env);
+      if (!r) return html(503, n, errorPage(at, 'Not open yet', 'Clokrix Pro cannot be bought here yet.'));
+      const form = await req.formData().catch(() => null);
+      const key = normalKey(String(form?.get('key') ?? ''));
+      const plan = key ? await ledger.subFor(key, { email: String(form?.get('email') ?? '') }) : null;
+      // The same answer whatever is wrong: a key is not looked up for whoever asks.
+      if (!plan) return html(404, n, cancelPage({ ...at, wrong: true }));
+      if (!plan.ending) {
+        try {
+          await cancelSubscription(r, plan.id);
+        } catch {
+          return html(502, n, errorPage(at, 'Not cancelled yet', 'Razorpay did not answer. Try again in a minute, or write to the seller.'));
+        }
+        await ledger.subEnding(plan.id);
+      }
+      return html(200, n, cancelledPage({ ...at, until: plan.until }));
     }
 
     if (path === '/order') {
@@ -478,9 +587,23 @@ export default {
       const cur = currency(req, b?.cur);
       const bill = billFrom(b ?? {}, cur);
       if ('error' in bill) return json(400, { error: bill.error });
+      const product = chosenProduct(b?.product);
+      if (chosenPlan(b?.plan) === 'monthly') {
+        if (!monthlyOpen(env)) return json(409, { error: 'no-monthly' });
+        // The month's price in rupees is India's only.
+        if (cur === 'INR' && bill.country !== 'IN') return json(400, { error: 'currency' });
+        let sub: string;
+        try {
+          sub = await createSubscription(r, await planFor(r, ledger, env, product, cur), claim, name, product);
+        } catch {
+          return json(502, { error: 'razorpay' });
+        }
+        await ledger.addSub(sub, claim, bill, product, priceOf(product, cur, 'monthly').amount, cur);
+        return json(200, { subscription_id: sub });
+      }
       let order: string;
       try {
-        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, cur, name, chosenProduct(b?.product));
+        order = await createOrder(r, `clokrix-${n.slice(0, 20)}`, claim, cur, name, product);
       } catch {
         return json(502, { error: 'razorpay' });
       }
@@ -496,7 +619,31 @@ export default {
       const paymentId = String(form?.get('razorpay_payment_id') ?? '');
       const orderId = String(form?.get('razorpay_order_id') ?? '');
       const sig = String(form?.get('razorpay_signature') ?? '');
+      const subId = String(form?.get('razorpay_subscription_id') ?? '');
       const sorry = 'If you were charged, the key comes by itself within minutes: open Buy Pro in Clokrix again, or write to the seller with your Razorpay receipt.';
+      if (subId) {
+        // The first month of a plan: Razorpay signs the payment and the subscription together.
+        const price = await ledger.subPrice(subId);
+        if (!paymentId || !price || !same(await hmacHex(r.keySecret, `${paymentId}|${subId}`), sig)) {
+          return html(400, n, errorPage(at, 'Payment not confirmed', sorry));
+        }
+        let p: Payment;
+        let plan: Subscription;
+        try {
+          [p, plan] = await Promise.all([getPayment(r, paymentId), getSubscription(r, subId)]);
+          if (p.status === 'authorized' && p.amount === price.amount) p = await capture(r, p);
+        } catch {
+          return html(502, n, errorPage(at, 'Payment not confirmed yet', sorry));
+        }
+        if (p.status !== 'captured' || p.amount !== price.amount || p.currency !== price.currency) {
+          return html(402, n, errorPage(at, 'Payment not complete', sorry));
+        }
+        const m = monthPaid(plan);
+        const l = await ledger.month(subId, p.id, m.start, m.until, !live(env), sellerTax(env));
+        if (!l) return html(400, n, errorPage(at, 'Payment not confirmed', sorry));
+        const inv = await ledger.invoiceOf(l.lic);
+        return html(200, n, paidPage({ ...at, key: l.key, fromApp: await ledger.subFromApp(subId), mailedTo: inv && mailer(env) ? inv.bill.email : null, renews: m.until }));
+      }
       if (!paymentId || !orderId || !same(await hmacHex(r.keySecret, `${orderId}|${paymentId}`), sig)) {
         return html(400, n, errorPage(at, 'Payment not confirmed', sorry));
       }
@@ -842,6 +989,19 @@ export default {
         if (!who) return json(403, { error: 'pass' });
         const lic = typeof b.lic === 'string' && /^[0-9a-f]{16}$/.test(b.lic) ? b.lic : null;
         if (!lic) return json(400, { error: 'body' });
+        // A monthly key the owner turns off is not charged for again: its plan is cancelled first.
+        const plan = action === 'cancel' ? await ledger.subOf(lic) : null;
+        if (plan && !plan.ending) {
+          const r = razorpay(env);
+          try {
+            if (r) await cancelSubscription(r, plan.id);
+          } catch {
+            // Its plan would still be charged, so the key stays as it is.
+            const same = (await ledger.all()).find((x) => x.lic === lic);
+            return json(502, { ...(await passFor(who.by, who.at)), error: 'plan', row: same ? shown(same, null) : null });
+          }
+          await ledger.subEnding(plan.id);
+        }
         const done =
           action === 'cancel'
             ? await ledger.cancel(lic)
@@ -865,7 +1025,7 @@ export default {
       return 'key' in got ? json(200, { key: got.key }) : json(got.status, { error: got.status === 410 ? 'collected' : 'not-paid' });
     }
 
-    if (path === '/activate' || path === '/release' || path === '/check') {
+    if (path === '/activate' || path === '/release' || path === '/stop' || path === '/check') {
       if (req.method !== 'POST') return json(405, { error: 'not-allowed' });
       const b = await body(req);
       const key = typeof b?.key === 'string' ? normalKey(b.key) : null;
@@ -873,8 +1033,29 @@ export default {
       if (!key) return json(400, { error: 'key' });
       if (!isPc(pc)) return json(400, { error: 'pc' });
       if (path === '/release') return (await ledger.release(key, pc)) ? json(200, { ok: true }) : json(409, { error: 'not-here' });
+      if (path === '/stop') {
+        const r = razorpay(env);
+        if (!r) return json(503, { error: 'not-open' });
+        const plan = await ledger.subFor(key, { pc });
+        if (!plan) return json(404, { error: 'no-plan' });
+        if (!plan.ending) {
+          try {
+            await cancelSubscription(r, plan.id);
+          } catch {
+            return json(502, { error: 'razorpay' });
+          }
+          await ledger.subEnding(plan.id);
+        }
+        return json(200, { ok: true, until: plan.until });
+      }
       const about = aboutPc(b?.about);
-      if (path === '/check') return json(200, await ledger.check(key, pc, live(env), about));
+      if (path === '/check') {
+        const c = await ledger.check(key, pc, live(env), about);
+        // A monthly key's month moves on: the app is told until when, signed again.
+        if (!c.ok || !c.paid || !env.LICENCE_SIGNING_KEY) return json(200, c.ok ? { ok: true } : c);
+        const activation = await signActivation(await signingKey(env.LICENCE_SIGNING_KEY), says(c.lic, pc, c.product, c.paid));
+        return json(200, { ok: true, activation });
+      }
       if (!env.LICENCE_SIGNING_KEY) return json(503, { error: 'not-open' });
       // The app's computer (3.1): a Mac says so; an app that says nothing is Windows'.
       const platform = chosenProduct(b?.platform);
@@ -887,14 +1068,7 @@ export default {
           ...(a.product ? { product: a.product } : {}),
         });
       }
-      const token = await signActivation(await signingKey(env.LICENCE_SIGNING_KEY), {
-        v: 1,
-        lic: a.lic,
-        pc,
-        edition: 'pro',
-        issued: Math.floor(Date.now() / 1000),
-        ...(a.product === 'mac' ? { platform: 'mac' as const } : {}),
-      });
+      const token = await signActivation(await signingKey(env.LICENCE_SIGNING_KEY), says(a.lic, pc, a.product, a.paid));
       return json(200, { activation: token, key });
     }
 

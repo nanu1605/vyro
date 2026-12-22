@@ -6,7 +6,7 @@
 // shows every name as typed.
 
 import { countryName, figure, inWords, istDate, SAC, stateName, type CreditNote, type Invoice } from './gst';
-import { PRODUCTS } from './rules';
+import { MONTHLY, PRODUCTS } from './rules';
 
 const A4 = { w: 595.28, h: 841.89 };
 const LEFT = 48;
@@ -246,7 +246,7 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
   p.text(col.amount, head, `Amount (${cur})`, 8.5, true, 'right');
   y += 36;
   p.text(col.n, y, '1', 9.5);
-  p.text(col.desc, y, `${credit ? 'Refund: ' : ''}${PRODUCTS[d.product ?? 'windows'].line}`, 9.5, true);
+  p.text(col.desc, y, `${credit ? 'Refund: ' : ''}${(d.month ? MONTHLY : PRODUCTS)[d.product ?? 'windows'].line}`, 9.5, true);
   p.text(col.sac, y, SAC, 9.5);
   p.text(col.qty, y, '1', 9.5);
   p.text(col.rate, y, figure(d.tax.taxable, cur), 9.5, false, 'right');
@@ -255,7 +255,9 @@ export function invoicePdf(d: Invoice | CreditNote): Uint8Array {
     ? `Against invoice ${d.against.number} of ${istDate(d.against.issued)}`
     : free
       ? 'Software licence, given free of charge, delivered online as a key'
-      : 'Software licence, delivered online as a key';
+      : d.month
+        ? `Software licence, ${istDate(d.month.from)} to ${istDate(d.month.to)}, delivered online as a key`
+        : 'Software licence, delivered online as a key';
   y = p.lines(col.desc, y + 13, [what], 8.5, false, 12);
   y += 4;
   p.rule(LEFT, y, RIGHT);

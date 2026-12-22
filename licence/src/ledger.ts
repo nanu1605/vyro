@@ -28,7 +28,7 @@
 // next start (setting a secret, or a deploy, starts it again), whatever its age.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CHALLENGE_SECONDS, MAX_DEVICES, MOVE_DAYS, newKey, productOf, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc, type Product } from './rules';
+import { CHALLENGE_SECONDS, GRACE_DAYS, MAX_DEVICES, MOVE_DAYS, newKey, productOf, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc, type Product } from './rules';
 import {
   CREDIT_SERIES,
   financialYear,
@@ -41,6 +41,7 @@ import {
   type Bill,
   type CreditNote,
   type Invoice,
+  type Month,
   type SellerTax,
 } from './gst';
 import { mailer, sendInvoice } from './mail';
@@ -83,19 +84,42 @@ export interface Licence {
 /** Who turned a key off: the owner, on the dashboard (2.6), or a refund. */
 export type OffBy = 'owner' | 'refund';
 
+/** A monthly key's month (rules.ts, Activation): until when it is paid for, and whether it was
+ * cancelled, so it ends then. */
+export interface Paid {
+  until: number;
+  ending: boolean;
+}
+
 export type Activated =
-  | { ok: true; lic: string; product: Product }
+  | { ok: true; lic: string; product: Product; paid: Paid | null }
   | {
       ok: false;
       status: number;
-      error: 'no-key' | 'revoked' | 'in-use' | 'moved-recently' | 'other-product';
+      /** `expired`: a monthly key whose month ended unpaid, `until` when. */
+      error: 'no-key' | 'revoked' | 'in-use' | 'moved-recently' | 'other-product' | 'expired';
       until?: number;
       by?: 'owner';
       /** With `other-product`: what the key is for. */
       product?: Product;
     };
 
-export type Checked = { ok: true } | { ok: false; reason: 'no-key' | 'revoked' | 'moved' | 'released'; by?: 'owner' };
+export type Checked =
+  | { ok: true; lic: string; product: Product; paid: Paid | null }
+  | { ok: false; reason: 'no-key' | 'revoked' | 'moved' | 'released' | 'expired'; by?: 'owner' };
+
+/** A subscription as the dashboard shows it, and as the buyer cancels it. */
+export interface Sub {
+  id: string;
+  /** Razorpay's word for it: active, pending (a charge failed, tried again), halted, cancelled… */
+  status: string;
+  /** The month paid for ends then. */
+  until: number;
+  /** Cancelled: it ends at `until`. */
+  ending: boolean;
+  /** Months paid for so far. */
+  months: number;
+}
 
 /** A key as the dashboard shows it (2.6). Times are Unix seconds. */
 export interface KeyRow {
@@ -122,7 +146,9 @@ export interface KeyRow {
   label: string | null;
   /** What it is for (3.1). */
   product: Product;
-  /** Its tax invoice, if it was sold with one. */
+  /** Its subscription, for a monthly key; null for one bought for life or given. */
+  sub: Sub | null;
+  /** Its tax invoice, if it was sold with one: a monthly key's latest. */
   invoice: InvoiceRow | null;
   /** Its credit notes, the oldest first: one for each refund of it. */
   credits: CreditRow[];
@@ -223,6 +249,16 @@ export class Ledger extends DurableObject<LedgerEnv> {
         name TEXT NOT NULL, email TEXT NOT NULL, about TEXT, text TEXT NOT NULL, acked INTEGER, acked_by TEXT, resolved INTEGER,
         resolution TEXT, UNIQUE (fy, seq)
       );
+      CREATE TABLE IF NOT EXISTS plans (name TEXT PRIMARY KEY, id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS subs (
+        id TEXT PRIMARY KEY, claim TEXT, created INTEGER NOT NULL, product TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL,
+        bill TEXT, lic TEXT, collected INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'created', ending INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS subs_claim ON subs (claim);
+      CREATE TABLE IF NOT EXISTS months (
+        payment TEXT PRIMARY KEY, sub TEXT NOT NULL, lic TEXT NOT NULL, n INTEGER NOT NULL, paid INTEGER NOT NULL, start INTEGER NOT NULL,
+        until INTEGER NOT NULL
+      );
     `);
     // Added with invoices: the buyer's billing details, from the order until its invoice.
     const orderCols = this.sql.exec<{ name: string }>('PRAGMA table_info(orders)').toArray();
@@ -245,6 +281,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
       ['label', 'TEXT'],
       // Added with Clokrix Pro for Mac (3.1): every key before it is Windows'.
       ['product', "TEXT NOT NULL DEFAULT 'windows'"],
+      // Added with the monthly plan: when a monthly key's month ends. None on every other key.
+      ['until', 'INTEGER'],
     ]) {
       if (!cols.some((c) => c.name === name)) this.sql.exec(`ALTER TABLE licences ADD COLUMN ${name} ${type}`);
     }
@@ -295,7 +333,168 @@ export class Ledger extends DurableObject<LedgerEnv> {
    * resolved KEEP_DAYS ago, deleted (complaints.ts). */
   private forgetBills(): void {
     this.sql.exec('UPDATE orders SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
+    // A subscription's are kept while it may still be charged: each month's invoice needs them.
+    this.sql.exec('UPDATE subs SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
     this.sql.exec('DELETE FROM complaints WHERE resolved IS NOT NULL AND resolved < ?', this.now() - KEEP_DAYS * DAY);
+  }
+
+  /** Razorpay's plan kept under `name` (its keys, product, currency and price), or null. */
+  plan(name: string): string | null {
+    return this.sql.exec<{ id: string }>('SELECT id FROM plans WHERE name = ?', name).toArray()[0]?.id ?? null;
+  }
+
+  /** Keeps a plan just made; the one kept first, if two buyers came at once. */
+  keepPlan(name: string, id: string): string {
+    this.sql.exec('INSERT OR IGNORE INTO plans (name, id) VALUES (?, ?)', name, id);
+    return this.plan(name)!;
+  }
+
+  /** A new subscription, not paid yet, with its buyer's billing details for each month's invoice. */
+  addSub(id: string, claim: string | null, bill: Bill, product: Product, amount: number, currency: string): void {
+    this.forgetBills();
+    this.sql.exec(
+      'INSERT OR IGNORE INTO subs (id, claim, created, product, amount, currency, bill) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id,
+      claim,
+      this.now(),
+      product,
+      amount,
+      currency,
+      JSON.stringify(bill),
+    );
+  }
+
+  /** What subscription `id` is charged each month; null for one this checkout did not make. */
+  subPrice(id: string): { amount: number; currency: string } | null {
+    return this.sql.exec<{ amount: number; currency: string }>('SELECT amount, currency FROM subs WHERE id = ?', id).toArray()[0] ?? null;
+  }
+
+  /** Started from the app (it waits for the key itself)? */
+  subFromApp(id: string): boolean {
+    return this.sql.exec<{ claim: string | null }>('SELECT claim FROM subs WHERE id = ?', id).toArray()[0]?.claim != null;
+  }
+
+  /** One month of subscription `id`, paid by `paymentId`: the first gives its key, each one after
+   * keeps it on until `until`. The page and the webhook bring the same payment once each, and it
+   * counts once. With the `seller`'s tax details, each month has its own invoice. */
+  month(id: string, paymentId: string, start: number, until: number, test: boolean, seller: SellerTax | null = null): Licence | null {
+    let invoiced = false;
+    const l = this.ctx.storage.transactionSync(() => {
+      const s = this.sql
+        .exec<{ lic: string | null; product: string; amount: number; currency: string; bill: string | null }>(
+          'SELECT lic, product, amount, currency, bill FROM subs WHERE id = ?',
+          id,
+        )
+        .toArray()[0];
+      if (!s) return null;
+      const now = this.now();
+      const had = this.sql.exec<{ lic: string }>('SELECT lic FROM months WHERE payment = ?', paymentId).toArray()[0];
+      if (had) {
+        // Heard again, with a later end than was known the first time.
+        this.sql.exec('UPDATE months SET until = MAX(until, ?) WHERE payment = ?', until, paymentId);
+        this.sql.exec('UPDATE licences SET until = MAX(until, ?) WHERE lic = ?', until, had.lic);
+        return this.licence(had.lic);
+      }
+      const product: Product = s.product === 'mac' ? 'mac' : 'windows';
+      const lic = s.lic ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+      if (s.lic) {
+        this.sql.exec('UPDATE licences SET until = MAX(COALESCE(until, 0), ?) WHERE lic = ?', until, lic);
+      } else {
+        this.sql.exec(
+          'INSERT INTO licences (lic, key, payment, issued, test, amount, currency, product, until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          lic,
+          newKey(),
+          paymentId,
+          now,
+          test ? 1 : 0,
+          s.amount,
+          s.currency,
+          product,
+          until,
+        );
+        this.sql.exec('UPDATE subs SET lic = ? WHERE id = ?', lic, id);
+      }
+      const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) + 1 AS n FROM months WHERE sub = ?', id).one().n;
+      this.sql.exec('INSERT INTO months (payment, sub, lic, n, paid, start, until) VALUES (?, ?, ?, ?, ?, ?, ?)', paymentId, id, lic, n, now, start, until);
+      this.sql.exec("UPDATE subs SET status = 'active' WHERE id = ? AND status IN ('created', 'authenticated', 'pending', 'halted')", id);
+      // An invoice that cannot be made never keeps the key from the buyer.
+      // Its details, or once those are forgotten, its last invoice's.
+      const bill = s.bill ? (JSON.parse(s.bill) as Bill) : this.invoiceOf(lic)?.bill;
+      if (seller && bill) {
+        try {
+          this.addInvoice(n === 1 ? lic : `${lic}/${n}`, null, paymentId, test, s.amount, s.currency, seller, bill, undefined, false, {
+            product,
+            month: { n, from: start, to: until },
+          });
+          invoiced = true;
+        } catch {
+          invoiced = false;
+        }
+      }
+      return this.licence(lic);
+    });
+    if (invoiced) void this.ctx.storage.setAlarm(Date.now());
+    return l;
+  }
+
+  /** Razorpay's word of subscription `id`: its state now. Cancelled, it ends with the month paid
+   * for; once over, its billing details are forgotten (each month's invoice has its own). */
+  subStatus(id: string, status: string): void {
+    this.sql.exec('UPDATE subs SET status = ? WHERE id = ?', status, id);
+    if (status === 'cancelled' || status === 'completed' || status === 'expired') {
+      this.sql.exec('UPDATE subs SET ending = COALESCE(ending, ?), bill = NULL WHERE id = ?', this.now(), id);
+    }
+  }
+
+  /** Cancelled by its buyer (or the seller): no more charges, Pro until the month ends. */
+  subEnding(id: string): void {
+    this.sql.exec('UPDATE subs SET ending = COALESCE(ending, ?) WHERE id = ?', this.now(), id);
+  }
+
+  /** The subscription licence `lic` is paid by, or null. */
+  subOf(lic: string): Sub | null {
+    const r = this.sql
+      .exec<{ id: string; status: string; ending: number | null; until: number | null; months: number }>(
+        `SELECT s.id, s.status, s.ending, l.until, (SELECT COUNT(*) FROM months m WHERE m.sub = s.id) AS months
+         FROM subs s JOIN licences l ON l.lic = s.lic WHERE s.lic = ?`,
+        lic,
+      )
+      .toArray()[0];
+    return r ? { id: r.id, status: r.status, until: r.until ?? 0, ending: r.ending !== null, months: r.months } : null;
+  }
+
+  /** The subscription behind `key`, for cancelling it: from the PC it is on (`pc`), or with the
+   * email its invoices go to. Null when they do not match, whatever the reason. */
+  subFor(key: string, who: { pc: string } | { email: string }): Sub | null {
+    const l = this.byKey(key);
+    if (!l) return null;
+    if ('pc' in who ? l.pc !== who.pc : !this.billedTo(l.lic, who.email)) return null;
+    return this.subOf(l.lic);
+  }
+
+  private billedTo(lic: string, email: string): boolean {
+    const raw = this.sql.exec<{ bill: string | null }>('SELECT bill FROM subs WHERE lic = ?', lic).toArray()[0]?.bill;
+    try {
+      const bill = raw ? (JSON.parse(raw) as Bill) : this.invoiceOf(lic)?.bill;
+      return !!bill && bill.email.toLowerCase() === email.trim().toLowerCase();
+    } catch {
+      return false;
+    }
+  }
+
+  /** The subscription a payment was a month of, or null. */
+  subOfPayment(paymentId: string): string | null {
+    return this.sql.exec<{ sub: string }>('SELECT sub FROM months WHERE payment = ?', paymentId).toArray()[0]?.sub ?? null;
+  }
+
+  /** The invoice kept for licence `lic`, by the name it is kept under: a monthly key's latest
+   * (`<lic>/<month>` from the second on). */
+  private latestInvoice(lic: string): string {
+    return (
+      this.sql
+        .exec<{ lic: string }>("SELECT lic FROM invoices WHERE lic = ? OR lic LIKE ? || '/%' ORDER BY issued DESC, rowid DESC LIMIT 1", lic, lic)
+        .toArray()[0]?.lic ?? lic
+    );
   }
 
   /** Every complaint in the register, the newest first. */
@@ -440,14 +639,30 @@ export class Ledger extends DurableObject<LedgerEnv> {
     bill: Bill,
     paid?: number,
     free = false,
+    monthly?: { product: Product; month: Month },
   ): Invoice {
     const now = this.now();
     const fy = financialYear(now);
     const series = free ? GIVEN_SERIES : test ? TEST_SERIES : SERIES;
     const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
     // Its product (3.1), as the key's.
-    const product = this.sql.exec<{ product: string }>('SELECT product FROM licences WHERE lic = ?', lic).toArray()[0]?.product === 'mac' ? 'mac' : 'windows';
-    const inv = makeInvoice({ seq, issued: now, test, seller, bill, total: amount, currency, payment: paymentId, order: orderId, paid, free, product });
+    const product =
+      monthly?.product ?? (this.sql.exec<{ product: string }>('SELECT product FROM licences WHERE lic = ?', lic).toArray()[0]?.product === 'mac' ? 'mac' : 'windows');
+    const inv = makeInvoice({
+      seq,
+      issued: now,
+      test,
+      seller,
+      bill,
+      total: amount,
+      currency,
+      payment: paymentId,
+      order: orderId,
+      paid,
+      free,
+      product,
+      month: monthly?.month,
+    });
     this.sql.exec(
       'INSERT INTO invoices (number, series, fy, seq, lic, issued, doc) VALUES (?, ?, ?, ?, ?, ?, ?)',
       inv.number,
@@ -487,7 +702,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
 
   /** Licence `lic`'s invoice, as issued; null if it has none. */
   invoiceOf(lic: string): Invoice | null {
-    const r = this.sql.exec<{ doc: string }>('SELECT doc FROM invoices WHERE lic = ?', lic).toArray()[0];
+    const r = this.sql.exec<{ doc: string }>('SELECT doc FROM invoices WHERE lic = ?', this.latestInvoice(lic)).toArray()[0];
     try {
       return r ? (JSON.parse(r.doc) as Invoice) : null;
     } catch {
@@ -508,7 +723,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
     if (!r || (r.mailing !== null && now - r.mailing < 120)) return false;
     // Taken before any wait: no other try starts until this one ends.
     this.sql.exec(`UPDATE ${table} SET mailing = ? WHERE number = ?`, now, number);
-    const key = table === 'invoices' ? (this.licence(r.lic)?.key ?? null) : null;
+    const key = table === 'invoices' ? (this.licence(r.lic.split('/')[0]!)?.key ?? null) : null;
     try {
       await sendInvoice(m, JSON.parse(r.doc) as Invoice | CreditNote, key, idem);
       this.sql.exec(`UPDATE ${table} SET mailed = ?, mailing = NULL, next = NULL WHERE number = ?`, this.now(), number);
@@ -546,7 +761,9 @@ export class Ledger extends DurableObject<LedgerEnv> {
   async mailAgain(lic: string, credit = false): Promise<'sent' | 'failed' | 'no-invoice' | 'no-credit' | 'no-mail'> {
     if (!mailer(this.env)) return 'no-mail';
     const table: Docs = credit ? 'credits' : 'invoices';
-    const r = this.sql.exec<{ number: string }>(`SELECT number FROM ${table} WHERE lic = ? ORDER BY issued DESC, seq DESC LIMIT 1`, lic).toArray()[0];
+    const r = this.sql
+      .exec<{ number: string }>(`SELECT number FROM ${table} WHERE lic = ? OR lic LIKE ? || '/%' ORDER BY issued DESC, seq DESC LIMIT 1`, lic, lic)
+      .toArray()[0];
     if (!r) return credit ? 'no-credit' : 'no-invoice';
     return (await this.mailOne(table, r.number, `${credit ? 'credit' : 'invoice'}/${r.number}/again/${Date.now()}`)) ? 'sent' : 'failed';
   }
@@ -561,7 +778,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
     try {
       this.ctx.storage.transactionSync(() => {
         const r = this.sql
-          .exec<{ doc: string; lic: string }>('SELECT i.doc, i.lic FROM invoices i JOIN licences l ON l.lic = i.lic WHERE l.payment = ?', paymentId)
+          .exec<{ doc: string; lic: string }>(
+            `SELECT i.doc, i.lic FROM invoices i JOIN licences l ON l.lic = i.lic WHERE l.payment = ?1
+             UNION ALL SELECT i.doc, i.lic FROM months m JOIN invoices i ON i.lic = m.lic || '/' || m.n WHERE m.payment = ?1 AND m.n > 1`,
+            paymentId,
+          )
           .toArray()[0];
         if (!r) return;
         const refund = refundId ?? `payment:${paymentId}`;
@@ -599,7 +820,9 @@ export class Ledger extends DurableObject<LedgerEnv> {
 
   /** Licence `lic`'s latest credit note, as issued; null if it has none. */
   creditOf(lic: string): CreditNote | null {
-    const r = this.sql.exec<{ doc: string }>('SELECT doc FROM credits WHERE lic = ? ORDER BY issued DESC, seq DESC LIMIT 1', lic).toArray()[0];
+    const r = this.sql
+      .exec<{ doc: string }>("SELECT doc FROM credits WHERE lic = ? OR lic LIKE ? || '/%' ORDER BY issued DESC, seq DESC LIMIT 1", lic, lic)
+      .toArray()[0];
     try {
       return r ? (JSON.parse(r.doc) as CreditNote) : null;
     } catch {
@@ -737,11 +960,15 @@ export class Ledger extends DurableObject<LedgerEnv> {
   claim(code: string): { key: string } | { status: 404 | 410 } {
     return this.ctx.storage.transactionSync(() => {
       const r = this.sql
-        .exec<{ id: string; lic: string | null; collected: number }>('SELECT id, lic, collected FROM orders WHERE claim = ? AND lic IS NOT NULL', code)
+        .exec<{ id: string; lic: string | null; collected: number; kind: string }>(
+          `SELECT id, lic, collected, 'orders' AS kind FROM orders WHERE claim = ?1 AND lic IS NOT NULL
+           UNION ALL SELECT id, lic, collected, 'subs' AS kind FROM subs WHERE claim = ?1 AND lic IS NOT NULL`,
+          code,
+        )
         .toArray()[0];
       if (!r?.lic) return { status: 404 as const };
       if (r.collected) return { status: 410 as const };
-      this.sql.exec('UPDATE orders SET collected = 1 WHERE id = ?', r.id);
+      this.sql.exec(`UPDATE ${r.kind === 'subs' ? 'subs' : 'orders'} SET collected = 1 WHERE id = ?`, r.id);
       const l = this.licence(r.lic);
       return l ? { key: l.key } : { status: 404 as const };
     });
@@ -749,14 +976,25 @@ export class Ledger extends DurableObject<LedgerEnv> {
 
   /** The key of a paid order, for its page shown again. */
   keyOf(claim: string): string | null {
-    const r = this.sql.exec<{ lic: string | null }>('SELECT lic FROM orders WHERE claim = ? AND lic IS NOT NULL', claim).toArray()[0];
+    const r = this.sql
+      .exec<{ lic: string | null }>('SELECT lic FROM orders WHERE claim = ?1 AND lic IS NOT NULL UNION ALL SELECT lic FROM subs WHERE claim = ?1 AND lic IS NOT NULL', claim)
+      .toArray()[0];
     return r?.lic ? (this.licence(r.lic)?.key ?? null) : null;
   }
 
   private byKey(key: string) {
     return this.sql
-      .exec<{ lic: string; pc: string | null; moved: number | null; revoked: number | null; revoked_by: string | null; test: number; product: string }>(
-        'SELECT lic, pc, moved, revoked, revoked_by, test, product FROM licences WHERE key = ?',
+      .exec<{
+        lic: string;
+        pc: string | null;
+        moved: number | null;
+        revoked: number | null;
+        revoked_by: string | null;
+        test: number;
+        product: string;
+        until: number | null;
+      }>(
+        'SELECT lic, pc, moved, revoked, revoked_by, test, product, until FROM licences WHERE key = ?',
         key,
       )
       .toArray()[0];
@@ -773,6 +1011,19 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return !!l.revoked || (live && !!l.test);
   }
 
+  /** A monthly key's month, or null for a key for life. */
+  private paid(l: { lic: string; until: number | null }): Paid | null {
+    if (l.until === null) return null;
+    const ending = this.sql.exec<{ ending: number | null }>('SELECT ending FROM subs WHERE lic = ?', l.lic).toArray()[0]?.ending ?? null;
+    return { until: l.until, ending: ending !== null };
+  }
+
+  /** A monthly key whose month, and the days Razorpay tries again in, are over. One cancelled has
+   * no such days: nothing is being tried. */
+  private expired(p: Paid | null): boolean {
+    return p !== null && this.now() > p.until + (p.ending ? 0 : GRACE_DAYS * DAY);
+  }
+
   /** Pro on `pc`: the PC the key is on already, or a key on none. With `move`, also a key on another
    * PC, at most once in MOVE_DAYS: that PC is then no longer Pro. `about` is what the app (2.6)
    * says of the PC: a PC the key moves to starts with its own, or none. */
@@ -784,6 +1035,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
       // A key for the other kind of computer (3.1) turns nothing on, and its PC stays as it was.
       const product: Product = l.product === 'mac' ? 'mac' : 'windows';
       if (product !== platform) return { ok: false, status: 409, error: 'other-product', product };
+      const paid = this.paid(l);
+      if (this.expired(paid)) return { ok: false, status: 402, error: 'expired', until: paid!.until };
       const now = this.now();
       const said = about ? JSON.stringify(about) : null;
       if (l.pc && l.pc !== pc) {
@@ -795,7 +1048,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       } else {
         this.sql.exec('UPDATE licences SET checked = ?, about = COALESCE(?, about) WHERE lic = ?', now, said, l.lic);
       }
-      return { ok: true, lic: l.lic, product };
+      return { ok: true, lic: l.lic, product, paid };
     });
   }
 
@@ -816,8 +1069,10 @@ export class Ledger extends DurableObject<LedgerEnv> {
       this.sql.exec('UPDATE licences SET checked = ?, about = COALESCE(?, about) WHERE lic = ?', this.now(), about ? JSON.stringify(about) : null, l.lic);
     }
     if (this.off(l, live)) return { ok: false, reason: 'revoked', ...this.by(l) };
-    if (l.pc === pc) return { ok: true };
-    return { ok: false, reason: l.pc ? 'moved' : 'released' };
+    if (l.pc !== pc) return { ok: false, reason: l.pc ? 'moved' : 'released' };
+    const paid = this.paid(l);
+    if (this.expired(paid)) return { ok: false, reason: 'expired' };
+    return { ok: true, lic: l.lic, product: l.product === 'mac' ? 'mac' : 'windows', paid };
   }
 
   /** A refunded payment's key stops working. Turned off by the owner before, it now stays off:
@@ -825,7 +1080,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
    * is never on a PC again (the website's privacy page says so). */
   revoke(paymentId: string): boolean {
     const r = this.sql.exec(
-      "UPDATE licences SET revoked = COALESCE(revoked, ?), revoked_by = 'refund', pc = NULL, about = NULL WHERE payment = ? AND (revoked IS NULL OR revoked_by = 'owner')",
+      `UPDATE licences SET revoked = COALESCE(revoked, ?1), revoked_by = 'refund', pc = NULL, about = NULL
+       WHERE (payment = ?2 OR lic = (SELECT lic FROM months WHERE payment = ?2)) AND (revoked IS NULL OR revoked_by = 'owner')`,
       this.now(),
       paymentId,
     );
@@ -878,13 +1134,15 @@ export class Ledger extends DurableObject<LedgerEnv> {
       .exec<{ lic: string; doc: string; mailed: number | null; tries: number }>('SELECT lic, doc, mailed, tries FROM credits ORDER BY issued, seq')
       .toArray()) {
       const row = creditRow(c.doc, c.mailed, c.tries);
-      if (row) credits.set(c.lic, [...(credits.get(c.lic) ?? []), row]);
+      const lic = c.lic.split('/')[0]!;
+      if (row) credits.set(lic, [...(credits.get(lic) ?? []), row]);
     }
     return this.sql
       .exec<Row>(
         `SELECT l.lic, l.key, l.payment, (SELECT o.id FROM orders o WHERE o.lic = l.lic LIMIT 1) AS ord, l.issued, l.pc, l.activated,
           l.moved, l.checked, l.about, l.revoked, l.revoked_by, l.test, l.amount, l.currency, l.label, l.product, i.doc, i.mailed, i.tries
-         FROM licences l LEFT JOIN invoices i ON i.lic = l.lic ORDER BY l.issued DESC, l.rowid DESC`,
+         FROM licences l LEFT JOIN invoices i ON i.lic = l.lic || COALESCE('/' || (SELECT MAX(m.n) FROM months m WHERE m.lic = l.lic AND m.n > 1), '')
+         ORDER BY l.issued DESC, l.rowid DESC`,
       )
       .toArray()
       .map((r) => {
@@ -912,6 +1170,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
           currency: r.currency,
           label: r.label,
           product: r.product === 'mac' ? 'mac' : 'windows',
+          sub: this.subOf(r.lic),
           invoice: invoiceRow(r.doc, r.mailed, r.tries ?? 0),
           credits: credits.get(r.lic) ?? [],
         };

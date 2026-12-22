@@ -389,6 +389,16 @@ export interface Invoice {
   free?: true;
   /** Clokrix Pro for Mac (3.1); absent for Windows', as on every invoice before it. */
   product?: 'mac';
+  /** One month of a monthly plan: which one, from when to when (Unix seconds). Absent on a
+   * lifetime key's. */
+  month?: Month;
+}
+
+export interface Month {
+  /** 1 for the first. */
+  n: number;
+  from: number;
+  to: number;
 }
 
 /** The invoice for one sale: `seq` its number in the series of `issued`'s financial year. */
@@ -406,6 +416,7 @@ export function makeInvoice(o: {
   /** Given free of charge: priced ₹0, whatever `total` and `currency` say. */
   free?: boolean;
   product?: Product;
+  month?: Month;
 }): Invoice {
   const fy = financialYear(o.issued);
   const total = o.free ? 0 : o.total;
@@ -442,6 +453,7 @@ export function makeInvoice(o: {
     ...(o.paid !== undefined && o.paid < o.issued ? { paid: o.paid } : {}),
     ...(o.free ? { free: true as const } : {}),
     ...(o.product === 'mac' ? { product: 'mac' as const } : {}),
+    ...(o.month ? { month: o.month } : {}),
   };
 }
 
@@ -492,6 +504,7 @@ export interface CreditNote {
   refund: string | null;
   /** As its invoice's (3.1). */
   product?: 'mac';
+  month?: Month;
 }
 
 /** The tax in `amount` of a refund against `inv`: split as the invoice's was, at its rates. Each
@@ -527,5 +540,6 @@ export function makeCredit(o: { seq: number; issued: number; inv: Invoice; amoun
     payment: o.inv.payment,
     refund: o.refund,
     ...(o.inv.product === 'mac' ? { product: 'mac' as const } : {}),
+    ...(o.inv.month ? { month: o.inv.month } : {}),
   };
 }

@@ -91,6 +91,17 @@ const MAIL_KEY = { MAIL_API_KEY: 'test-mail-key' };
 const orders: Array<{ id: string; body: { amount: number; currency: string; notes: Record<string, string> } }> = [];
 const payments = new Map<string, Pay>();
 let captured = 0;
+/** The plans and subscriptions made, and each cancelled: at once, or at its month's end. */
+const plansMade: Array<{ id: string; body: { period: string; interval: number; item: { name: string; amount: number; currency: string } } }> = [];
+interface TestSub {
+  id: string;
+  body: { plan_id: string; total_count: number; customer_notify: number; notes: Record<string, string> };
+  status: string;
+  current_start: number | null;
+  current_end: number | null;
+  cancelled?: 'now' | 'end';
+}
+const subsMade = new Map<string, TestSub>();
 /** Razorpay's lists, failing while this is set (the dashboard still answers). */
 let listsDown = false;
 /** The lists asked for: path and query. */
@@ -137,6 +148,28 @@ beforeAll(async () => {
         const id = `order_T${orders.length + 1}`;
         orders.push({ id, body: JSON.parse(Buffer.concat(chunks).toString()) });
         return send(200, { id });
+      }
+      if (req.method === 'POST' && url === '/v1/plans') {
+        const id = `plan_T${plansMade.length + 1}`;
+        plansMade.push({ id, body: JSON.parse(Buffer.concat(chunks).toString()) });
+        return send(200, { id });
+      }
+      if (req.method === 'POST' && url === '/v1/subscriptions') {
+        const id = `sub_T${subsMade.size + 1}`;
+        subsMade.set(id, { id, body: JSON.parse(Buffer.concat(chunks).toString()), status: 'created', current_start: null, current_end: null });
+        return send(200, { id });
+      }
+      const plan = /^\/v1\/subscriptions\/([^/]+)(\/cancel)?$/.exec(url);
+      if (plan) {
+        const s = subsMade.get(plan[1]!);
+        if (!s) return send(404, { error: 'no-subscription' });
+        if (plan[2] && req.method === 'POST') {
+          if (s.cancelled) return send(400, { error: 'cancelled already' });
+          const raw = Buffer.concat(chunks).toString();
+          s.cancelled = raw && (JSON.parse(raw) as { cancel_at_cycle_end?: number }).cancel_at_cycle_end === 1 ? 'end' : 'now';
+          if (s.cancelled === 'now') s.status = 'cancelled';
+        }
+        return send(200, s);
       }
       // Lists, as Razorpay gives them: the newest first, `count` (at most 100) from `skip`.
       const list = /^\/v1\/(payments|orders)\?(.*)$/.exec(url);
@@ -830,10 +863,10 @@ describe('the website', () => {
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 4, '/privacy': 6, '/refunds': 3, '/delivery': 2 };
+    const counts: Record<string, number> = { '/terms': 5, '/privacy': 7, '/refunds': 4, '/delivery': 2 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated (16|21) December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated (21|22) December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -855,7 +888,7 @@ describe('the website', () => {
     expect(first).toContain('from Test Seller ("we", "us")');
     // The last before this one runs until it.
     const last = await (await fetch(`${base}/refunds/v3`, { headers: from() })).text();
-    expect(last).toContain('until the version of 16 December 2026.');
+    expect(last).toContain('until 16 December 2026, 7:45 pm IST.');
     expect(last).toContain('Purchases are final');
     expect((await fetch(`${base}/terms/v1`, { method: 'POST', headers: from() })).status).toBe(405);
     // The privacy page of 16 December, with the company's details filled in as they are set.
@@ -880,12 +913,12 @@ describe('the website', () => {
     // Before the Mac (3.1): the terms, privacy and delivery as they were, each until the version of
     // 21 December, and the one before each until it came.
     const terms4 = await (await fetch(`${base}/terms/v4`, { headers: from() })).text();
-    expect(terms4).toContain('In force from 16 December 2026, 7:45 pm IST, until the version of 21 December 2026.');
+    expect(terms4).toContain('In force from 16 December 2026, 7:45 pm IST, until 21 December 2026, 4:22 pm IST.');
     expect(terms4).toContain('It turns on every part of Clokrix on one Windows PC at a time, for life, with every update.');
     expect(terms4).not.toContain('Mac');
     expect(await (await fetch(`${base}/terms/v3`, { headers: from() })).text()).toContain('until 16 December 2026, 7:45 pm IST.');
     const privacy6 = await (await fetch(`${base}/privacy/v6`, { headers: from() })).text();
-    expect(privacy6).toContain('In force from 17 December 2026, 11:19 am IST, until the version of 21 December 2026.');
+    expect(privacy6).toContain('In force from 17 December 2026, 11:19 am IST, until 21 December 2026, 4:22 pm IST.');
     expect(privacy6).toContain('For each key we give free of charge');
     expect(privacy6).toContain('Our Grievance Officer is A. Tester, Director');
     expect(privacy6).not.toContain('hardware UUID');
@@ -893,11 +926,21 @@ describe('the website', () => {
     const delivery2 = await (await fetch(`${base}/delivery/v2`, { headers: from() })).text();
     expect(delivery2).toContain('In force from 15 December 2026, 2:30 am IST, until the version of 21 December 2026.');
     expect(delivery2).toContain('<a href="/download">Download for Windows</a>.</p>');
+    // Before the monthly plan: the terms, privacy and refunds as they were, until the version that has it.
+    const terms5 = await (await fetch(`${base}/terms/v5`, { headers: from() })).text();
+    expect(terms5).toContain('In force from 21 December 2026, 4:22 pm IST, until the version of 22 December 2026.');
+    expect(terms5).toContain('There is no subscription and nothing renews.');
+    expect(terms5).toContain('Phone: <a href="tel:+910000000000">+91 00000 00000</a>');
+    const privacy7 = await (await fetch(`${base}/privacy/v7`, { headers: from() })).text();
+    expect(privacy7).toContain('hardware UUID');
+    expect(privacy7).not.toContain('monthly plan');
+    const refunds4 = await (await fetch(`${base}/refunds/v4`, { headers: from() })).text();
+    expect(refunds4).toContain('Clokrix Pro is one payment, not a subscription');
   });
 
   it('names the Mac on the policies, with its price and what a Mac sends (3.1)', async () => {
     const terms = (await (await fetch(`${base}/terms`, { headers: from() })).text()).replace(/\s+/g, ' ');
-    expect(terms).toContain('Last updated 21 December 2026.');
+    expect(terms).toContain('Last updated 22 December 2026.');
     expect(terms).toContain('a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time');
     expect(terms).toContain('works only on its own kind of computer');
     expect(terms).toContain('Clokrix Pro for Windows costs ₹10,000 in India, including all taxes, and $100 elsewhere (in US dollars)');
@@ -2396,5 +2439,240 @@ describe('tax invoices (the owner, 2026-12-11)', () => {
     const done = await buy('Asha Verma', { cur: 'INR', email: 'kept@example.test', country: 'IN', state: '23' });
     expect(await ledger.exec('SELECT bill FROM orders WHERE id = ?', unpaid)).toEqual([{ bill: null }]);
     expect(await ledger.exec('SELECT bill FROM orders WHERE id = ?', done.p.order_id)).toEqual([{ bill: null }]);
+  });
+});
+
+describe('the monthly plan (the owner, 2026-12-22: ₹199 a month in India, $5.99 elsewhere; a Mac ₹299 and $8.99)', () => {
+  const MONTH = 31 * 86_400;
+  const INDIA = { email: 'monthly@example.test', country: 'IN', state: '27' };
+  const now = () => Math.floor(Date.now() / 1000);
+  beforeAll(() => restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY));
+  afterAll(() => restart());
+
+  /** A plan chosen on the page: its subscription, and the first month's payment captured. */
+  async function subscribe(x: { claim?: string | null; bill?: Record<string, unknown>; cur?: string; product?: string; amount?: number; currency?: string } = {}) {
+    const r = await post('/order', { c: x.claim ?? null, name: BUYER, plan: 'monthly', ...(x.cur ? { cur: x.cur } : {}), ...(x.product ? { product: x.product } : {}), ...(x.bill ?? BILL) });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const s = subsMade.get(r.body.subscription_id as string)!;
+    const p: Pay = { id: `pay_${s.id}_1`, order_id: `order_of_${s.id}_1`, amount: x.amount ?? 599, currency: x.currency ?? 'USD', status: 'captured' };
+    payments.set(p.id, p);
+    Object.assign(s, { status: 'active', current_start: now(), current_end: now() + MONTH });
+    return { s, p };
+  }
+  async function firstPaid(s: TestSub, p: Pay, signature = sign(KEY_SECRET, `${p.id}|${s.id}`)): Promise<Response> {
+    const form = new URLSearchParams({ razorpay_payment_id: p.id, razorpay_subscription_id: s.id, razorpay_signature: signature });
+    return fetch(`${base}/paid`, { method: 'POST', headers: from(), body: form });
+  }
+  /** Razorpay's word that month `n` was charged, and when it runs to. */
+  async function charged(s: TestSub, n: number, end: number, x: Partial<Pay> = {}): Promise<Pay> {
+    const p: Pay = { id: `pay_${s.id}_${n}`, order_id: `order_of_${s.id}_${n}`, amount: 599, currency: 'USD', status: 'captured', ...x };
+    payments.set(p.id, p);
+    Object.assign(s, { status: 'active', current_start: end - MONTH, current_end: end });
+    const res = await webhook({ event: 'subscription.charged', payload: { subscription: { entity: s }, payment: { entity: p } } });
+    expect(res.status).toBe(200);
+    return p;
+  }
+  const word = (token: string) => JSON.parse(Buffer.from(token.split('.')[0]!, 'base64url').toString()) as { until?: number; renews?: number; ending?: boolean; platform?: string };
+
+  it('is offered beside the lifetime key, each at its price where the buyer is', async () => {
+    const at = (country: string) => ({ ...from(), 'CF-IPCountry': country });
+    const life = await (await fetch(`${base}/buy`, { headers: at('US') })).text();
+    expect(life).toContain('<b>$5.99 a month</b>');
+    expect(life).toContain('<b>$100 once</b>');
+    expect(life).toContain('Pay $100</button>');
+    const month = await (await fetch(`${base}/buy?plan=monthly`, { headers: at('IN') })).text();
+    expect(month).toContain('Pay ₹199 a month</button>');
+    expect(month).toContain('charged today, then every month until you cancel');
+    expect(month).toContain('name="razorpay_subscription_id"');
+    expect(month).toContain('href="/cancel"');
+    const mac = await (await fetch(`${base}/buy?p=mac&plan=monthly&cur=usd`, { headers: at('US') })).text();
+    expect(mac).toContain('Pay $8.99 a month</button>');
+    const home = await (await fetch(`${base}/`, { headers: at('IN') })).text();
+    expect(home).toContain('₹199 <small>a month</small>');
+    expect(home).toContain('Or ₹10,000 once, for life.');
+  });
+
+  it('makes one Razorpay plan for each price, and a subscription to it for each buyer', async () => {
+    const before = plansMade.length;
+    const { s } = await subscribe();
+    const { s: again } = await subscribe();
+    expect(plansMade.length - before).toBeLessThanOrEqual(1);
+    const plan = plansMade.find((p) => p.id === s.body.plan_id)!;
+    expect(plan.body).toEqual({ period: 'monthly', interval: 1, item: { name: 'Clokrix Pro: one month for one PC', amount: 599, currency: 'USD' } });
+    expect(again.body.plan_id).toBe(s.body.plan_id);
+    expect(s.body).toMatchObject({ total_count: 120, customer_notify: 1, notes: { product: 'clokrix-pro', name: BUYER } });
+    const { s: mac } = await subscribe({ product: 'mac' });
+    expect(plansMade.find((p) => p.id === mac.body.plan_id)!.body.item).toMatchObject({ amount: 899, currency: 'USD' });
+  });
+
+  it('keeps India\'s price for India', async () => {
+    const r = await post('/order', { name: BUYER, plan: 'monthly', cur: 'inr', ...BILL });
+    expect([r.status, r.body.error]).toEqual([400, 'currency']);
+    const { s } = await subscribe({ bill: INDIA, cur: 'inr' });
+    expect(plansMade.find((p) => p.id === s.body.plan_id)!.body.item).toMatchObject({ amount: 19900, currency: 'INR' });
+  });
+
+  it('gives a key with the first month, to the page and the app, that says until when', async () => {
+    const code = claimCode();
+    const { s, p } = await subscribe({ claim: code });
+    expect((await firstPaid(s, p, sign(KEY_SECRET, `${s.id}|${p.id}`))).status).toBe(400);
+    const res = await firstPaid(s, p);
+    expect(res.status).toBe(200);
+    const page = await res.text();
+    const key = keyIn(page)!;
+    expect(page).toContain('Your plan is charged again on ');
+    // The webhook's word of the same charge is not a second month.
+    await charged(s, 1, s.current_end!);
+    expect(await claim(code)).toEqual({ status: 200, key });
+    expect((await claim(code)).status).toBe(410);
+    const pc = pcId();
+    const on = await post('/activate', { key, pc });
+    expect(on.status).toBe(200);
+    const w = word(on.body.activation as string);
+    expect(w.renews).toBe(s.current_end);
+    expect(w.until).toBe(s.current_end! + 5 * 86_400);
+    expect(w.ending).toBeUndefined();
+    // A lifetime key's activation says nothing of months, as before.
+    const life = await post('/activate', { key: await bought(), pc: pcId() });
+    expect(word(life.body.activation as string)).not.toHaveProperty('until');
+  });
+
+  it('takes only the plan\'s own price, captured, for a subscription made here', async () => {
+    const { s, p } = await subscribe();
+    p.amount = 100;
+    expect((await firstPaid(s, p)).status).toBe(402);
+    p.amount = 599;
+    p.currency = 'INR';
+    expect((await firstPaid(s, p)).status).toBe(402);
+    p.currency = 'USD';
+    p.status = 'failed';
+    expect((await firstPaid(s, p)).status).toBe(402);
+    p.status = 'authorized';
+    expect((await firstPaid(s, p)).status).toBe(200);
+    const other = { ...s, id: 'sub_elsewhere' };
+    subsMade.set(other.id, other);
+    expect((await firstPaid(other, p)).status).toBe(400);
+    expect((await webhook({ event: 'subscription.charged', payload: { subscription: { entity: other }, payment: { entity: p } } })).status).toBe(200);
+  });
+
+  it('goes on each month it is paid, each with its own invoice; the check tells the app', async () => {
+    // On Live keys, whose emails say what was paid.
+    await restart(LIVE_KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY);
+    const before = mails.length;
+    const { s, p } = await subscribe({ bill: { ...BILL, email: 'renew@example.test' } });
+    const key = keyIn(await (await firstPaid(s, p)).text())!;
+    const first = await mailTo('renew@example.test', before);
+    expect(first.body.text).toContain('Thank you for choosing Clokrix Pro: your month runs to ');
+    expect(first.body.text).toContain(key);
+    expect(first.body.text).toContain('Cancel at any time');
+    const pc = pcId();
+    await post('/activate', { key, pc });
+    const one = mails.length;
+    const end = now() + 2 * MONTH;
+    await charged(s, 2, end);
+    const second = await mailTo('renew@example.test', one);
+    expect(second.body.text).toContain('Thank you. Clokrix Pro goes on: your month runs to ');
+    expect(second.body.attachments[0]!.filename).not.toBe(first.body.attachments[0]!.filename);
+    // Said again by Razorpay, it is still one month and one invoice.
+    await charged(s, 2, end);
+    const c = await post('/check', { key, pc });
+    expect(c.body.ok).toBe(true);
+    expect(word(c.body.activation as string).renews).toBe(end);
+    // A lifetime key's check says only that it is on.
+    const life = await bought();
+    const lpc = pcId();
+    await post('/activate', { key: life, pc: lpc });
+    expect((await post('/check', { key: life, pc: lpc })).body).toEqual({ ok: true });
+    await restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY);
+  });
+
+  it('stays on while a failed charge is tried again, then stops, and starts again once paid', async () => {
+    const { s, p } = await subscribe();
+    // The month ended two days ago: within the days Razorpay tries again.
+    Object.assign(s, { current_start: now() - MONTH - 2 * 86_400, current_end: now() - 2 * 86_400 });
+    const key = keyIn(await (await webhookThenPage(s, p)).text())!;
+    const pc = pcId();
+    expect((await post('/activate', { key, pc })).status).toBe(200);
+    expect((await webhook({ event: 'subscription.pending', payload: { subscription: { entity: { ...s, status: 'pending' } } } })).status).toBe(200);
+    expect((await post('/check', { key, pc })).body.ok).toBe(true);
+    // Six days: over.
+    const { s: old, p: op } = await subscribe();
+    Object.assign(old, { current_start: now() - MONTH - 6 * 86_400, current_end: now() - 6 * 86_400 });
+    const gone = keyIn(await (await webhookThenPage(old, op)).text())!;
+    const refused = await post('/activate', { key: gone, pc: pcId() });
+    expect([refused.status, refused.body.error]).toEqual([402, 'expired']);
+    // Its next month paid, the same key works again.
+    await charged(old, 2, now() + MONTH);
+    expect((await post('/activate', { key: gone, pc: pcId() })).status).toBe(200);
+  });
+
+  /** The webhook first, with the month as `s` has it (the page would call a past one new). */
+  async function webhookThenPage(s: TestSub, p: Pay): Promise<Response> {
+    const raw = { event: 'subscription.charged', payload: { subscription: { entity: s }, payment: { entity: p } } };
+    expect((await webhook(raw)).status).toBe(200);
+    // The page brings the same payment; a month that has ended is not made longer by it.
+    return firstPaid(s, p);
+  }
+
+  it('is cancelled from the app or the website, and Pro stays until the month ends', async () => {
+    const { s, p } = await subscribe({ bill: { ...BILL, email: 'stop@example.test' } });
+    const key = keyIn(await (await firstPaid(s, p)).text())!;
+    const pc = pcId();
+    await post('/activate', { key, pc });
+    expect((await post('/stop', { key, pc: pcId() })).status).toBe(404);
+    const stopped = await post('/stop', { key, pc });
+    expect(stopped.body).toEqual({ ok: true, until: s.current_end });
+    expect(s.cancelled).toBe('end');
+    // Asked twice, Razorpay is asked once.
+    expect((await post('/stop', { key, pc })).status).toBe(200);
+    const w = word((await post('/check', { key, pc })).body.activation as string);
+    expect([w.ending, w.until]).toEqual([true, s.current_end]);
+
+    const { s: web, p: wp } = await subscribe({ bill: { ...BILL, email: 'web@example.test' } });
+    const wkey = keyIn(await (await firstPaid(web, wp)).text())!;
+    const cancel = (key: string, email: string) => fetch(`${base}/cancel`, { method: 'POST', headers: from(), body: new URLSearchParams({ key, email }) });
+    expect((await fetch(`${base}/cancel`, { headers: from() })).status).toBe(200);
+    const wrong = await cancel(wkey, 'someone@example.test');
+    expect(wrong.status).toBe(404);
+    expect(await wrong.text()).toContain('No monthly plan has that key with that email');
+    expect(web.cancelled).toBeUndefined();
+    const done = await cancel(wkey.toLowerCase(), 'Web@Example.test');
+    expect(done.status).toBe(200);
+    expect(await done.text()).toContain('Nothing more is charged.');
+    expect(web.cancelled).toBe('end');
+    // A lifetime key has nothing to cancel.
+    expect((await cancel(await bought(), BILL.email)).status).toBe(404);
+  });
+
+  it('refunded, the key goes off, the plan ends at once, and the month has a credit note', async () => {
+    const { s, p } = await subscribe({ bill: { ...BILL, email: 'back@example.test' } });
+    const key = keyIn(await (await firstPaid(s, p)).text())!;
+    const pc = pcId();
+    await post('/activate', { key, pc });
+    const second = await charged(s, 2, now() + 2 * MONTH);
+    const before = mails.length;
+    const refund = { event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_month', payment_id: second.id, amount: 599 } } } };
+    expect((await webhook(refund)).status).toBe(200);
+    expect(s.cancelled).toBe('now');
+    expect((await post('/check', { key, pc })).body).toMatchObject({ ok: false, reason: 'revoked' });
+    const credit = () => mails.slice(before).filter((m) => m.body.to.includes('back@example.test') && m.body.subject.includes('refund'));
+    await until(() => credit().length > 0);
+    expect(credit()[0]!.body.attachments[0]!.filename).toMatch(/^TCRN-/);
+    // Heard again, no second credit note.
+    await webhook(refund);
+    await new Promise((d) => setTimeout(d, 400));
+    expect(credit().length).toBe(1);
+  });
+
+  it('is not offered, nor sold, while it is off', async () => {
+    await restart(KEY_ID, {}, {});
+    const page = await (await fetch(`${base}/buy?plan=monthly`, { headers: from() })).text();
+    expect(page).toContain('Pay $100</button>');
+    expect(page).not.toContain('a month');
+    const r = await post('/order', { name: BUYER, plan: 'monthly', ...BILL });
+    expect([r.status, r.body.error]).toEqual([409, 'no-monthly']);
+    const home = await (await fetch(`${base}/`, { headers: from() })).text();
+    expect(home).not.toContain('a month');
+    await restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY);
   });
 });

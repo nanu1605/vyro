@@ -4,7 +4,7 @@
 // page, the dashboard) stay in the system font, light or dark as the system is. The only script
 // from elsewhere is Razorpay's.
 
-import { PRODUCTS, priceOf, REFUND_DAYS, shownPrice, type Currency, type Product } from './rules';
+import { PRODUCTS, priceOf, REFUND_DAYS, shownPrice, type Currency, type Plan, type Product } from './rules';
 import { STATES } from './gst';
 import { SITE_STYLE, siteMark } from './look';
 
@@ -150,12 +150,57 @@ export function pageHeaders(nonce: string): Record<string, string> {
   };
 }
 
-/** `/buy` in `currency`, the app's code and the product (3.1: `p=mac`) kept. */
-function buyIn(currency: Currency, claim: string | null, product: Product = 'windows'): string {
+/** `/buy` in `currency`, the app's code, the product (3.1: `p=mac`) and the plan kept. */
+function buyIn(currency: Currency, claim: string | null, product: Product = 'windows', plan: Plan = 'lifetime'): string {
   const q = new URLSearchParams(claim ? { c: claim } : {});
   if (product === 'mac') q.set('p', 'mac');
+  if (plan === 'monthly') q.set('plan', plan);
   q.set('cur', currency.toLowerCase());
   return `/buy?${q}`;
+}
+
+/** A day as the pages say it: "21 January 2027", in India's time as on the invoices. */
+export function day(at: number): string {
+  return new Date(at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+}
+
+/** The key page's and the cancel page's field for a key. */
+const KEY_FIELD = `<label for="key">Your key</label>
+<input id="key" name="key" placeholder="CLKX-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required>`;
+
+/** Cancelling a monthly plan: its key, and the email its invoices go to. */
+export function cancelPage(o: { nonce: string; seller: string; wrong?: boolean }): string {
+  return page({
+    title: 'Cancel your monthly plan',
+    seller: o.seller,
+    nonce: o.nonce,
+    style: SITE_STYLE,
+    body: `${siteMark()}<h1>Cancel your monthly plan</h1>
+<p>Nothing more is charged, and Pro stays on until the month you have paid for ends. In Clokrix you can do the
+same: Settings → Clokrix Pro → Cancel the monthly plan.</p>
+<form method="post" action="/cancel">
+${KEY_FIELD}
+<label for="email">The email your invoices go to</label>
+<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+<button type="submit">Cancel the plan</button>
+</form>
+${o.wrong ? '<p class="err" role="alert">No monthly plan has that key with that email. Both are in the email with your invoice.</p>' : ''}
+<p class="muted lone">A lifetime key has nothing to cancel: it is paid once.</p>`,
+  });
+}
+
+/** A monthly plan cancelled. */
+export function cancelledPage(o: { nonce: string; seller: string; until: number }): string {
+  return page({
+    title: 'Your monthly plan is cancelled',
+    seller: o.seller,
+    nonce: o.nonce,
+    style: SITE_STYLE,
+    body: `${siteMark()}<h1>Cancelled</h1>
+<p>Nothing more is charged. Pro stays on until <b>${esc(day(o.until))}</b>; then Clokrix goes back to Free, with your
+settings and history kept.</p>
+<p class="muted">Changed your mind? Buy Pro again in Clokrix at any time.</p>`,
+  });
 }
 
 /** The page that takes the payment, at the price in `currency` (₹ for a buyer in India, $ for the
@@ -173,22 +218,35 @@ export function checkoutPage(o: {
   countries: Array<[string, string]>;
   /** Clokrix Pro for Windows, or for Mac (3.1), at its own price. */
   product?: Product;
+  /** The monthly plan is offered beside the lifetime key, and `plan` is the one chosen. */
+  monthly?: boolean;
+  plan?: Plan;
 }): string {
   const product = o.product ?? 'windows';
   const what = PRODUCTS[product];
-  const p = priceOf(product, o.currency);
-  const price = shownPrice(o.currency, product);
+  const plan: Plan = o.monthly && o.plan === 'monthly' ? 'monthly' : 'lifetime';
+  const each = plan === 'monthly';
+  const p = priceOf(product, o.currency, plan);
+  const price = shownPrice(o.currency, product, plan);
   const options = {
     key: o.keyId,
     amount: p.amount,
     currency: p.currency,
     name: o.seller,
-    description: `${what.name}: lifetime, one ${what.computer}`,
+    description: `${what.name}: ${each ? 'monthly' : 'lifetime'}, one ${what.computer}`,
   };
+  const choice = (of: Plan, title: string, line: string): string =>
+    `<a href="${esc(buyIn(o.currency, o.claim, product, of))}"${of === plan ? ' aria-current="true"' : ''}><b>${title}</b><span>${line}</span></a>`;
+  const plans = o.monthly
+    ? `<nav class="plans" aria-label="How to pay">
+${choice('monthly', `${shownPrice(o.currency, product, 'monthly')} a month`, 'Cancel at any time')}
+${choice('lifetime', `${shownPrice(o.currency, product)} once`, 'Pro for life')}
+</nav>`
+    : '';
   const other =
     o.currency === 'INR'
-      ? `<a href="${esc(buyIn('USD', o.claim, product))}">Not in India? Pay ${shownPrice('USD', product)} instead.</a>`
-      : `<a href="${esc(buyIn('INR', o.claim, product))}">In India? Pay ${shownPrice('INR', product)} instead.</a>`;
+      ? `<a href="${esc(buyIn('USD', o.claim, product, plan))}">Not in India? Pay ${shownPrice('USD', product, plan)}${each ? ' a month' : ''} instead.</a>`
+      : `<a href="${esc(buyIn('INR', o.claim, product, plan))}">In India? Pay ${shownPrice('INR', product, plan)}${each ? ' a month' : ''} instead.</a>`;
   // The connection's country first; in rupees, India if it is not known.
   const here = o.country ?? (o.currency === 'INR' ? 'IN' : '');
   const countryOptions = [`<option value=""${here ? '' : ' selected'}>Choose your country</option>`]
@@ -207,15 +265,21 @@ export function checkoutPage(o: {
     nonce: o.nonce,
     style: SITE_STYLE,
     body: `${siteMark()}<h1>${esc(what.name)}</h1>
-<p class="price">${price} <span class="muted">once, for life${o.currency === 'INR' ? ', including all taxes' : ''}</span></p>
+${plans}
+<p class="price">${price} <span class="muted">${each ? 'a month' : 'once, for life'}${o.currency === 'INR' ? ', including all taxes' : ''}</span></p>
 <ul>
   <li>Every part of Clokrix, not only the Dashboard</li>
   <li>On one ${what.computer}; you can move it to another${product === 'mac' ? ' Mac' : ''}</li>
-  <li>Every update, for good</li>
+  <li>${each ? 'Every update, while the plan runs' : 'Every update, for good'}</li>${
+      each ? `
+  <li>${price} is charged today, then every month until you cancel; ${
+    o.currency === 'INR' ? 'your bank or payment app tells you before each charge' : 'each month’s invoice comes by email'
+  }</li>` : ''
+    }
 </ul>
 <form id="paid" method="post" action="/paid">
   <input type="hidden" name="razorpay_payment_id">
-  <input type="hidden" name="razorpay_order_id">
+  <input type="hidden" name="${each ? 'razorpay_subscription_id' : 'razorpay_order_id'}">
   <input type="hidden" name="razorpay_signature">
 </form>
 <label for="name">Your name</label>
@@ -237,11 +301,15 @@ export function checkoutPage(o: {
 <label for="business">The business's legal name</label>
 <input id="business" name="business" autocomplete="organization" maxlength="120">
 </details>
-<p id="rupees" class="muted" hidden>In India, ${esc(what.name)} is ${shownPrice('INR', product)}, GST included:
-<a href="${esc(buyIn('INR', o.claim, product))}">pay in rupees</a>.</p>
-<button id="pay" type="button">Pay ${price}</button>
+<p id="rupees" class="muted" hidden>In India, ${esc(what.name)} is ${shownPrice('INR', product, plan)}${each ? ' a month' : ''}, GST included:
+<a href="${esc(buyIn('INR', o.claim, product, plan))}">pay in rupees</a>.</p>
+<p id="dollars" class="muted" hidden>Outside India, ${esc(what.name)} is ${shownPrice('USD', product, plan)}${each ? ' a month' : ''}:
+<a href="${esc(buyIn('USD', o.claim, product, plan))}">pay in dollars</a>.</p>
+<button id="pay" type="button">Pay ${price}${each ? ' a month' : ''}</button>
 <p class="muted after">${o.claim ? 'Clokrix turns Pro on by itself once you have paid. ' : ''}Sold by ${esc(o.seller)}; Razorpay
-takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a></p>
+takes the payment. <a href="/refunds">${each ? `The first month is refundable within ${REFUND_DAYS} days.` : `Refundable within ${REFUND_DAYS} days.`}</a>${
+      each ? ' <a href="/cancel">Cancel at any time.</a>' : ''
+    }</p>
 <p class="muted">${other}</p>
 <p id="err" class="err" role="alert"></p>
 <script nonce="${o.nonce}" src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -264,7 +332,10 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
     $('address').required = !india || !!$('gstin').value.trim();
     $('optional').hidden = $('address').required;
     $('rupees').hidden = !(india && cur !== 'INR');
-    pay.disabled = india && cur !== 'INR';
+    // The month's price in rupees is India's: anywhere else it is paid in dollars.
+    const abroad = ${JSON.stringify(each)} && cur === 'INR' && !!$('country').value && !india;
+    $('dollars').hidden = !abroad;
+    pay.disabled = (india && cur !== 'INR') || abroad;
   }
   $('country').addEventListener('change', sync);
   $('gstin').addEventListener('input', sync);
@@ -277,7 +348,7 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
     gstin: 'That GSTIN is not right: check it, or leave it empty.',
     business: 'Type the legal name of the business, as its GSTIN has it.',
     address: 'Type your billing address: the invoice shows it.',
-    currency: 'In India, pay in rupees.',
+    currency: 'In India, pay in rupees; elsewhere, in dollars.',
   };
   const field = { name: 'name', email: 'email', country: 'country', state: 'state', gstin: 'gstin', business: 'business', address: 'address' };
   function wrong(code) {
@@ -289,7 +360,7 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
   }
   options.handler = (r) => {
     const f = document.getElementById('paid');
-    for (const k of ['razorpay_payment_id', 'razorpay_order_id', 'razorpay_signature']) f.elements[k].value = r[k];
+    for (const k of ['razorpay_payment_id', '${each ? 'razorpay_subscription_id' : 'razorpay_order_id'}', 'razorpay_signature']) f.elements[k].value = r[k];
     f.submit();
   };
   options.modal = { confirm_close: true, ondismiss: () => (pay.disabled = false) };
@@ -333,11 +404,11 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
       const res = await fetch('/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({ c: claim, cur, name, product: ${JSON.stringify(product)} }, bill)),
+        body: JSON.stringify(Object.assign({ c: claim, cur, name, product: ${JSON.stringify(product)}${each ? ", plan: 'monthly'" : ''} }, bill)),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(String(res.status)), { code: j.error });
-      options.order_id = j.order_id;
+      ${each ? '// Razorpay takes the price from the subscription.\n      delete options.amount;\n      delete options.currency;\n      options.subscription_id = j.subscription_id;' : 'options.order_id = j.order_id;'}
       options.prefill = { name, email: bill.email };
       options.notes = { name };
     } catch (x) {
@@ -357,7 +428,7 @@ takes the payment. <a href="/refunds">Refundable within ${REFUND_DAYS} days.</a>
 }
 
 /** The key, once paid; and where its tax invoice is emailed, when it is (mail.ts). */
-export function paidPage(o: { nonce: string; seller: string; key: string; fromApp: boolean; mailedTo?: string | null }): string {
+export function paidPage(o: { nonce: string; seller: string; key: string; fromApp: boolean; mailedTo?: string | null; renews?: number }): string {
   return page({
     title: 'Clokrix Pro: your key',
     seller: o.seller,
@@ -371,7 +442,13 @@ another PC. In Clokrix: Settings → Clokrix Pro → Enter key. ${
       o.mailedTo
         ? `Your tax invoice, with this key, is on its way to ${esc(o.mailedTo)}; Razorpay emails a receipt too.`
         : 'Razorpay emails you a receipt.'
-    }</p>`,
+    }</p>${
+      o.renews
+        ? `
+<p class="muted">Your plan is charged again on ${esc(day(o.renews))}, and each month after. Cancel at any time in Clokrix
+(Settings → Clokrix Pro) or at <a href="/cancel">the cancel page</a>: Pro then stays on until the month ends.</p>`
+        : ''
+    }`,
   });
 }
 
