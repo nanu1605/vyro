@@ -8049,10 +8049,10 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       51136926708 deployed it: 126 tests, `MONTHLY` "on" among the checkout's settings, no key in
       the log. The website now also has the words of 3.3 to 3.6. The live pages cannot be opened
       from here, so they were not looked at.
-- [ ] **The owner's first month** (`docs/pro.md`, Setting it up, step 8): bought at ₹199, its
-      invoice's email, cancelled in Clokrix, refunded in Razorpay. No real subscription has been
-      made yet.
-- [ ] A note on the monthly plan in the next version's What's new.
+- [x] **The owner's first month** (2026-12-23): "Test month payment worked, and I also cancelled
+      the monthly payment." Their screenshot of 3.6.0 shows "Pro · until the month ends". Its
+      invoice's email and the refund were not reported.
+- [x] A note on the monthly plan in the next version's What's new: 3.6.1's.
 
 ### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
 
@@ -8115,6 +8115,22 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
   - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.0
     to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
   - The website followed on 23 December, with the monthly plan (3.4.0, above).
+
+### 3.6.1 — how long Pro has left (branch `claude/vyro-3.2`)
+
+The owner, 2026-12-23, after cancelling a month: "Once the monthly payment is cancelled by the user,
+at the top, The user should see how much time is remaining for their pro version. Like it should
+count days backward."
+
+- [x] **A countdown in the top bar**, on every view, once a monthly plan is cancelled: "Pro · 12 days
+      left", in hours on the last day (`countdown`, `src/edition.svelte.ts`). It leads to Settings →
+      Clokrix Pro, whose tile and card say the same. A plan cancelled on the website shows it once
+      Clokrix has asked the checkout, within a day.
+- [x] **The trial's chip counts the same way.** Both now go down while the window stays open; the
+      trial's changed only when Clokrix had news of the edition.
+- [x] **Checked here:** 386 page tests, and the sweep's parts for Free and Pro (with the browser's
+      clock moved on), the top bar, Settings and narrow windows.
+- [ ] **CI**, then **release 3.6.1** on the owner's go.
 
 ## Risks
 

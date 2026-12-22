@@ -21,7 +21,7 @@
   import ProCard from './ProCard.svelte';
   import ProLocked from './ProLocked.svelte';
   import { cards, resetOrder } from '../card-order.svelte';
-  import { edition, lockedSection, trialDays } from '../edition.svelte';
+  import { edition, lockedSection, timeLeft } from '../edition.svelte';
   import { closeSettingsSection, openSettingsGroup, openSettingsSection, settingsDialog } from '../settings-dialog.svelte';
   import { followRemote, remoteStatus } from '../remote-status.svelte';
   import { GROUPS, PART_TITLES, group as groupOf, partOf, placeOf, proLine, remoteLine, searchSettings, startupLine, updatesLine, whereOf, type GroupId, type Setting } from '../settings-map';
@@ -227,7 +227,7 @@
     remote: locked('remote') ? 'Part of Clokrix Pro' : (remoteLine(remoteStatus.s) ?? groupOf('remote').blurb),
     general: startupLine(autostart, prefs.temperatureUnit, prefs.hiddenSensors.length),
     updates: updatesLine(upd) ?? groupOf('updates').blurb,
-    pro: proLine(edition.e, trialDays(edition.e)) ?? groupOf('pro').blurb,
+    pro: proLine(edition.e, timeLeft(edition.e)) ?? groupOf('pro').blurb,
   });
 
   // --- A window's parts (3.0): one at a time, the one a link or search names first. ---------------

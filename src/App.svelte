@@ -5,7 +5,7 @@
   import SystemPanel from './components/SystemPanel.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import ProLocked from './components/ProLocked.svelte';
-  import { edition, full, loadEdition, locked, trialDays } from './edition.svelte';
+  import { countdown, edition, full, loadEdition, locked } from './edition.svelte';
   import { openSettingsSection } from './settings-dialog.svelte';
   import DisplaysPanel from './components/DisplaysPanel.svelte';
   import DashboardGrid from './components/DashboardGrid.svelte';
@@ -498,8 +498,8 @@
       onbios={fansToBios}
       onstock={gpuToStock}
       onsearch={openPalette}
-      trial={trialDays(edition.e)}
-      ontrial={() => openSection('settings', 'pro')}
+      pro={countdown(edition.e)}
+      onpro={() => openSection('settings', 'pro')}
     />
 
     <main>

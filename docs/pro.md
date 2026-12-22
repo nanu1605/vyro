@@ -117,7 +117,8 @@ pay 10,000 rupees"; abroad, "$5.99 a month (Recommended)"; for a Mac, "₹299 an
 - **Each month's tax invoice** is emailed, with the dates it covers.
 - **Cancelling:** Settings → Clokrix Pro → Cancel the monthly plan, or `/cancel` on the website with
   the key and the email its invoices go to. Nothing more is charged, and Pro stays on to the end
-  of the month that was paid for.
+  of the month that was paid for. From 3.6.1 the top bar counts down what is left on every view,
+  in days and, on the last, in hours, as it does the trial.
 - **For life after all:** Settings → Clokrix Pro offers the lifetime key while a plan runs. Bought
   there, it takes the monthly key's place and the plan is cancelled; if the checkout cannot be
   reached just then, the app asks again every 10 minutes until it is. A lifetime key typed in

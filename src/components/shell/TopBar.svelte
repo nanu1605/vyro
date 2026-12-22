@@ -12,9 +12,9 @@
     gpu: TuneBrief | null;
     /** A newer version, when one is waiting. */
     update: string | null;
-    /** Days left in the Pro trial, while it runs (2.5). */
-    trial?: number | null;
-    ontrial?: () => void;
+    /** What is left of the Pro trial (2.5), or of a cancelled monthly plan (3.6.1). */
+    pro?: string | null;
+    onpro?: () => void;
     onselect: (t: Tab) => void;
     onremote: () => void;
     onupdate: () => void;
@@ -22,7 +22,7 @@
     onstock: () => void;
     onsearch: () => void;
   }
-  let { tab, remote, fans, gpu, update, trial = null, ontrial, onselect, onremote, onupdate, onbios, onstock, onsearch }: Props = $props();
+  let { tab, remote, fans, gpu, update, pro = null, onpro, onselect, onremote, onupdate, onbios, onstock, onsearch }: Props = $props();
 
   const v = $derived(view(tab));
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
@@ -42,10 +42,10 @@
         Clokrix {update} is available
       </button>
     {/if}
-    {#if trial !== null}
-      <button type="button" class="chip" onclick={ontrial} title="Open Settings → Clokrix Pro">
+    {#if pro}
+      <button type="button" class="chip" onclick={onpro} title="Open Settings → Clokrix Pro">
         <span class="led" aria-hidden="true"></span>
-        Pro trial · {trial} {trial === 1 ? 'day' : 'days'} left
+        {pro}
       </button>
     {/if}
     {#if remote?.running}

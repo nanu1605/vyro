@@ -117,14 +117,13 @@ describe("the tiles' lines", () => {
     expect(updatesLine(u({ configured: false }))).toBe('Version 2.5.0 · updated by hand');
   });
 
-  it('Clokrix Pro: Pro, the trial’s days, or Free', () => {
+  it('Clokrix Pro: Pro, what is left of it, or Free', () => {
     const e = (tier: Edition['tier']) => ({ tier, trialEnds: null, key: null, note: null }) as Edition;
     expect(proLine(null, null)).toBeNull();
     expect(proLine(e('pro'), null)).toBe('Pro');
     expect(proLine({ ...e('pro'), month: { renews: 1, ending: false } }, null)).toBe('Pro · monthly');
-    expect(proLine({ ...e('pro'), month: { renews: 1, ending: true } }, null)).toBe('Pro · until the month ends');
-    expect(proLine(e('trial'), 1)).toBe('Trial · 1 day left');
-    expect(proLine(e('trial'), 5)).toBe('Trial · 5 days left');
+    expect(proLine({ ...e('pro'), month: { renews: 1, ending: true } }, '12 days left')).toBe('Pro · 12 days left');
+    expect(proLine(e('trial'), '5 days left')).toBe('Trial · 5 days left');
     expect(proLine(e('free'), null)).toBe('Free · Pro unlocks every view');
   });
 

@@ -215,11 +215,11 @@ export function updatesLine(u: UpdateStatus | null): string | null {
   return u.lastCheck ? `${v} · up to date` : v;
 }
 
-/** Clokrix Pro: Pro, the trial's days, or Free. */
-export function proLine(e: Edition | null, days: number | null): string | null {
+/** Clokrix Pro: Pro, what is `left` of the trial or of a cancelled plan, or Free. */
+export function proLine(e: Edition | null, left: string | null): string | null {
   if (!e) return null;
-  if (e.tier === 'pro') return !e.month ? 'Pro' : e.month.ending ? 'Pro · until the month ends' : 'Pro · monthly';
-  if (e.tier === 'trial') return `Trial · ${days ?? 0} ${days === 1 ? 'day' : 'days'} left`;
+  if (e.tier === 'pro') return !e.month ? 'Pro' : e.month.ending ? `Pro · ${left}` : 'Pro · monthly';
+  if (e.tier === 'trial') return `Trial · ${left}`;
   return 'Free · Pro unlocks every view';
 }
 

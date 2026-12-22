@@ -2196,9 +2196,43 @@ async function sweepFree(browser, theme) {
     await win.getByRole('button', { name: 'Cancel the plan' }).click();
     await says('when your monthly plan ends. Nothing more is charged.', 'does not say it was cancelled');
     if (await win.getByRole('button', { name: /^Cancel the monthly/ }).count()) problem(at(`Monthly · ${width}px`), 'still offers to cancel');
+    // What is left of it, counted down in the top bar on every view (3.6.1), and back to its card.
+    checks++;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    await tab(page, 'Dashboard');
+    const chip = page.locator('header.top').getByRole('button', { name: 'Pro · 12 days left' });
+    if (!(await chip.count())) {
+      problem(at(`Cancelled · ${width}px`), 'what is left is not in the top bar');
+      await tab(page, 'Settings');
+      await openGroup(page, 'pro');
+    } else {
+      await axe(page, at(`Cancelled · ${width}px`));
+      await noSidewaysScroll(page, at(`Cancelled · ${width}px`));
+      await chip.click();
+      await page.waitForTimeout(800);
+      await inWindow(page, at(`Cancelled chip · ${width}px`), 'pro');
+    }
     await win.getByRole('button', { name: /^For life/ }).click();
     await win.getByText('Pro is on for this PC, for life.').waitFor({ timeout: 7000 }).catch(() => problem(at(`Monthly · ${width}px`), 'not for life once paid'));
+    if (await chip.count()) problem(at(`For life · ${width}px`), 'still counts down');
     await noSidewaysScroll(page, at(`Monthly · ${width}px`));
+    await ctx.close();
+  }
+  {
+    // What is left goes down by itself while Clokrix stays open: days, then hours (3.6.1).
+    const { ctx, page } = await open(browser, BASE, { width: 1440, theme });
+    await page.clock.install();
+    await page.goto(`${BASE}/?edition=trial`);
+    const left = (text) =>
+      page.locator('header.top').getByRole('button', { name: text, exact: true }).waitFor({ timeout: 5000 }).catch(() => problem(at('Counting down'), `not "${text}"`));
+    checks++;
+    await page.clock.runFor(1500);
+    await left('Pro trial · 6 days left');
+    await page.clock.fastForward(2 * 86_400_000);
+    await left('Pro trial · 4 days left');
+    await page.clock.fastForward(3 * 86_400_000 - 3_600_000);
+    await left('Pro trial · 2 hours left');
     await ctx.close();
   }
   {

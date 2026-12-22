@@ -5,14 +5,14 @@
   import BuyPro from './BuyPro.svelte';
   import Card from './Card.svelte';
   import { cancelPlan, enterKey, releasePro } from '../ipc';
-  import { edition, proSays, trialDays } from '../edition.svelte';
+  import { edition, proSays, timeLeft } from '../edition.svelte';
   import { fmtDate } from '../format';
   import { computer, isMac } from '../platform';
 
   const e = $derived(edition.e);
-  const days = $derived(trialDays(e));
+  const left = $derived(timeLeft(e));
   const subtitle = $derived(
-    !e ? null : e.tier === 'pro' ? 'Pro' : e.tier === 'trial' ? `Trial: ${days} ${days === 1 ? 'day' : 'days'} left` : 'Free',
+    !e ? null : e.tier === 'free' ? 'Free' : (e.tier === 'pro' ? 'Pro' : 'Trial') + (left ? `: ${left}` : ''),
   );
 
   let key = $state('');

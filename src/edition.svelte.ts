@@ -24,10 +24,29 @@ export function lockedSection(id: string): boolean {
   return !full() && PRO_SECTIONS.includes(id);
 }
 
-/** Days left in the trial, rounded up; null outside it. */
-export function trialDays(e: Edition | null, now = Date.now() / 1000): number | null {
-  if (e?.tier !== 'trial' || e.trialEnds === null) return null;
-  return Math.max(0, Math.ceil((e.trialEnds - now) / 86_400));
+/** Goes on each minute, so that what is left counts down while Clokrix stays open. */
+const minutes = $state({ gone: 0 });
+/** The time (Unix seconds), read anew each minute and with each change of the edition: a time kept
+ * for a minute would show a plan cancelled just now a day too long. */
+function now(): number {
+  void minutes.gone;
+  return Date.now() / 1000;
+}
+
+/** What is left of Pro that ends by itself, the trial or a cancelled monthly plan: days, rounded up,
+ * and hours in the last day. Null while nothing ends. */
+export function timeLeft(e: Edition | null, at = now()): string | null {
+  const end = e?.tier === 'trial' ? e.trialEnds : e?.tier === 'pro' && e.month?.ending ? e.month.renews : null;
+  if (end === null) return null;
+  const s = Math.max(0, end - at);
+  const [n, unit] = s > 86_400 ? [Math.ceil(s / 86_400), 'day'] : [Math.ceil(s / 3600), 'hour'];
+  return `${n} ${unit}${n === 1 ? '' : 's'} left`;
+}
+
+/** The same for the top bar, on every view. */
+export function countdown(e: Edition | null, at = now()): string | null {
+  const left = timeLeft(e, at);
+  return left && `${e?.tier === 'trial' ? 'Pro trial' : 'Pro'} · ${left}`;
 }
 
 /** What Settings → Clokrix Pro says of a key that turns Pro on: for life, or its month. */
@@ -47,4 +66,5 @@ export async function loadEdition(): Promise<void> {
   started = true;
   await onEdition((e) => (edition.e = e));
   edition.e = await getEdition().catch(() => null);
+  setInterval(() => minutes.gone++, 60_000);
 }
