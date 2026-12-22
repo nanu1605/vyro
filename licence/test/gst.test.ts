@@ -461,9 +461,9 @@ describe('an invoice made later, for a sale from before invoices', () => {
   });
 
   it('offers the refund days of the day it was paid, also when sent again later', () => {
-    const mail = (issued: number, paid?: number, month?: { n: number; from: number; to: number }) =>
+    const mail = (issued: number, paid?: number, month?: { n: number; from: number; to: number }, bill: Bill = india('27')) =>
       invoiceMail(
-        makeInvoice({ seq: 1, issued, test: false, seller, bill: india('27'), total: 19_900, currency: 'INR', payment: 'pay_R', order: null, ...(paid ? { paid } : {}), ...(month ? { month } : {}) }),
+        makeInvoice({ seq: 1, issued, test: false, seller, bill, total: 19_900, currency: bill.country === 'IN' ? 'INR' : 'USD', payment: 'pay_R', order: null, ...(paid ? { paid } : {}), ...(month ? { month } : {}) }),
         null,
       ).text;
     // 23 December 2026 begins in India, and the second before.
@@ -471,6 +471,9 @@ describe('an invoice made later, for a sale from before invoices', () => {
     expect(mail(day - 1)).toContain('a refund within 14 days');
     expect(mail(day)).toContain('a refund within 3 days');
     expect(mail(day + 86_400, day - 1)).toContain('a refund within 14 days');
+    // 14 still, in the EU and the UK.
+    for (const country of ['DE', 'GR', 'GB']) expect(mail(day, undefined, undefined, { ...abroad, country })).toContain('a refund within 14 days');
+    for (const country of ['US', 'NO']) expect(mail(day, undefined, undefined, { ...abroad, country })).toContain('a refund within 3 days');
     const month = { from: day, to: day + 30 * 86_400 };
     expect(mail(day, undefined, { n: 1, ...month })).toContain('a refund within 3 days');
     expect(mail(day, undefined, { n: 2, ...month })).not.toContain('refund');

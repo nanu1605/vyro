@@ -9,7 +9,7 @@ import { lock, logo, siteNav } from './look';
 import { LANES, rates } from './motion';
 import { NOTES } from './notes';
 import { esc } from './page';
-import { MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency, type Product } from './rules';
+import { MOVE_DAYS, REFUND_DAYS, REFUND_DAYS_EU, shownPrice, type Currency, type Product } from './rules';
 import { shotUrl, SHOTS, type ShotName } from './shots';
 
 /** The newest installer, from this website (downloads.ts). */
@@ -39,7 +39,7 @@ const faq = (monthly: boolean): Array<[string, string]> => [
     ? ['Is Pro a subscription?', 'Only if you choose it. Pay once for life, or month by month and <a href="/cancel">cancel at any time</a>. Both turn on the same Pro.']
     : ['Is Pro a subscription?', 'No. Pro is one payment, for life, with every update.'],
   ['Can I move Pro to a new PC?', `Yes: Pro is on one PC at a time, and moves to another once every ${MOVE_DAYS} days.`],
-  ['Can I get my money back?', `Yes: a full refund if you ask within ${REFUND_DAYS} days. See <a href="/refunds">Refunds</a>.`],
+  ['Can I get my money back?', `Yes: a full refund if you ask within ${REFUND_DAYS} days (${REFUND_DAYS_EU} in the EU or the UK). See <a href="/refunds">Refunds</a>.`],
   ['Does it change Windows settings by itself?', 'Never. It changes one only when you do, lists each change with what it was before and an Undo, and asks Windows for a restore point before the first change each day that needs administrator rights.'],
   ['What does it send, and where?', 'Only what <a href="/privacy">Privacy</a> lists, which says what each part sends and keeps.'],
   [

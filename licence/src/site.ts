@@ -13,7 +13,7 @@ import { esc, page } from './page';
 import { features, home, mac, whatsNew } from './home';
 import { SITE_STYLE, siteNav } from './look';
 import { MOTION } from './motion';
-import { GRACE_DAYS, MOST_MONTHS, MOVE_DAYS, REFUND_DAYS, shownPrice, type Currency } from './rules';
+import { GRACE_DAYS, MOST_MONTHS, MOVE_DAYS, REFUND_DAYS, REFUND_DAYS_EU, shownPrice, type Currency } from './rules';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
 export interface Seller {
@@ -170,8 +170,8 @@ on; only if the money goes back to you do we turn it off for good.</p>
 settings. It is provided as it is. Fan and GPU changes are made at your own risk; Clokrix can return both to their
 defaults at any time. As far as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
 <h2>Refunds</h2>
-<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying, for any reason; on a
-monthly plan, of its first month. After that, we fix or refund, as you choose, anything defective or not as described.</p>
+<p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying (${REFUND_DAYS_EU} if you live in the
+EU or the UK), for any reason; on a monthly plan, of its first month. After that, we fix or refund, as you choose, anything defective or not as described.</p>
 <h2>Changes</h2>
 <p>We may update these terms. Each version is dated, and the terms on the day you bought apply to that purchase.
 Earlier versions are listed at the top of this page.</p>
@@ -304,7 +304,7 @@ function refunds(s: Seller): string {
     `<h2>${REFUND_DAYS} days, no questions</h2>
 <p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. On a monthly plan, that is its
 first month, if you ask within ${REFUND_DAYS} days of starting the plan; refunding it ends the plan. You do not need to give a
-reason. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
+reason. If you live in the EU or the UK, you have ${REFUND_DAYS_EU} days instead of ${REFUND_DAYS}. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
 <p>The refund goes back to how you paid, through Razorpay. Banks usually show it within 5 to 7 working days. We
 email you a credit note for it, against your invoice.</p>
 <p>Once refunded, the key stops turning Pro on, and the PC goes back to Clokrix Free at its next check.</p>

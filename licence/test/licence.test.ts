@@ -678,6 +678,10 @@ describe('the website', () => {
     expect(home).toContain('7 days');
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
     expect(refunds).toContain('within 3 days');
+    expect(refunds).toContain('If you live in the EU or the UK, you have 14 days instead of 3.');
+    // The payment page says so to those who pay in dollars, never in rupees.
+    expect(await (await fetch(`${base}/buy?cur=usd`, { headers: from() })).text()).toContain('Refundable within 3 days (14 in the EU or the UK).');
+    expect(await (await fetch(`${base}/buy?cur=inr`, { headers: from() })).text()).toContain('Refundable within 3 days.');
     expect(refunds).toContain('help@example.test');
   });
 

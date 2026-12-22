@@ -96,12 +96,17 @@ export function isPrice(amount: number, currency: string): boolean {
 export const MOVE_DAYS = 30;
 /** A purchase is refunded in full if asked for within this long (the owner, 2026-12-22). */
 export const REFUND_DAYS = 3;
+/** A buyer in the EU or the UK has this long instead (the owner, 2026-12-22). */
+export const REFUND_DAYS_EU = 14;
+/** The EU's 27 countries and the UK (ISO 3166-1). */
+const EU_UK = new Set('AT BE BG CY CZ DE DK EE ES FI FR GB GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK'.split(' '));
 /** One made before the policy pages said so, on 23 December 2026 (IST), keeps the 14 days it was
  * made under: the terms on the day of a purchase apply to it. */
 const REFUND_DAYS_SINCE = Date.UTC(2026, 11, 22, 18, 30) / 1000;
-/** How many days a purchase paid at `at` (seconds) has. */
-export function refundDays(at: number): number {
-  return at < REFUND_DAYS_SINCE ? 14 : REFUND_DAYS;
+/** How many days a purchase paid at `at` (seconds) by a buyer in `country` has. */
+export function refundDays(at: number, country: string): number {
+  if (at < REFUND_DAYS_SINCE) return 14;
+  return EU_UK.has(country) ? REFUND_DAYS_EU : REFUND_DAYS;
 }
 /** Requests one address may make in a minute, beyond which it waits. */
 export const RATE_PER_MIN = 40;

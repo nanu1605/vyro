@@ -8040,7 +8040,10 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **Refunds within 3 days**, for a lifetime key and a plan's first month: `REFUND_DAYS`, on the
       payment page, the home page, the terms, the refunds page and the invoice's email. A purchase
       from before 23 December 2026 keeps its 14 days (`refundDays`), as the terms say; the 2.5.1
-      note no longer names a number.
+      note no longer names a number. CI run 51122274151 (7123e3d): every job green.
+- [x] **14 days in the EU and the UK**, on the same pages, on the payment page in dollars and in
+      the email to a buyer there: asked "Deploy the website and start the monthly plan, with the EU
+      and UK refund line?", the owner answered "Deploy with EU line" (2026-12-22).
 - [ ] **Turn the plan on**, on the owner's go: `MONTHLY` is set to `on` and the policy pages are
       dated 23 December 2026, so the deploy opens the plan. If it is deployed on a later day, that
       day goes in `UPDATED` and `REFUND_DAYS_SINCE` first. Then a note in the next version's What's

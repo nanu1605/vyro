@@ -123,7 +123,7 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
         : 'Keep it: you need it to set Pro up again after reinstalling Windows, or to move Pro to another PC. In Clokrix: Settings → Clokrix Pro → Enter key.',
     );
   }
-  const days = refundDays(inv.paid ?? inv.issued);
+  const days = refundDays(inv.paid ?? inv.issued, inv.bill.country);
   // A key given was not paid for, so there is nothing to refund.
   const ask = inv.free
     ? 'Questions: reply to this email.'

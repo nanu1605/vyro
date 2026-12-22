@@ -4,7 +4,7 @@
 // page, the dashboard) stay in the system font, light or dark as the system is. The only script
 // from elsewhere is Razorpay's.
 
-import { PRODUCTS, priceOf, REFUND_DAYS, shownPrice, type Currency, type Plan, type Product } from './rules';
+import { PRODUCTS, priceOf, REFUND_DAYS, REFUND_DAYS_EU, shownPrice, type Currency, type Plan, type Product } from './rules';
 import { STATES } from './gst';
 import { SITE_STYLE, siteMark } from './look';
 
@@ -307,7 +307,7 @@ ${plans}
 <a href="${esc(buyIn('USD', o.claim, product, plan))}">pay in dollars</a>.</p>
 <button id="pay" type="button">Pay ${price}${each ? ' a month' : ''}</button>
 <p class="muted after">${o.claim ? 'Clokrix turns Pro on by itself once you have paid. ' : ''}Sold by ${esc(o.seller)}; Razorpay
-takes the payment. <a href="/refunds">${each ? `The first month is refundable within ${REFUND_DAYS} days.` : `Refundable within ${REFUND_DAYS} days.`}</a>${
+takes the payment. <a href="/refunds">${each ? 'The first month is refundable' : 'Refundable'} within ${REFUND_DAYS} days${o.currency === 'INR' ? '' : ` (${REFUND_DAYS_EU} in the EU or the UK)`}.</a>${
       each ? ' <a href="/cancel">Cancel at any time.</a>' : ''
     }</p>
 <p class="muted">${other}</p>

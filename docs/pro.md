@@ -122,8 +122,8 @@ pay 10,000 rupees"; abroad, "$5.99 a month (Recommended)"; for a Mac, "₹299 an
   there, it takes the monthly key's place and the plan is cancelled; if the checkout cannot be
   reached just then, the app asks again every 10 minutes until it is. A lifetime key typed in
   by hand does not cancel a plan, and the card says so, since that key may be meant for another PC.
-- **Refunds:** the first month, asked for within 3 days (`REFUND_DAYS`, `licence/src/rules.ts`). A
-  month refunded ends its plan and turns its key off.
+- **Refunds:** the first month, asked for within 3 days, or 14 by a buyer in the EU or the UK
+  (`refundDays`, `licence/src/rules.ts`). A month refunded ends its plan and turns its key off.
 - **The dashboard** shows each monthly key's months paid, when it is charged next and whether it was
   cancelled. **Cancel** there cancels its plan too.
 - **An app before 3.4** takes a monthly key, and learns at its weekly check that it has ended.
@@ -415,10 +415,10 @@ The checkout also serves Clokrix's website, all naming Jainav Infotech Private L
 
 - `/`: what Clokrix is, Free and Pro, the price, the trial, Download and Buy Pro;
 - `/terms`, `/privacy`, `/refunds` (a full refund within 3 days, on request; the owner,
-  2026-12-22; 14 days for purchases before 23 December 2026), `/delivery` and `/contact` (the
-  contact variables above); the terms, refunds, privacy and contact pages name the company (its
-  CIN, registered office, email, phone and hours) and its Grievance Officer, who answers
-  complaints (The owner's dashboard: Complaints);
+  2026-12-22; 14 days in the EU and the UK, and for purchases before 23 December 2026),
+  `/delivery` and `/contact` (the contact variables above); the terms, refunds, privacy and contact
+  pages name the company (its CIN, registered office, email, phone and hours) and its Grievance
+  Officer, who answers complaints (The owner's dashboard: Complaints);
 - `/buy`: the payment page, with the same links at its foot.
 
 With `CLOKRIX_SITE_HOST` set, these pages are served only there: asked for on the workers.dev
