@@ -742,15 +742,30 @@ pub fn main() {
     }
 }
 
+/// Named for CI, whose Windows job prints what the tests called `screen::` find.
 #[cfg(test)]
-mod tests {
+mod screen {
+    use std::process::{Command, Stdio};
+
     use super::*;
     use crate::live::dll::Library;
     use crate::screen::encode::{mf, Mf};
     use windows::core::{HRESULT, HSTRING, PCWSTR};
+    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::Graphics::Gdi::{
+        CreateSolidBrush, DeleteObject, FillRect, GdiFlush, GetDC, ReleaseDC,
+    };
     use windows::Win32::Media::MediaFoundation::{
         IMFSourceReader, MFSTARTUP_LITE, MF_MT_FRAME_SIZE, MF_SOURCE_READERF_ENDOFSTREAM,
         MF_VERSION,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        VIRTUAL_KEY, VK_F8, VK_MENU,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, SetForegroundWindow,
+        PM_REMOVE, WINDOW_STYLE, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
     };
 
     /// What Windows' own reader finds in a clip: its size, its pictures and its sound's packets,
@@ -861,7 +876,7 @@ mod tests {
         assert!((said - secs).abs() < 0.1, "{said} and {secs}");
         let (size, seen, heard, last) = read_back(&path);
         eprintln!(
-            "clips: {} bytes, {said} s; Windows read {seen} pictures of {}x{}, the last at {} ms, \
+            "screen: clips: {} bytes, {said} s; Windows read {seen} pictures of {}x{}, the last at {} ms, \
              and {heard} packets of sound",
             clips[0].bytes,
             size.0,
@@ -875,7 +890,7 @@ mod tests {
             "{last}"
         );
         eprintln!(
-            "clips: thumbnail {:?} bytes",
+            "screen: clips: thumbnail {:?} bytes",
             super::super::win::thumb(&path).map(|t| t.len())
         );
     }
@@ -885,7 +900,7 @@ mod tests {
     #[test]
     fn films_the_first_display_where_there_is_one() {
         let Some(m) = monitors().into_iter().next() else {
-            eprintln!("clips: no display");
+            eprintln!("screen: clips: no display");
             return;
         };
         let r = Rect {
@@ -919,7 +934,7 @@ mod tests {
                 Err(e) => {
                     let e = e.to_string();
                     if e != why {
-                        eprintln!("clips: {e}");
+                        eprintln!("screen: clips: {e}");
                         why = e;
                     }
                     rec.way = None;
@@ -931,7 +946,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(15));
         }
         eprintln!(
-            "clips: filmed {good} pictures, {:?}, {} bytes kept, sound {}",
+            "screen: clips: filmed {good} pictures, {:?}, {} bytes kept, sound {}",
             rec.recording(),
             rec.ring.bytes(),
             if rec.ears.is_some() { "open" } else { "none" }
@@ -939,6 +954,198 @@ mod tests {
         if good == 60 {
             assert!(rec.ring.bytes() > 0, "filmed, and nothing came out");
         }
+    }
+
+    /// The recorder's own process, for the test below: this test's program started again with this
+    /// test alone. Its input is the app's end of the line.
+    #[test]
+    #[ignore = "the recorder itself, started by the test below"]
+    fn the_recorder_itself() {
+        main();
+    }
+
+    /// A key pressed and let go, as from a keyboard.
+    fn press(keys: &[VIRTUAL_KEY]) {
+        let key = |k: &VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: *k,
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
+        };
+        let down = keys.iter().map(|k| key(k, KEYBD_EVENT_FLAGS(0)));
+        let up = keys.iter().rev().map(|k| key(k, KEYEVENTF_KEYUP));
+        let all: Vec<INPUT> = down.chain(up).collect();
+        // SAFETY: a plain call with whole events.
+        unsafe { SendInput(&all, std::mem::size_of::<INPUT>() as i32) };
+    }
+
+    /// A window of this program's that changes colour, as a game would, until `stop` hears of it.
+    fn window(stop: Receiver<()>) -> Option<()> {
+        // SAFETY: a window of a system class, used and destroyed on this thread.
+        unsafe {
+            let hwnd: HWND = CreateWindowExW(
+                WS_EX_TOPMOST,
+                w!("STATIC"),
+                w!("A constructed game"),
+                WINDOW_STYLE(WS_POPUP.0 | WS_VISIBLE.0),
+                100,
+                80,
+                1280,
+                720,
+                None,
+                None,
+                None,
+                None,
+            )
+            .ok()?;
+            // Windows lets the program that had the last key press come to the front.
+            press(&[VK_MENU]);
+            let _ = SetForegroundWindow(hwnd);
+            let mut n = 0u32;
+            while matches!(stop.try_recv(), Err(TryRecvError::Empty)) {
+                let mut m = MSG::default();
+                while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&m);
+                }
+                let dc = GetDC(Some(hwnd));
+                let brush = CreateSolidBrush(COLORREF(0x0040_2000 + (n * 3) % 200));
+                let r = RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1280,
+                    bottom: 720,
+                };
+                FillRect(dc, &r, brush);
+                let _ = GdiFlush();
+                let _ = DeleteObject(brush.into());
+                ReleaseDC(Some(hwnd), dc);
+                n += 1;
+                std::thread::sleep(Duration::from_millis(16));
+            }
+            let _ = DestroyWindow(hwnd);
+        }
+        Some(())
+    }
+
+    /// The whole of it, as the app does it: the recorder started as a process for a window in
+    /// front, the shortcut pressed, the app's own order, the window gone, and the end.
+    #[test]
+    fn a_window_in_front_is_recorded_from_the_key_to_the_file() {
+        let (close, closed) = mpsc::channel();
+        let game = std::thread::spawn(move || window(closed));
+        let me = std::process::id();
+        let until = Instant::now() + Duration::from_secs(5);
+        while front(me).is_none() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let Some(f) = front(me) else {
+            eprintln!("screen: clips: no window comes to the front here");
+            let _ = close.send(());
+            let _ = game.join();
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let job = Job {
+            pid: me,
+            game: "A constructed game".into(),
+            folder: dir.path().join("Clokrix"),
+            settings: Settings {
+                on: true,
+                secs: 15,
+                ..Settings::default()
+            },
+        };
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "clips::record::screen::the_recorder_itself"])
+            .args(["--ignored", "--nocapture"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        writeln!(input, "{}", serde_json::to_string(&job).unwrap()).unwrap();
+        let out = std::io::BufReader::new(child.stdout.take().unwrap());
+        let (tx, events) = mpsc::channel();
+        std::thread::spawn(move || {
+            // The test program's own lines are not events.
+            for l in std::io::BufRead::lines(out).map_while(Result::ok) {
+                if let Ok(e) = serde_json::from_str::<Event>(&l) {
+                    let _ = tx.send(e);
+                }
+            }
+        });
+        // The next event of a kind, telling of the ones before it.
+        let next = |what: &str, is: fn(&Event) -> bool| {
+            let until = Instant::now() + Duration::from_secs(20);
+            loop {
+                let left = until.saturating_duration_since(Instant::now());
+                match events.recv_timeout(left) {
+                    Ok(e) if is(&e) => return e,
+                    Ok(Event::Log { text, .. }) => eprintln!("screen: {text}"),
+                    Ok(e) => eprintln!("screen: clips: {e:?}, waiting for {what}"),
+                    Err(e) => panic!("no {what}: {e}"),
+                }
+            }
+        };
+        let began = next("recording", |e| matches!(e, Event::Recording { .. }));
+        eprintln!("screen: clips: {began:?} of {f:?}");
+        std::thread::sleep(Duration::from_secs(4));
+        press(&[VK_MENU, VK_F8]);
+        let mut files = Vec::new();
+        for how in ["the key", "the app"] {
+            if how == "the app" {
+                writeln!(input, "\"save\"").unwrap();
+            }
+            let Event::Saved { file, secs } = next("a clip", |e| {
+                matches!(e, Event::Saved { .. } | Event::NotSaved { .. })
+            }) else {
+                panic!("not saved with {how}");
+            };
+            let path = super::super::find(&job.folder, &file).expect("the clip it names");
+            let (size, seen, heard, last) = read_back(&path);
+            eprintln!(
+                "screen: clips: saved with {how}: {secs:.1} s of {}x{}, {seen} pictures, the last \
+                 at {} ms, {heard} packets of sound",
+                size.0,
+                size.1,
+                last / 10_000
+            );
+            assert_eq!(size, (1280, 720), "only the window");
+            assert!(secs > 2.0 && seen >= 20, "{seen} pictures in {secs} s");
+            files.push(file);
+        }
+        assert_ne!(files[0], files[1], "one clip never takes another's place");
+        // The game goes: nothing more is recorded, and what there is can still be saved.
+        close.send(()).unwrap();
+        assert_eq!(game.join().unwrap(), Some(()));
+        next("away", |e| matches!(e, Event::Away));
+        writeln!(input, "\"save\"").unwrap();
+        next("a clip", |e| matches!(e, Event::Saved { .. }));
+        // The app is gone: its end of the line closes, and the recorder ends by itself.
+        drop(input);
+        let until = Instant::now() + Duration::from_secs(10);
+        while matches!(child.try_wait(), Ok(None)) {
+            assert!(
+                Instant::now() < until,
+                "the recorder went on without the app"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let left: Vec<_> = std::fs::read_dir(&job.folder)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(
+            left.len(),
+            3,
+            "three clips and nothing half written: {left:?}"
+        );
     }
 
     #[test]
