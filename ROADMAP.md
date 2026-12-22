@@ -8071,13 +8071,19 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
     duplicate a display once, which ambient lighting and the phone's view already may; and a
     driver's encoder that fails cannot take the app with it.
   - On the graphics card all the way: Desktop Duplication, the card's video processor and its own
-    H.264 encoder through Media Foundation. Without one, the processor: 720p at 30.
+    H.264 encoder through Media Foundation. A card that brings no encoder still makes the picture
+    small and the processor encodes it, at 720p and 30; with no such card, the processor does it
+    all (20 to 30 ms a picture for that part, measured, so slower than 30 beside a game).
   - Only the game's window, only while it is in front. The clips' clock stands still while it is
     not, so a clip has no hole.
   - The MP4 file is written by Clokrix (`clips/mp4.rs`), with no new library.
 - [x] **Saved clips** in Gaming: watched, copied for a chat, shown in their folder, deleted to the
       Recycle Bin.
-- [ ] **CI** on the pushed branch.
+- [x] **Tried on GitHub's Windows** (run 51043685095, de9d6b2, every job green on Windows and the
+      Mac): the recorder started as the app starts it, on a real window in front; Alt+F8 pressed, a
+      clip saved of that window alone, Windows' own reader opening it, the recording at rest once
+      the window went, and the recorder ending with the app. With the processor: no card there.
+- [ ] **CI** with the card making the picture small for the processor.
 - [ ] **The owner, on the PC with a game:** `docs/field-check-3.6.md`. The graphics card's way has
       never run: GitHub's machines have no such card.
 - [ ] **Release 3.6**, on the owner's go.

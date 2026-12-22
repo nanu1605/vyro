@@ -1,8 +1,9 @@
 //! A game recorded without leaving the graphics card (3.6): Desktop Duplication's picture, the
 //! card's video processor cutting the game's window out of it at the clip's size, and the card's
 //! own H.264 encoder (NVIDIA, AMD and Intel each bring one to Media Foundation). The processor
-//! only passes them on, so the game keeps its frame rate. Where any part is missing, the
-//! recorder ([`super::record`]) goes on with the processor instead.
+//! only passes them on, so the game keeps its frame rate. Where the card brings no encoder, it
+//! still makes the picture small and the processor encodes it ([`Halves`]); where it cannot do
+//! that either, the recorder ([`super::record`]) goes on with the processor alone.
 
 use std::mem::ManuallyDrop;
 
@@ -15,8 +16,9 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11VideoProcessorEnumerator, ID3D11VideoProcessorInputView, ID3D11VideoProcessorOutputView,
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BIND_VIDEO_ENCODER,
     D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-    D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING,
-    D3D11_VIDEO_COLOR, D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE, D3D11_VIDEO_PROCESSOR_CONTENT_DESC,
+    D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11_VIDEO_COLOR,
+    D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE, D3D11_VIDEO_PROCESSOR_CONTENT_DESC,
     D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC,
     D3D11_VIDEO_PROCESSOR_STREAM, D3D11_VIDEO_USAGE_OPTIMAL_SPEED, D3D11_VPIV_DIMENSION_TEXTURE2D,
     D3D11_VPOV_DIMENSION_TEXTURE2D,
@@ -54,7 +56,7 @@ use windows::Win32::System::Variant::VARIANT;
 use crate::screen::capture::{
     describe, duplicating, gdi_sees, other, outputs, read, readable, Monitor,
 };
-use crate::screen::encode::{self, err, mf, output, pack, tune, Encoded, Out};
+use crate::screen::encode::{self, err, mf, output, pack, tune, Encoded, Encoder, Out};
 use crate::screen::frames;
 use crate::screen::hdr::{self, Hdr};
 use crate::screen::producer::CaptureError;
@@ -432,7 +434,7 @@ impl Mill {
 
 /// The graphics card's H.264 encoder. It works on its own time: it says when it wants a picture
 /// and when it has one ready.
-struct Press {
+pub struct Press {
     mft: IMFTransform,
     says: IMFMediaEventGenerator,
     codec: Option<ICodecAPI>,
@@ -762,19 +764,100 @@ struct Slot {
 /// Pictures at once on their way: an encoder that falls this far behind misses some.
 const SLOTS: usize = 12;
 
-/// The whole way on the card, from the display to H.264.
+/// The card's part where it brings no encoder: the picture cut and made small on the card, then
+/// brought into memory for Windows' own encoder. Doing the first part on the processor takes most
+/// of a picture's time at 30 a second (20 to 30 ms from a 1080p to a 4K display, measured).
+pub struct Halves {
+    encoder: Encoder,
+    /// Two pictures on their way into memory: one is read while the card still fills the other,
+    /// so that nothing waits for a card the game keeps busy.
+    reads: [ID3D11Texture2D; 2],
+    turn: usize,
+    /// The one filled last time: its time, and whether it is to be a keyframe.
+    ready: Option<(i64, bool)>,
+}
+
+/// What makes H.264 of the pictures.
+pub enum Maker {
+    Card(Press),
+    Halves(Box<Halves>),
+}
+
+impl Maker {
+    /// The graphics card's own encoder.
+    pub fn card(eye: &Eye, size: (u32, u32), fps: u32, bitrate: u32) -> Result<Self, String> {
+        Press::open(&eye.device, eye.vendor, size, fps, bitrate).map(Self::Card)
+    }
+
+    /// The processor, for pictures the card makes small.
+    pub fn halves(eye: &Eye, size: (u32, u32), fps: u32, bitrate: u32) -> Result<Self, String> {
+        let d = D3D11_TEXTURE2D_DESC {
+            Width: size.0,
+            Height: size.1,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_NV12,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_STAGING,
+            BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+            MiscFlags: 0,
+        };
+        let read = || {
+            let mut t = None;
+            // SAFETY: valid descriptor and out pointer.
+            unsafe { eye.device.CreateTexture2D(&d, None, Some(&mut t)) }
+                .map_err(|e| err("reading from the card", &e))?;
+            t.ok_or_else(|| String::from("reading from the card: no texture"))
+        };
+        Ok(Self::Halves(Box::new(Halves {
+            encoder: Encoder::new(size.0, size.1, fps, bitrate)?,
+            reads: [read()?, read()?],
+            turn: 0,
+            ready: None,
+        })))
+    }
+}
+
+/// The NV12 picture of `(w, h)` in a texture made for reading, its rows packed.
+fn nv12(
+    ctx: &ID3D11DeviceContext,
+    tex: &ID3D11Texture2D,
+    (w, h): (u32, u32),
+) -> Result<Vec<u8>, String> {
+    let (w, h) = (w as usize, h as usize);
+    let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+    let mut out = Vec::with_capacity(w * h * 3 / 2);
+    // SAFETY: a live staging texture of this size. Its brightness comes as `h` rows, its colour as
+    // half as many right after them, each `RowPitch` apart; they are read while mapped.
+    unsafe {
+        ctx.Map(tex, 0, D3D11_MAP_READ, 0, Some(&mut m))
+            .map_err(|e| err("reading from the card", &e))?;
+        for y in 0..h * 3 / 2 {
+            let row = m.pData.cast::<u8>().add(y * m.RowPitch as usize);
+            out.extend_from_slice(std::slice::from_raw_parts(row, w));
+        }
+        ctx.Unmap(tex, 0);
+    }
+    Ok(out)
+}
+
+/// The way through the card, from the display to H.264.
 pub struct Gpu {
     pub eye: Eye,
     mill: Option<Mill>,
-    press: Press,
+    maker: Maker,
     slots: Vec<Slot>,
     size: (u32, u32),
     fps: u32,
 }
 
 impl Gpu {
-    pub fn open(eye: Eye, size: (u32, u32), fps: u32, bitrate: u32) -> Result<Self, String> {
-        let press = Press::open(&eye.device, eye.vendor, size, fps, bitrate)?;
+    /// `maker` was opened for this display, size and rate.
+    pub fn open(eye: Eye, maker: Maker, size: (u32, u32), fps: u32) -> Result<Self, String> {
         let bind = D3D11_BIND_RENDER_TARGET.0 as u32;
         let slot = || {
             texture(
@@ -791,19 +874,28 @@ impl Gpu {
             })
             .map_err(|e| e.to_string())
         };
-        let slots = (0..SLOTS).map(|_| slot()).collect::<Result<_, _>>()?;
+        // Copied out at once, one is enough.
+        let n = match maker {
+            Maker::Card(_) => SLOTS,
+            Maker::Halves(_) => 1,
+        };
+        let slots = (0..n).map(|_| slot()).collect::<Result<_, _>>()?;
         Ok(Self {
             eye,
             mill: None,
-            press,
+            maker,
             slots,
             size,
             fps,
         })
     }
 
-    pub fn encoder(&self) -> &str {
-        &self.press.name
+    /// The card's encoder, by its name; `None` where the processor encodes.
+    pub fn encoder(&self) -> Option<&str> {
+        match &self.maker {
+            Maker::Card(p) => Some(&p.name),
+            Maker::Halves(_) => None,
+        }
     }
 
     /// Hears the encoder and gives it the display's picture now, cut as `cut` says, as the one at
@@ -815,20 +907,52 @@ impl Gpu {
         key: bool,
         out: &mut Vec<Encoded>,
     ) -> Result<bool, String> {
-        let had = out.len();
-        self.press.hear(out)?;
-        // What came out is no longer read; neither is anything given before it.
-        if let Some(done) = out[had..].iter().map(|e| e.time_100ns).max() {
-            for s in &mut self.slots {
-                s.busy = s.busy.filter(|t| *t > done);
+        match &mut self.maker {
+            Maker::Card(p) => {
+                let had = out.len();
+                p.hear(out)?;
+                // What came out is no longer read; neither is anything given before it.
+                if let Some(done) = out[had..].iter().map(|e| e.time_100ns).max() {
+                    for s in &mut self.slots {
+                        s.busy = s.busy.filter(|t| *t > done);
+                    }
+                }
+                if p.wants == 0 {
+                    return Ok(false);
+                }
+            }
+            Maker::Halves(h) => {
+                if let Some((at, key)) = h.ready.take() {
+                    let picture = nv12(&self.eye.ctx, &h.reads[1 - h.turn], self.size)?;
+                    out.extend(h.encoder.encode(&picture, at, key)?);
+                }
             }
         }
-        let Some(picture) = self.eye.picture.clone().filter(|_| self.press.wants > 0) else {
+        let Some(picture) = self.eye.picture.clone() else {
             return Ok(false);
         };
         let Some(i) = self.slots.iter().position(|s| s.busy.is_none()) else {
             return Ok(false);
         };
+        self.prepare(&picture, cut, i)?;
+        let slot = &mut self.slots[i];
+        match &mut self.maker {
+            Maker::Card(p) => {
+                p.give(&slot.tex, at, key)?;
+                slot.busy = Some(at);
+            }
+            Maker::Halves(h) => {
+                // SAFETY: live textures of one size and format.
+                unsafe { self.eye.ctx.CopyResource(&h.reads[h.turn], &slot.tex) };
+                h.turn = 1 - h.turn;
+                h.ready = Some((at, key));
+            }
+        }
+        Ok(true)
+    }
+
+    /// The picture, cut and made small, in slot `i`.
+    fn prepare(&mut self, picture: &ID3D11Texture2D, cut: Cut, i: usize) -> Result<(), String> {
         if self.mill.as_ref().is_none_or(|m| m.from != self.eye.size) {
             for s in &mut self.slots {
                 s.view = None;
@@ -851,10 +975,8 @@ impl Gpu {
             Some(v) => v,
             None => mill.target(&slot.tex)?,
         };
-        mill.grind(&picture, cut, &view)?;
+        mill.grind(picture, cut, &view)?;
         slot.view = Some(view);
-        self.press.give(&slot.tex, at, key)?;
-        slot.busy = Some(at);
-        Ok(true)
+        Ok(())
     }
 }

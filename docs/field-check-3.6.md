@@ -11,7 +11,8 @@ tests cover the processor's way, the file (Windows' own reader opens it) and the
 2. **Play a game.** Switch to Clokrix for a moment (Alt+Tab): the card says the game is not in
    front. In the log (Settings → General → Diagnostics' report has it), a line beginning `clips:`
    names your card's encoder, such as `clips: 1920x1080 at 60 with NVIDIA H.264 Encoder MFT`. If it
-   says `with the processor` instead, the line before says why: send me that line.
+   says `with the processor` instead (with or without `after the graphics card`), the lines before
+   say why: send me those lines.
 3. **Press Alt+F8 in the game.** Windows' own sound tells you it worked. In Gaming, the clip shows
    with its picture, its length and its size.
 4. **Watch it:** the picture is smooth and sharp, the colours are the game's, and the sound is in

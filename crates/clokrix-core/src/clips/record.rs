@@ -34,7 +34,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_HOTKEY,
 };
 
-use super::gpu::{Cut, Eye, Gpu};
+use super::gpu::{Cut, Eye, Gpu, Maker};
 use super::ring::{Clock, Picture, Ring, Sound, SECOND};
 use super::sound::{aac, Ears};
 use super::{boxed, crop, mp4, new_path, place, shortcut, Event, Job, Order, Settings, Shortcut};
@@ -46,7 +46,7 @@ use crate::screen::producer::CaptureError;
 
 /// A keyframe this often: a clip begins at one.
 const KEY_EVERY: i64 = 2 * SECOND;
-/// The processor's own encoder is held to this, whatever was chosen.
+/// The processor's encoder is held to this, whatever was chosen.
 const CPU_HEIGHT: u32 = 720;
 const CPU_FPS: u32 = 30;
 /// A graphics card's encoder that gives nothing for this long has stopped.
@@ -159,7 +159,28 @@ impl log::Log for Tell {
     fn flush(&self) {}
 }
 
-/// A way to film: on the graphics card, or with the processor.
+/// How far the graphics card is used: each next one asks less of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Means {
+    /// It does everything.
+    Card,
+    /// It makes the picture small, and the processor encodes it.
+    Halves,
+    /// Nothing.
+    Cpu,
+}
+
+impl Means {
+    fn less(self) -> Option<Self> {
+        match self {
+            Self::Card => Some(Self::Halves),
+            Self::Halves => Some(Self::Cpu),
+            Self::Cpu => None,
+        }
+    }
+}
+
+/// A way to film: through the graphics card, or with the processor alone.
 enum Way {
     Card(Box<Gpu>),
     Cpu(Box<Cpu>),
@@ -316,8 +337,8 @@ struct Recorder {
     display: String,
     size: (u32, u32),
     fps: u32,
-    /// The graphics card's way did not work for this game.
-    no_card: bool,
+    /// What it films this game with: what did not work is not tried again.
+    means: Means,
     /// When the last keyframe was asked for, and when a picture last came out.
     keyed: Option<i64>,
     came: i64,
@@ -354,7 +375,7 @@ impl Recorder {
             display: String::new(),
             size: (0, 0),
             fps: s.fps,
-            no_card: false,
+            means: Means::Card,
             keyed: None,
             came: 0,
             look_at: Some(0),
@@ -378,7 +399,7 @@ impl Recorder {
             height: self.size.1,
             fps: self.fps,
             encoder: match &self.way {
-                Some(Way::Card(g)) => Some(g.encoder().to_owned()),
+                Some(Way::Card(g)) => g.encoder().map(str::to_owned),
                 _ => None,
             },
         }
@@ -422,9 +443,9 @@ impl Recorder {
                 Err(CaptureError::Other(why)) => {
                     self.clock.hold(t);
                     self.way = None;
-                    if !self.no_card {
-                        log::warn!("clips: {why}; the processor takes over");
-                        self.no_card = true;
+                    if let Some(less) = self.means.less() {
+                        log::warn!("clips: {why}; the processor takes over ({less:?})");
+                        self.means = less;
                         continue;
                     }
                     failed += 1;
@@ -474,7 +495,19 @@ impl Recorder {
         self.keyed = None;
         (self.look_at, self.blind) = (Some(0), 0);
         let lost = |what: &str| CaptureError::Other(what.to_owned());
-        if !self.no_card {
+        // What the processor encodes is held to what it manages beside a game.
+        let light = self.means != Means::Card;
+        let height = if light {
+            self.settings.height.min(CPU_HEIGHT)
+        } else {
+            self.settings.height
+        };
+        self.fps = if light {
+            self.settings.fps.min(CPU_FPS)
+        } else {
+            self.settings.fps
+        };
+        if self.means != Means::Cpu {
             let mut eye = Eye::open(&front.name)?;
             // The first picture is there at once, or as soon as the game draws.
             for _ in 0..50 {
@@ -484,10 +517,12 @@ impl Recorder {
                 std::thread::sleep(Duration::from_millis(10));
             }
             let cut = front.cut(eye.size, (2, 2)).ok_or(CaptureError::Lost)?;
-            self.fps = self.settings.fps;
-            self.size = clip_size((cut.from.2, cut.from.3), self.settings.height);
+            self.size = clip_size((cut.from.2, cut.from.3), height);
             let bitrate = Settings::bitrate(self.size.0, self.size.1, self.fps);
-            let g = Gpu::open(eye, self.size, self.fps, bitrate).map_err(CaptureError::Other)?;
+            let make = if light { Maker::halves } else { Maker::card };
+            let g = make(&eye, self.size, self.fps, bitrate)
+                .and_then(|maker| Gpu::open(eye, maker, self.size, self.fps))
+                .map_err(CaptureError::Other)?;
             self.way = Some(Way::Card(Box::new(g)));
         } else {
             let m = monitors()
@@ -496,8 +531,6 @@ impl Recorder {
                 .ok_or_else(|| lost("no such display"))?;
             let whole = (m.rect.width as u32, m.rect.height as u32);
             let cut = front.cut(whole, (2, 2)).ok_or(CaptureError::Lost)?;
-            self.fps = self.settings.fps.min(CPU_FPS);
-            let height = self.settings.height.min(CPU_HEIGHT);
             self.size = clip_size((cut.from.2, cut.from.3), height);
             let bitrate = Settings::bitrate(self.size.0, self.size.1, self.fps);
             self.way = Some(Way::Cpu(Box::new(Cpu {
@@ -513,7 +546,11 @@ impl Recorder {
                 self.size.0,
                 self.size.1,
                 self.fps,
-                encoder.as_deref().unwrap_or("the processor")
+                match (&encoder, self.means) {
+                    (Some(name), _) => name,
+                    (None, Means::Cpu) => "the processor",
+                    (None, _) => "the processor, after the graphics card",
+                }
             );
         }
         Ok(())
@@ -938,7 +975,7 @@ mod screen {
                         why = e;
                     }
                     rec.way = None;
-                    rec.no_card = true;
+                    rec.means = rec.means.less().unwrap_or(Means::Cpu);
                     std::thread::sleep(Duration::from_millis(200));
                 }
             }
