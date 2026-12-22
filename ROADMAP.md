@@ -8083,7 +8083,10 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       Mac): the recorder started as the app starts it, on a real window in front; Alt+F8 pressed, a
       clip saved of that window alone, Windows' own reader opening it, the recording at rest once
       the window went, and the recorder ending with the app. With the processor: no card there.
-- [ ] **CI** with the card making the picture small for the processor.
+- [x] **CI** with the card making the picture small for the processor (run 51048842251, e0545ba):
+      Linux, Windows, the accessibility sweep and the Mac. The Mac job was first cancelled before
+      any step ran, having found no machine; its one re-run passed. This is the commit a release of
+      3.6 is made from, once the field check has shown the graphics card's way.
 - [ ] **The owner, on the PC with a game:** `docs/field-check-3.6.md`. The graphics card's way has
       never run: GitHub's machines have no such card.
 - [ ] **Release 3.6**, on the owner's go.
