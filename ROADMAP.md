@@ -7988,7 +7988,8 @@ in the checkout and the app. Then the game library and the sensor screen, then g
       the bundle budget, and every part of the accessibility sweep with new checks for the Bloatware
       view, a game's tuning and the slowdowns. What Windows itself does with each change is for the
       field check.
-- [ ] **CI** on the pushed branch.
+- [x] **CI** (run 51006027545, ee4055f): Linux, Windows, the accessibility sweep and the Mac. The
+      Mac's job first waited 15 minutes without being given a machine, and passed when run again.
 - [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
 - [ ] **Release 3.3**, on the owner's go.
 
