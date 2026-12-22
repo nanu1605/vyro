@@ -12,7 +12,9 @@ use crate::lock;
 use crate::provider::{BoxError, Provider};
 use crate::registry::Registry;
 use crate::snapshot::SensorSnapshot;
-use crate::usage::process::{footprint, parse_process_list, top_processes, ProcessTracker};
+use crate::usage::process::{
+    footprint, parse_process_list, top_processes, ProcessTracker, RawProcess,
+};
 
 /// How many processes each ranking (CPU, RAM, GPU) contributes to the snapshot.
 const TOP_N: usize = 25;
@@ -80,15 +82,17 @@ pub fn running(image: &str) -> bool {
 /// The image name of every process now ("OpenRGB.exe"), for any user: empty if the list cannot
 /// be read.
 pub fn names() -> Vec<String> {
+    all().into_iter().map(|p| p.name).collect()
+}
+
+/// Every process now, for any user: empty if the list cannot be read.
+pub fn all() -> Vec<RawProcess> {
     let mut buf = vec![0u64; 64 * 1024];
     let Ok(bytes) = query(&mut buf) else {
         return Vec::new();
     };
     let base = bytes.as_ptr() as usize;
     parse_process_list(bytes, base)
-        .into_iter()
-        .map(|p| p.name)
-        .collect()
 }
 
 impl Provider for ProcessProvider {

@@ -10,6 +10,7 @@
 
 mod accent;
 mod bench;
+mod bloat;
 mod changes;
 mod commands;
 mod controls;
@@ -33,6 +34,7 @@ mod share;
 mod smoke;
 mod snap;
 mod tray;
+mod tune;
 mod updates;
 mod voice;
 mod whats_new;
@@ -103,6 +105,7 @@ fn main() {
             app.manage(tray::SettingsStore::load(app.handle()));
             app.manage(dashboard::DashboardStore::load(app.handle()));
             app.manage(controls::Controls::load(app.handle()));
+            app.manage(tune::Tunes::load(app.handle()));
             report::start(app.handle());
             app.manage(remote::Remote::load(app.handle()));
             app.manage(widgets::WidgetStore::load(app.handle()));
@@ -144,6 +147,14 @@ fn main() {
         .on_page_load(smoke::on_page_load)
         .invoke_handler(tauri::generate_handler![
             commands::get_latest,
+            tune::game_tuning,
+            tune::tune_game,
+            tune::untune_game,
+            tune::set_game_goal,
+            tune::low_games,
+            bloat::bloatware,
+            bloat::stop_bloatware,
+            bloat::remove_bloatware,
             controls::read_setting,
             controls::apply_setting,
             controls::undo_change,

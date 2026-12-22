@@ -2,6 +2,7 @@
   // Restarts and updates (3.0, Health): why the PC restarted (the event log's own records, in
   // plain words), what woke it, whether Windows Update waits for a restart, and how old the
   // graphics driver is, with its maker's driver page.
+  import { driverAge, driverPage, OLD_DRIVER } from '../../slowdowns';
   import { onMount } from 'svelte';
   import { restarts, updateRestart, openWindowsSettings } from '../../controls';
   import { getHardwareId, getSystemInfo } from '../../ipc';
@@ -52,18 +53,6 @@
         return 'Windows recorded nothing more about it.';
     }
   }
-  /** Months since a driver date ("2026-09-14" or "9/14/2026"). */
-  function age(date: string | null): number | null {
-    if (!date) return null;
-    const t = Date.parse(date);
-    if (Number.isNaN(t)) return null;
-    return Math.max(0, Math.floor((Date.now() - t) / (30.44 * 86_400_000)));
-  }
-  const DRIVER_PAGE: Record<string, string> = {
-    nvidia: 'https://www.nvidia.com/en-us/drivers/',
-    amd: 'https://www.amd.com/en/support/download/drivers.html',
-    intel: 'https://www.intel.com/content/www/us/en/download-center/home.html',
-  };
 </script>
 
 <section class="restarts" aria-labelledby="restarts-title">
@@ -109,14 +98,14 @@
     <h3 class="group-title">Graphics driver</h3>
     <ul class="list">
       {#each gpus as g (g.name)}
-        {@const months = age(g.driverDate)}
-        {@const page = DRIVER_PAGE[(g.vendor ?? '').toLowerCase().split(' ')[0] ?? '']}
+        {@const months = driverAge(g.driverDate)}
+        {@const page = driverPage(g)}
         <li>
           <b>{g.name}</b>
           <span>
-            {g.vendorDriverVersion ?? g.driverVersion ?? 'Version unknown'}{#if g.driverDate}, from {g.driverDate}{/if}{#if months != null && months >= 6} · {months} months old: a newer one may fix crashes and add speed{/if}
+            {g.vendorDriverVersion ?? g.driverVersion ?? 'Version unknown'}{#if g.driverDate}, from {g.driverDate}{/if}{#if months != null && months >= OLD_DRIVER} · {months} months old: a newer one may fix crashes and add speed{/if}
           </span>
-          {#if page}<a href={page} target="_blank" rel="noreferrer">The maker's drivers</a>{/if}
+          {#if page}<a href={page.href} target="_blank" rel="noreferrer">The maker's drivers</a>{/if}
         </li>
       {/each}
     </ul>

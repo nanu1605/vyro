@@ -400,6 +400,20 @@ pub fn mac_modes(modes: &[clokrix_mac::displays::Mode]) -> Vec<DisplayMode> {
         .collect()
 }
 
+/// When Windows starts a service (3.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ServiceStart {
+    Automatic,
+    /// A little after Windows has started.
+    Delayed,
+    /// When something asks for it.
+    Manual,
+    /// Never.
+    Disabled,
+}
+
 /// One Windows setting, and the value to give it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -514,13 +528,20 @@ pub enum Setting {
     DefaultSound {
         device: String,
     },
+    /// A Windows service that `bloat::catalogue` lists (3.3), by the name Windows runs it under:
+    /// when it starts, and whether it runs now.
+    Service {
+        name: String,
+        start: ServiceStart,
+        running: bool,
+    },
 }
 
 impl Setting {
     /// Changes Windows takes only from an administrator: done by the service.
     pub fn needs_admin(&self) -> bool {
         match self {
-            Setting::GpuScheduling { .. } | Setting::Dns { .. } => true,
+            Setting::GpuScheduling { .. } | Setting::Dns { .. } | Setting::Service { .. } => true,
             // Entries for every user live in the machine's own keys.
             Setting::StartupApp { id, .. } => startup_for_all(id),
             _ => false,
@@ -561,6 +582,7 @@ impl Setting {
                 let dir = device.split(':').next().unwrap_or("");
                 format!("defaultSound:{dir}")
             }
+            Setting::Service { name, .. } => format!("service:{}", name.to_lowercase()),
         }
     }
 
@@ -624,6 +646,14 @@ impl Setting {
             Setting::StartupApp { id, .. } if !startup::valid_id(id) => {
                 refuse("not a startup entry")
             }
+            Setting::Service { name, .. } if !crate::bloat::known_service(name) => {
+                refuse("not a service Clokrix changes")
+            }
+            Setting::Service {
+                start: ServiceStart::Disabled,
+                running: true,
+                ..
+            } => refuse("a service that is off does not run"),
             _ => Ok(()),
         }
     }
@@ -662,19 +692,29 @@ pub mod startup {
     //! Startup entries' ids and the value Task Manager writes to turn one on or off.
 
     /// Where an entry is listed: `hkcu-run`, `hklm-run`, `hklm-run32`, `user-folder`,
-    /// `common-folder`; then `:` and its name.
-    pub const PLACES: [&str; 5] = [
+    /// `common-folder`, or `package` for a Store app's own (3.3); then `:` and its name.
+    pub const PLACES: [&str; 6] = [
         "hkcu-run",
         "hklm-run",
         "hklm-run32",
         "user-folder",
         "common-folder",
+        "package",
     ];
+
+    /// A Store app's startup entry (3.3): its package's family name and the entry's own id.
+    pub fn package_task(name: &str) -> Option<(&str, &str)> {
+        name.split_once('!')
+            .filter(|(family, task)| family.contains('_') && !task.is_empty())
+    }
 
     /// `place:name`, the name non-empty and without path separators.
     pub fn valid_id(id: &str) -> bool {
         id.split_once(':').is_some_and(|(place, name)| {
-            PLACES.contains(&place) && !name.is_empty() && !name.contains(['\\', '/', '\0'])
+            PLACES.contains(&place)
+                && !name.is_empty()
+                && !name.contains(['\\', '/', '\0'])
+                && (place != "package" || package_task(name).is_some())
         })
     }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import Zap from '@lucide/svelte/icons/zap';
   import Card from './Card.svelte';
   import CardGrid, { type CardItem } from './CardGrid.svelte';
   import KV from './KV.svelte';
@@ -11,6 +12,7 @@
   import { fmt, fmtDate, fmtDuration, NA } from '../format';
   import { byGame, gameRows, newRule, pollLabel, ruleFor, withRule, type GameRow } from '../games';
   import { getGameSessions, keepProfile } from '../ipc';
+  import { lowGames } from '../tuning';
   import { fmtTemp, game as automation, prefs, profiles, savePrefs } from '../prefs.svelte';
   import type { Profile } from '../types';
   import type { BackendStatus, Bound, GameSession, SensorSnapshot } from '../types';
@@ -20,15 +22,25 @@
     backend: BackendStatus | null;
     active: boolean;
     onsettings?: () => void;
+    /** Opens another view (3.3: Displays, for a slow one). */
+    onselect?: (view: 'displays') => void;
   }
-  let { snap, backend, active, onsettings }: Props = $props();
+  let { snap, backend, active, onsettings, onselect }: Props = $props();
 
   const game = $derived(snap?.game ?? null);
   const live = $derived(game?.state === 'capturing');
 
   let sessions = $state.raw<GameSession[] | null>(null);
   let error = $state<string | null>(null);
+  /** The games under their FPS goal (3.3), by file name. */
+  let low = $state.raw<string[]>([]);
+  function loadLow(): void {
+    lowGames()
+      .then((l) => (low = l))
+      .catch(() => {});
+  }
   function load(): void {
+    loadLow();
     getGameSessions()
       .then((s) => {
         sessions = s;
@@ -120,8 +132,15 @@
     const span = hi - lo || 1;
     return values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * 64).toFixed(1)} ${(18 - ((v - lo) / span) * 16).toFixed(1)}`).join(' ');
   }
+  const lowNow = (row: GameRow): boolean => !row.rule.ignore && low.includes(row.exe);
   const nameOfProfile = (row: GameRow) =>
     row.rule.ignore ? 'Not a game' : row.rule.keep ? "Doesn't switch" : row.rule.profile ? `${nameOf(row.rule.profile)} profile` : null;
+
+  /** Opens the game being played, at its tuning. */
+  function tunePlaying(e: MouseEvent): void {
+    const row = games.find((g) => g.row.exe === playingExe?.toLowerCase())?.row;
+    if (row) opened = { row, from: middle(e) };
+  }
 
   function notAGame(exe: string): Promise<void> {
     const rule = ruleFor(prefs.games, exe) ?? newRule(exe, game?.app ?? exe);
@@ -268,6 +287,9 @@
               <p class="note">
                 {run.bound && live ? BOUND[run.bound].text : 'Shares of each frame the processor and graphics card spend working.'}
               </p>
+              {#if playingExe}
+                <button type="button" class="tune-now" onclick={tunePlaying}><Zap size={15} aria-hidden="true" /> Tune this game</button>
+              {/if}
             </Card>
           {:else if id === 'game-session'}
             <Card title="This session" id="game-session">
@@ -322,7 +344,7 @@
                 type="button"
                 class="game"
                 class:ignored={g.row.rule.ignore}
-                aria-label="{g.row.name}: {g.stats ? `${fmtDuration(g.stats.secs)} played, ${g.stats.sessions} sessions` : 'not played yet'}{playing ? ', playing now' : ''}. Its settings and sessions"
+                aria-label="{g.row.name}: {g.stats ? `${fmtDuration(g.stats.secs)} played, ${g.stats.sessions} sessions` : 'not played yet'}{playing ? ', playing now' : ''}{lowNow(g.row) ? ', under its FPS goal' : ''}. Its tuning, settings and sessions"
                 onclick={(e) => (opened = { row: g.row, from: middle(e) })}
               >
                 <span class="top">
@@ -340,13 +362,20 @@
                 {:else}
                   <span class="meta">Not played yet</span>
                 {/if}
-                {#if profile}<span class="tag">{profile}</span>{/if}
+                {#if profile || lowNow(g.row)}
+                  <span class="tags">
+                    {#if lowNow(g.row)}<span class="tag low">Low FPS</span>{/if}
+                    {#if profile}<span class="tag">{profile}</span>{/if}
+                  </span>
+                {/if}
               </button>
             </li>
           {/each}
         </ul>
       {/if}
     </Card>
+
+    {#await import('./gaming/SlowdownsCard.svelte') then { default: SlowdownsCard }}<SlowdownsCard {active} {onselect} />{/await}
 
     {#await import('./windows/WindowsGamingCard.svelte') then { default: WindowsGamingCard }}<WindowsGamingCard />{/await}
 
@@ -378,6 +407,7 @@
     from={opened.from}
     onreplay={replayFrom}
     onclosed={() => (opened = null)}
+    ontuned={loadLow}
   />
   {/await}
 {/if}
@@ -517,6 +547,7 @@
   }
   /* Your games (3.0): a card per game, its window a click away. */
   :global(#game-library),
+  :global(#game-slowdowns),
   :global(#game-windows),
   :global(#game-sessions) {
     margin-top: 1rem;
@@ -627,6 +658,21 @@
   .tag.live {
     border-color: color-mix(in srgb, var(--accent-gpu) 55%, transparent);
     color: var(--accent-gpu);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .tag.low {
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    color: var(--warn);
+  }
+  .tune-now {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.7rem;
   }
   .all {
     display: flex;

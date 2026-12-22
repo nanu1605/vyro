@@ -30,7 +30,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::engine::Engine;
 
 /// Windows Settings pages Clokrix may open, for what only Windows Settings changes.
-const SETTINGS_PAGES: [&str; 14] = [
+const SETTINGS_PAGES: [&str; 15] = [
     "ms-settings:powersleep",
     "ms-settings:batterysaver",
     "ms-settings:display",
@@ -43,6 +43,7 @@ const SETTINGS_PAGES: [&str; 14] = [
     "ms-availablenetworks:",
     "ms-settings:gaming-gamemode",
     "ms-settings:startupapps",
+    "ms-settings:appsfeatures",
     "ms-settings:storagesense",
     "ms-settings:windowsupdate",
 ];
@@ -118,7 +119,7 @@ impl Controls {
     }
 
     /// A game's full path: remembered, or found now (and then remembered).
-    fn game_path(&self, exe: &str) -> Option<String> {
+    pub fn game_path(&self, exe: &str) -> Option<String> {
         let key = exe.trim().to_lowercase();
         if let Some(p) = lock(&self.paths).get(&key) {
             return Some(p.clone());
@@ -147,7 +148,13 @@ impl Controls {
         }
     }
 
-    fn record(&self, what: String, key: Option<String>, undo: Option<Setting>, admin: bool) -> u64 {
+    pub fn record(
+        &self,
+        what: String,
+        key: Option<String>,
+        undo: Option<Setting>,
+        admin: bool,
+    ) -> u64 {
         let mut log = lock(&self.log);
         let id = log.record(unix_now(), what, key, undo, admin);
         self.save(&log);
@@ -160,7 +167,7 @@ fn failed(e: impl std::fmt::Display) -> ControlError {
 }
 
 /// Runs a blocking read or write off the main thread.
-async fn blocking<T: Send + 'static>(
+pub async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, ControlError> + Send + 'static,
 ) -> Result<T, ControlError> {
     tauri::async_runtime::spawn_blocking(f)
@@ -172,7 +179,7 @@ async fn blocking<T: Send + 'static>(
 use clokrix_core::control::win;
 
 #[cfg(windows)]
-fn read(s: &Setting) -> Result<Setting, ControlError> {
+pub fn read(s: &Setting) -> Result<Setting, ControlError> {
     win::read(s)
 }
 
@@ -180,12 +187,12 @@ fn read(s: &Setting) -> Result<Setting, ControlError> {
 use clokrix_core::control::mac;
 
 #[cfg(target_os = "macos")]
-fn read(s: &Setting) -> Result<Setting, ControlError> {
+pub fn read(s: &Setting) -> Result<Setting, ControlError> {
     mac::read(s)
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
-fn read(_: &Setting) -> Result<Setting, ControlError> {
+pub fn read(_: &Setting) -> Result<Setting, ControlError> {
     Err(ControlError::NotHere("Windows".into()))
 }
 
@@ -247,8 +254,17 @@ pub async fn apply_setting(
     setting: Setting,
     name: Option<String>,
 ) -> Result<Applied, ControlError> {
+    change_setting(Arc::clone(&engine.api), &controls, setting, name.as_deref()).await
+}
+
+/// Changes `setting`, reads it back and keeps the change: what every view's change goes through.
+pub async fn change_setting(
+    api: Arc<dyn EngineApi>,
+    controls: &Controls,
+    setting: Setting,
+    name: Option<&str>,
+) -> Result<Applied, ControlError> {
     setting.check()?;
-    let api = Arc::clone(&engine.api);
     let s = setting.clone();
     let (before, now) = blocking(move || {
         let before = read(&s).ok();
@@ -258,7 +274,7 @@ pub async fn apply_setting(
     .await?;
     let undo = before.filter(|b| *b != now);
     let change = controls.record(
-        describe(&now, name.as_deref()),
+        describe(&now, name),
         Some(setting.key()),
         undo,
         as_admin(&setting),

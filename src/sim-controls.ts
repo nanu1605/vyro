@@ -6,6 +6,8 @@
 
 import type {
   BatteryHealth,
+  Bloat,
+  BloatItem,
   CapacityPoint,
   Change,
   Cleanup,
@@ -22,10 +24,16 @@ import type {
   MacUpdate,
   Setting,
   SoundDevice,
+  TuneStep,
+  TuneStepId,
+  TuneTip,
   WifiNetwork,
   WindowsGaming,
 } from './types';
 import type { ChangeList, GameGraphics } from './controls';
+import type { BloatDone } from './bloat';
+import { SAMPLE_SESSIONS } from './sim-game';
+import type { TunedView, TuneView } from './tuning';
 import { isMac } from './platform';
 
 function laptop(): boolean {
@@ -293,6 +301,8 @@ function key(s: Setting): string {
       return `launchAgent:${s.label}`;
     case 'defaultSound':
       return `defaultSound:${s.device.split(':')[0]}`;
+    case 'service':
+      return `service:${s.name.toLowerCase()}`;
     default:
       return s.kind;
   }
@@ -360,6 +370,10 @@ function read(s: Setting): Setting {
     case 'defaultSound': {
       const output = !s.device.startsWith('in:');
       return { ...s, device: st.sound.find((d) => d.output === output && d.default)!.id };
+    }
+    case 'service': {
+      const v = extras.flatMap((i) => i.services).find((x) => x.name === s.name);
+      return { ...s, start: v?.start ?? 'disabled', running: v?.running ?? false };
     }
   }
 }
@@ -451,7 +465,138 @@ function write(s: Setting): void {
       st.sound = st.sound.map((d) => (d.output === output ? { ...d, default: d.id === s.device } : d));
       break;
     }
+    case 'service':
+      for (const i of extras) i.services = i.services.map((v) => (v.name === s.name ? { ...v, start: s.start, running: s.running } : v));
+      break;
   }
+}
+
+/** The preview's tuning (3.3), by the app's rules (`clokrix_core::gaming::tune`) where the page
+ * shows them; each game's settings are constructed. Cyberpunk is played for 144 FPS and runs
+ * under it; Hades II has been tuned. */
+const goals = new Map<string, number>([['cyberpunk2077.exe', 144], ['cs2.exe', 240]]);
+const tuned = new Map<string, TunedView>([
+  ['hades2.exe', { at: now() - 1_450_000, before: { avg: 82.4, low1: 51, sessions: 3 }, after: null, did: ['Give the game Windows\u2019 fastest graphics settings: High performance graphics card', 'Turn on Game Mode: Windows puts the game first and holds back updates while it runs'], waiting: false }],
+]);
+const PLAN: TuneStep[] = [
+  { id: 'file', what: 'Lower the game\u2019s costliest graphics settings', detail: 'Shadows: Epic → Medium · Reflections: High → Medium · Effects: Epic → Medium', on: true, caution: null },
+  { id: 'graphics', what: 'Give the game Windows\u2019 fastest graphics settings', detail: 'High performance graphics card', on: true, caution: null },
+  { id: 'boost', what: 'Best performance while you play', detail: 'Windows\u2019 power mode goes up when the game starts, and back when it closes', on: true, caution: null },
+];
+const TIPS: TuneTip[] = [
+  { what: 'DLSS to Quality', why: 'The graphics card draws a smaller picture and sharpens it to full size.', gain: 'big' },
+  { what: 'Ray tracing off', why: 'It is the costliest setting a game has.', gain: 'big' },
+  { what: 'Shadows to Medium', why: 'Shadows are drawn again for every light.', gain: 'medium' },
+  { what: 'Volumetric fog and clouds to Medium', why: 'They cover the whole screen, so each step down frees a lot.', gain: 'medium' },
+  { what: 'Motion blur, film grain and depth of field off', why: 'Small savings, and a clearer picture.', gain: 'small' },
+];
+
+function tuning(exe: string): TuneView {
+  const key = exe.toLowerCase();
+  const goal = goals.get(key) ?? 60;
+  const done = tuned.get(key) ?? null;
+  const all = SAMPLE_SESSIONS.filter((s) => s.app.toLowerCase() === key && s.avgFps != null).slice(0, 3);
+  const secs = all.reduce((n, s) => n + s.secs, 0);
+  const mean = (f: (s: (typeof all)[number]) => number): number => all.reduce((n, s) => n + f(s) * s.secs, 0) / secs;
+  const fps = secs ? { avg: mean((s) => s.avgFps!), low1: mean((s) => s.low1Fps ?? s.avgFps!), sessions: all.length } : null;
+  const verdict = !fps ? 'unknown' : fps.avg < goal * 0.95 ? 'low' : fps.low1 < fps.avg * 0.5 ? 'uneven' : 'good';
+  const steps = PLAN.filter((s) => (s.id === 'file' ? key === 'cyberpunk2077.exe' : true)).filter((s) => !done?.did.some((d) => d.startsWith(s.what)));
+  return {
+    look: { verdict, goal, fps, limit: all[0]?.bound ?? 'unknown' },
+    tips: TIPS,
+    steps: key === 'hades2.exe' ? [] : steps,
+    tuned: done && { ...done, after: key === 'hades2.exe' ? fps : null },
+    found: key !== 'cs2.exe',
+    errors: [],
+  };
+}
+
+function tuneExtra(exe: string, steps: TuneStepId[]): TuneView {
+  const v = tuning(exe);
+  const did = v.steps.filter((s) => steps.includes(s.id)).map((s) => `${s.what}: ${s.detail}`);
+  const old = tuned.get(exe.toLowerCase());
+  if (did.length) tuned.set(exe.toLowerCase(), { at: now(), before: old?.before ?? v.look.fps, after: null, did: [...(old?.did ?? []), ...did], waiting: steps.includes('file') });
+  return tuning(exe);
+}
+
+/** The preview's extras (3.3), as `clokrix_core::bloat` lists them; what each runs is
+ * constructed. */
+const extra = (id: string, name: string, what: string, without: string, p: Partial<BloatItem> = {}): BloatItem => ({
+  id,
+  name,
+  group: 'windows',
+  care: 'fine',
+  what,
+  without,
+  running: false,
+  processes: 0,
+  ramMB: 0,
+  services: [],
+  atSignIn: 0,
+  canStop: false,
+  store: true,
+  uninstaller: false,
+  ...p,
+});
+let extras: BloatItem[] = [
+  extra('widgets', 'Widgets', 'The board of news, weather and stocks behind the taskbar\u2019s Widgets button.', 'The Widgets board stays empty or its button goes.', { processes: 6, ramMB: 284 }),
+  extra('mcafee', 'McAfee', 'Antivirus, often a trial that came with the PC.', 'Windows Security takes over by itself.', { group: 'trials', care: 'check', processes: 5, ramMB: 231, atSignIn: 1, uninstaller: true, store: false }),
+  extra('phone-link', 'Phone Link', 'Shows your phone\u2019s messages, calls and photos on the PC.', 'The PC no longer shows your phone.', { care: 'check', processes: 2, ramMB: 126, atSignIn: 1 }),
+  extra('teams', 'Microsoft Teams (personal)', 'Chat and calls, put on new PCs by Windows.', 'Teams goes. Keep it if you use it for work or school.', { processes: 1, ramMB: 97, atSignIn: 1 }),
+  extra('telemetry', 'Windows telemetry', 'Sends Microsoft how this PC is used (Connected User Experiences and Telemetry).', 'Feedback Hub and some tailored tips stop.', {
+    store: false,
+    services: [
+      { name: 'DiagTrack', start: 'automatic', running: true },
+      { name: 'dmwappushservice', start: 'manual', running: false },
+    ],
+  }),
+  extra('weather', 'MSN Weather', 'Weather forecasts from MSN.', 'The Weather app goes.'),
+  extra('candy-crush', 'Candy Crush and other promoted games', 'Games Windows installs from adverts.', 'The games go, with progress kept only on this PC.', { group: 'preloaded' }),
+  extra('linkedin', 'LinkedIn', 'LinkedIn\u2019s app, put on new PCs by Windows.', 'LinkedIn in a browser still works.', { group: 'preloaded' }),
+];
+
+function bloat(): Bloat {
+  const items = isMac
+    ? []
+    : extras
+        .map((i) => {
+          const running = i.processes > 0 || i.services.some((s) => s.running);
+          return { ...i, running, canStop: running || i.atSignIn > 0 || i.services.some((s) => s.start === 'automatic') };
+        })
+        .filter((i) => i.store || i.uninstaller || i.services.some((s) => s.running || s.start !== 'disabled'))
+        .sort((a, b) => Number(b.running) - Number(a.running) || b.ramMB - a.ramMB || a.name.localeCompare(b.name));
+  return { items, running: items.filter((i) => i.running).length, ramMB: items.reduce((s, i) => s + i.ramMB, 0) };
+}
+
+function stopExtra(id: string): BloatDone[] {
+  const i = extras.find((x) => x.id === id);
+  if (!i) return [];
+  const did: string[] = [];
+  if (i.atSignIn) {
+    record(`${i.name} no longer starts at sign-in`, `startup:${id}`, { kind: 'startupApp', id: `hkcu-run:${id}`, on: true });
+    did.push('no longer starts at sign-in');
+  }
+  for (const v of i.services.filter((s) => s.running || s.start !== 'disabled')) {
+    const s: Setting = { kind: 'service', name: v.name, start: 'disabled', running: false };
+    record(describe(s, i.name), key(s), read(s), true);
+    write(s);
+    did.push(`${v.name} service off`);
+  }
+  if (i.processes) did.push('closed');
+  Object.assign(i, { processes: 0, ramMB: 0, atSignIn: 0 });
+  return [{ id, name: i.name, did, opened: false, errors: [] }];
+}
+
+function removeExtra(id: string): BloatDone[] {
+  const i = extras.find((x) => x.id === id);
+  if (!i) return [];
+  if (i.uninstaller) {
+    record(`Opened ${i.name}'s uninstaller`, null, null);
+    return [{ id, name: i.name, did: [], opened: true, errors: [] }];
+  }
+  extras = extras.filter((x) => x.id !== id);
+  record(`Removed ${i.name}`, null, null);
+  return [{ id, name: i.name, did: ['removed'], opened: false, errors: [] }];
 }
 
 /** The app's log rules (control::log): a change within a minute joins the last one. */
@@ -484,6 +629,8 @@ function describe(s: Setting, name: string | null): string {
       return `${of(s.device)}: volume ${s.percent}%`;
     case 'startupApp':
       return `${of(s.id.split(':')[1] ?? s.id)} ${s.on ? 'starts' : 'no longer starts'} at sign-in`;
+    case 'service':
+      return `${of(s.name)} service: ${{ automatic: 'starts with Windows', delayed: 'starts soon after Windows', manual: 'starts when asked for', disabled: 'off' }[s.start]}`;
     case 'powerMode':
       return `Power mode: ${{ efficiency: 'Best power efficiency', balanced: 'Balanced', performance: 'Best performance' }[s.mode]}`;
     // A Mac's, in control::words' own words (3.2).
@@ -516,6 +663,24 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
   const st = state;
   const out = (v: unknown): T => structuredClone(v) as T;
   switch (cmd) {
+    case 'game_tuning':
+      return out(tuning(String(args.exe)));
+    case 'set_game_goal':
+      goals.set(String(args.exe).toLowerCase(), Number(args.goal));
+      return out(tuning(String(args.exe)));
+    case 'tune_game':
+      return out(tuneExtra(String(args.exe), args.steps as TuneStepId[]));
+    case 'untune_game':
+      tuned.delete(String(args.exe).toLowerCase());
+      return out(tuning(String(args.exe)));
+    case 'low_games':
+      return out([...new Set(SAMPLE_SESSIONS.map((s) => s.app.toLowerCase()))].filter((g) => tuning(g).look.verdict === 'low'));
+    case 'bloatware':
+      return out(bloat());
+    case 'stop_bloatware':
+      return out((args.ids as string[]).flatMap((id) => stopExtra(id)));
+    case 'remove_bloatware':
+      return out((args.ids as string[]).flatMap((id) => removeExtra(id)));
     case 'power_state': {
       const lap = laptop();
       return out({ ...st.power, battery: lap, lid: lap ? st.power.lid : null, screen: { ac: st.power.screen.ac, dc: lap ? st.power.screen.dc : null }, sleep: { ac: st.power.sleep.ac, dc: lap ? st.power.sleep.dc : null }, button: { ac: st.power.button.ac, dc: lap ? st.power.button.dc : null } });

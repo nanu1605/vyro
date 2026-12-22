@@ -21,6 +21,26 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.3.0',
+    items: [
+      {
+        icon: 'end',
+        title: 'Bloatware, found and cleared',
+        text: 'The new Bloatware view says how many of the extras that came with Windows or your PC are running now, and how much memory they use. Each says what it is and what goes with it. Choose the ones you don’t want, then stop them (services too, each with an Undo) or remove them. Clokrix lists only extras it knows, never your own programs, and never Windows’ security.',
+      },
+      {
+        icon: 'gauge',
+        title: 'Tune a game with one button',
+        text: 'Set the FPS you want in a game’s window. When it runs under that, Clokrix says what holds it back and which of the game’s settings to change first, and Tune this game does the rest: the game’s own costliest settings in Unreal Engine games, Counter-Strike 2, GTA V and Red Dead Redemption 2, Windows’ fastest settings for it, and Best performance while you play. Play again to see before and after, or undo it all.',
+      },
+      {
+        icon: 'sparkles',
+        title: 'Hidden slowdowns',
+        text: 'Gaming now looks for what quietly costs every game speed: memory below its rated speed, a display below its fastest rate, one memory stick alone, an old graphics driver, or Windows set to save power. Each says how to put it right.',
+      },
+    ],
+  },
+  {
     version: '3.2.1',
     items: [
       {

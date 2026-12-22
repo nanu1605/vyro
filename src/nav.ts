@@ -4,6 +4,7 @@
 import type { Component } from 'svelte';
 import Activity from '@lucide/svelte/icons/activity';
 import AppWindow from '@lucide/svelte/icons/app-window';
+import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import ChartLine from '@lucide/svelte/icons/chart-line';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Fan from '@lucide/svelte/icons/fan';
@@ -59,6 +60,7 @@ const ALL_VIEWS = [
   { id: 'devices', label: 'Devices', group: 'pc', icon: Mouse, blurb: 'Peripherals and batteries' },
   { id: 'lighting', label: 'Lighting', group: 'pc', icon: Palette, blurb: 'Your RGB lights in the screen\u2019s colour' },
   { id: 'system', label: 'System', group: 'pc', icon: AppWindow, blurb: 'Windows, security and start-up apps' },
+  { id: 'bloat', label: 'Bloatware', group: 'pc', icon: BrushCleaning, blurb: 'Extras that came with the PC, to stop or remove' },
   { id: 'processes', label: 'Processes', group: 'pc', icon: Activity, blurb: 'What uses the CPU, memory and GPU' },
   { id: 'sensors', label: 'Sensors', group: 'pc', icon: Thermometer, blurb: 'Every sensor, with min, max and average' },
   { id: 'widgets', label: 'Widgets', group: 'app', icon: LayoutGrid, blurb: 'Readings on your desktop' },
@@ -67,9 +69,9 @@ const ALL_VIEWS = [
 
 export type Tab = (typeof ALL_VIEWS)[number]['id'];
 
-/** Views a Mac has no part in (3.1): game frame rates and the overlay, fan control, GPU tuning
- * and the lighting are Windows' only. */
-export const WINDOWS_ONLY: readonly Tab[] = ['gaming', 'cooling', 'gpu', 'lighting'];
+/** Views a Mac has no part in (3.1): game frame rates and the overlay, fan control, GPU tuning,
+ * the lighting and (3.3) the bloatware are Windows' only. */
+export const WINDOWS_ONLY: readonly Tab[] = ['gaming', 'cooling', 'gpu', 'lighting', 'bloat'];
 
 /** On a Mac, the computer's own words: My Mac, This Mac, macOS. */
 const MAC_WORDS: Partial<Record<Tab, { label?: string; blurb: string }>> = {

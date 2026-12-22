@@ -9,6 +9,7 @@ pub mod net;
 pub mod power;
 pub mod radio;
 pub mod restore;
+pub mod service;
 pub mod sound;
 pub mod startup;
 pub mod storage;
@@ -124,6 +125,14 @@ pub fn read(like: &Setting) -> Result<Setting, ControlError> {
             adapter: adapter.clone(),
             dns: net::dns(adapter)?,
         },
+        S::Service { name, .. } => {
+            let s = service::state(name)?;
+            S::Service {
+                name: name.clone(),
+                start: s.start,
+                running: s.running,
+            }
+        }
         // A Mac's own settings (3.2).
         _ => return Err(ControlError::NotHere("a Mac's setting".into())),
     })
@@ -166,6 +175,11 @@ fn write(s: &Setting) -> Result<(), ControlError> {
         S::Mute { device, on } => sound::set_mute(device, *on),
         S::Radio { radio, on } => radio::set(*radio, *on),
         S::Dns { adapter, dns } => net::set_dns(adapter, dns),
+        S::Service {
+            name,
+            start,
+            running,
+        } => service::set(name, *start, *running),
         // A Mac's own settings (3.2).
         _ => Err(ControlError::NotHere("a Mac's setting".into())),
     }

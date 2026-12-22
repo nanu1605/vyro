@@ -289,6 +289,22 @@ into a processor are not tuned.
   back, profile changes and the overlay shown or hidden. Any moment also shows a minute either
   side of the PC's sensor history, while that history is kept (7 days).
 
+- **Tuning a game** (3.3). A game's window has a goal in FPS (60 until you change it) and says how
+  the game runs against it and what holds it back: the graphics card, the processor or a limit.
+  "Tune this game" then does what would help on this PC, each part listed first and yours to
+  leave out:
+  - the game's own costliest settings lowered, in Unreal Engine games, Counter-Strike 2, GTA V and
+    Red Dead Redemption 2, while the game is closed;
+  - the game on the fast graphics card, with Windows' windowed optimisations;
+  - Game Mode; and Best performance while it runs, put back when it closes.
+
+  For every game it lists what to change in the game's own menu, most frame rate first. Playing
+  again shows before and after, and Undo tuning puts it all back. A game that runs under its goal is
+  marked, and a notification says so at most once a day.
+- **Hidden slowdowns** (3.3). Memory below its rated speed (from the stick's part number), a display
+  below its fastest rate, one memory stick alone, a graphics driver 6 months old or more, or
+  Windows set to save power; each with how to put it right.
+
 0.3 moves the history database (`%ProgramData%\Clokrix\history.sqlite`) to a new format that 0.2
 cannot read: after going back to 0.2 its history stays off until that file is deleted. 0.2's
 session log (`games.json`) is imported once, as summaries without a replay.
@@ -420,6 +436,21 @@ scale, Night light, Airplane mode and the like) has a button to that page of Win
 How each is done, and the tests: [`docs/control-safety.md`][windows-settings].
 
 [windows-settings]: docs/control-safety.md#windows-settings-from-clokrix-30
+
+## Bloatware (3.3)
+
+The Bloatware view says how many of the extras that came with Windows or the PC run now and what
+memory they hold, and lists each with what it is and what stops working without it. The list is
+Clokrix's own (`crates/clokrix-core/src/bloat/catalogue.rs`): Windows' extra apps and services,
+security trials, the PC makers' support apps, updaters other programs leave running, and apps put
+on new PCs. Anything else on the PC is never listed.
+
+- **Stop** closes the ones chosen, turns their services off and keeps them from starting with
+  Windows. Services and startup entries are listed in Changes Clokrix made, each with an Undo.
+- **Remove** takes a Store app off, as Windows Settings does, or opens a program's own uninstaller.
+  Both ask first, and neither can be undone from Clokrix.
+- **Never offered:** Windows Security, Windows Update, the Microsoft Store, Edge's web view,
+  drivers, search and printing. A test holds the list to that.
 
 ## Looks, layouts and your PC
 

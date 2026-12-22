@@ -3,7 +3,7 @@
 
 use super::{
     Button, ButtonAction, DnsChoice, GpuChoice, MacEnergy, PowerMode, PowerSource, RadioKind,
-    Setting, Timeout,
+    ServiceStart, Setting, Timeout,
 };
 
 fn on_off(on: bool) -> &'static str {
@@ -198,6 +198,24 @@ pub fn describe(s: &Setting, name: Option<&str>) -> String {
                 "Default speaker"
             };
             format!("{what}: {}", of(device.clone()))
+        }
+        Setting::Service {
+            name: service,
+            start,
+            running,
+        } => {
+            let starts = match start {
+                ServiceStart::Automatic => "starts with Windows",
+                ServiceStart::Delayed => "starts soon after Windows",
+                ServiceStart::Manual => "starts when asked for",
+                ServiceStart::Disabled => "off",
+            };
+            let now = match (start, running) {
+                (ServiceStart::Disabled, _) => "",
+                (_, true) => ", running",
+                (_, false) => ", stopped",
+            };
+            format!("{} service: {starts}{now}", of(service.clone()))
         }
     }
 }

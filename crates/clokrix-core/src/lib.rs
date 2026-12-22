@@ -10,6 +10,7 @@ pub mod autostart;
 #[cfg(any(windows, test))]
 mod background;
 pub mod bench;
+pub mod bloat;
 pub mod changes;
 pub mod control;
 pub mod cpu_msr;

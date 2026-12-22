@@ -211,6 +211,8 @@ fn run(app: &AppHandle) {
     // while (it is logged at the engine's next tick): from when it ended, until when.
     let mut summary: Option<(i64, std::time::Instant)> = None;
     let mut tick: u64 = 0;
+    // The game whose tuning holds while it runs (3.3).
+    let mut playing: Option<String> = None;
     loop {
         tick += 1;
         std::thread::sleep(std::time::Duration::from_secs(1));
@@ -259,6 +261,15 @@ fn run(app: &AppHandle) {
                 None => log::info!("gaming: game ended"),
             }
             let exe = target.as_ref().map(|t| t.name.to_ascii_lowercase());
+            if exe != playing {
+                if let Some(old) = playing.take() {
+                    crate::tune::ended(app, &old);
+                }
+                if let Some(new) = &exe {
+                    crate::tune::started(app, new);
+                }
+                playing.clone_from(&exe);
+            }
             lock(&state.switcher).set_game(exe.as_deref());
             apply_effective(app);
         }
@@ -288,6 +299,7 @@ fn run(app: &AppHandle) {
                 });
                 if let Some(g) = logged {
                     summary = None;
+                    crate::tune::session_ended(app, &g);
                     let unit = store.unit();
                     if let Some(note) = Note::game(&g, unit, clokrix_core::unix_now()) {
                         crate::remote::notify(app, note);

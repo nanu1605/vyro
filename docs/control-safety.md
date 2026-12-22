@@ -185,8 +185,9 @@ the Settings app, Everything should be available in clokrix". Every change is a 
   latest change to a setting can be undone, so nothing is skipped over. What cannot be undone
   (emptying the Recycle Bin, clearing temporary files, flushing DNS) is kept as a record.
 - **Administrator rights only through the service**, and only for the kinds in
-  `Setting::needs_admin`: GPU scheduling, DNS, startup entries for every user, and Windows' own
-  temporary files. The service refuses every other kind (`LocalEngine::apply_setting`), and the
+  `Setting::needs_admin`: GPU scheduling, DNS, startup entries for every user, the services
+  Bloatware lists (3.3), and Windows' own temporary files. The service refuses every other kind
+  (`LocalEngine::apply_setting`), and the
   app's own engine (no service) changes none of them.
 - **A restore point** before the first such change each day (`control::win::restore`,
   `SRSetRestorePointW`), when System Protection is on. Windows makes at most one a day by
@@ -207,6 +208,8 @@ the Settings app, Everything should be available in clokrix". Every change is a 
 | Brightness | DDC/CI `SetMonitorBrightness`; a laptop's screen through WMI `WmiSetBrightness` | No | `GetMonitorBrightness` / `WmiMonitorBrightness` |
 | Main display | `ChangeDisplaySettingsExW` with `CDS_SET_PRIMARY`, every display moved with it, stored then applied together | No | `MONITORINFOF_PRIMARY` |
 | Startup apps | the `StartupApproved` value Task Manager writes (2 on, 3 off with the time); the program's own entry never touched; only an entry that is there | Yours: no. Every user's: yes | the same value |
+| A Store app's startup entry (3.3) | its `State` under the package's own `SystemAppData` key, as Task Manager writes it (2 on, 1 off); only an entry that is there | No | the same value |
+| A service Bloatware lists (3.3) | `ChangeServiceConfigW` (its start only), then `ControlService` or `StartServiceW`; `Setting::check` refuses every service `bloat::catalogue` does not name | Yes | `QueryServiceConfigW` and `QueryServiceStatusEx` |
 | Volume and mute | `IAudioEndpointVolume` | No | the same interface |
 | Wi-Fi and Bluetooth radios | `Windows.Devices.Radios` (after `RequestAccessAsync`) | No | `Radio.State` |
 | Wi-Fi network | `WlanConnect` with a saved profile only; others are joined from Windows' list | No | the network list |
@@ -224,6 +227,36 @@ Night light, the default sound device, Do not disturb and Airplane mode.
 `control::storage` (only week-old files, links not followed, sizes), `control::restarts`,
 `control::battery`, `control::words`; on Windows in CI, `control::win::tests` read every
 setting and change none.
+
+## Bloatware (3.3)
+
+- **A fixed list** (`bloat::catalogue`), never a guess. The page names an entry by its id; the
+  packages, services, programs and processes that means are found again on the PC before anything
+  is done (`bloat::find`). A test holds what Windows needs off the list.
+- **Stopping** is the two settings above, then its processes ended (`actions::process::end`, which
+  never ends Windows' own or Clokrix's).
+- **Removing** a Store app is `PackageManager.RemovePackageAsync`, for this user, as Windows
+  Settings does it. A desktop program's own uninstaller is opened, by the command its entry in
+  Installed apps gives or `msiexec /X` with its product code; Clokrix answers nothing in it.
+- **Asked first**, with the names of what goes. Neither removal can be undone, and both are kept on
+  record in Changes Clokrix made.
+
+**Tests**: `bloat::tests`; on Windows in CI, `bloat::win::tests` read what is there and change none.
+
+## A game's own settings file (3.3)
+
+- **Which games:** Unreal Engine's `GameUserSettings.ini`, Counter-Strike 2's `cs2_video.txt`,
+  GTA V's `settings.xml` and Red Dead Redemption 2's `system.xml` (`gaming::tune::files`).
+- **What is written:** only settings the file already has, only from one value the game's menu
+  writes to another it writes, and only downwards. The rest of the file stays byte for byte.
+- **When:** only while the game is closed. The new file is written beside the old one and put in its
+  place, so a power cut leaves one of them whole. A file set to read-only is left alone.
+- **Undo** puts each setting back where it was, except one the player has changed since.
+- **Anti-cheat:** a game with one beside it has this part off until the owner ticks it. Valorant,
+  Apex Legends, Marvel Rivals and PUBG are never touched ([`anti-cheat.md`](anti-cheat.md)).
+
+**Tests**: `gaming::tune::tests` (constructed files in each game's layout), and
+`gaming::tune::win::tests`.
 
 ## A Mac's settings from Clokrix (3.2)
 

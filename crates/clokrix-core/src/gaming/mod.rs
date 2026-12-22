@@ -12,6 +12,7 @@ pub mod markers;
 pub mod overlay;
 pub mod replay;
 pub mod stats;
+pub mod tune;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

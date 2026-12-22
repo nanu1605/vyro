@@ -7920,8 +7920,84 @@ fine." Two causes, and starting Clokrix again hides both. Branch `claude/vyro-3.
     machine. It has 10 now; what it guards against would not come however long it waited.
 - [x] **CI** (run 50988017857, 8175214): every job green. The Mac job was first cancelled before any
       step ran (no runner, GitHub's macOS capacity again); its one re-run (job 157421767238) passed.
-- [ ] **Release 3.2.1**, on the owner's go; the website's notes with it.
+- [x] **Released 3.2.1** (2026-12-22, 07:17 UTC for Windows; 07:42 for the Mac), on the owner's go:
+      "Release 3.2.1 and deploy (Recommended)". Tag v3.2.1 on 8175214, Release run 50996457250.
+  - The Mac job was first cancelled before any step ran (no runner); its one re-run (job
+    157455685284) passed.
+  - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.2.1
+    to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
+- [x] **The website deployed** with 3.2.1's notes (Licence run 51003084478, green, no key in its
+      log). The relay is not deployed (unchanged since 3.0).
 - [ ] **The owner, on the PC:** `docs/field-check-3.2.md`, section 7, steps 5 to 7.
+
+## 3.3 — bloatware, tuning a game, hidden slowdowns; then a monthly plan
+
+The owner, 2026-12-22:
+
+> New features:
+>
+> 1. Clokrix should say how many bloatware's are currently running on Windows, and if user want to
+>    clean those bloatware's, they should be able to select which one they want to remove or stop if
+>    it is a service.
+> 2. If any game is running low on FPS, Clokrix should be able to suggest the tuning, the game
+>    settings which they should apply, and so the game should run very smoothly and increase the
+>    FPS. Also, there should be a button which is pressed if the user wants to tune. Automatically,
+>    the game should be tuned by the press of a button.
+> 3. What else can we add in the features list?
+> 4. Also, I was thinking of moving Clokrix to a subscription model where the monthly user has to
+>    pay Rs 199 in India and for lifetime they have to pay 10,000 rupees, and if it's international
+>    then they have to pay $20 a month and 100$ lifetime.
+
+Their answers the same day:
+- **The price abroad:** "$5.99 a month (Recommended)", rather than $20, which five months of would
+  have cost as much as the lifetime key.
+- **The Mac:** "₹299 and $8.99 (Recommended)" a month. Lifetime prices stay as they are.
+- **What else:** all four offered: "Hidden slowdown check", "Game library with Tune and play", "Game
+  clips" and "Sensor screen".
+- **3.2.1:** "Release 3.2.1 and deploy (Recommended)".
+
+The order: 3.3 has the bloatware, the tuning and the slowdown check. The monthly plan comes next,
+in the checkout and the app. Then the game library and the sensor screen, then game clips.
+
+### 3.3.0 — on the PC (branch `claude/vyro-3.2`)
+
+- [x] **Bloatware** (`crates/clokrix-core/src/bloat/`, `src-tauri/src/bloat.rs`,
+      `BloatPanel.svelte`), a view of its own under This PC, Windows only.
+  - A fixed list of extras, each with what it is and what goes with it. It counts the ones running
+    now, with their memory; Health says the number too.
+  - Stop: startup entries and services off (`Setting::Service`, new, for the listed services only),
+    then the processes closed. Each setting has its Undo.
+  - Remove: a Store app at once, a desktop program through its own uninstaller. Both ask first.
+  - Windows Security, Update, the Store, Edge's web view and drivers are never offered (a test).
+- [x] **Tuning a game** (`crates/clokrix-core/src/gaming/tune/`, `src-tauri/src/tune.rs`,
+      `GameTune.svelte`), at the top of a game's window.
+  - A goal in FPS for each game, 60 at first. Its last three sessions of 3 minutes or more say
+    whether it runs low or unevenly, and what holds it back.
+  - The button: the game's own costliest settings (Unreal Engine, Counter-Strike 2, GTA V, Red Dead
+    Redemption 2), the fast graphics card and windowed optimisations, Game Mode, and Best
+    performance while it runs.
+  - Before and after once it is played again, and one Undo for all of it.
+  - A game's file is written only while it is closed, only with values its menu writes. With
+    anti-cheat beside the game that part is off until ticked, and four games are never touched.
+  - What to change in the game's menu, most frame rate first, for every game.
+  - A notification after a session that ran under its goal, at most once a day for each game.
+- [x] **Hidden slowdowns** (`src/slowdowns.ts`, `SlowdownsCard.svelte`): memory below its rated
+      speed, a display below its fastest rate, one stick alone, an old graphics driver, a power mode
+      that saves.
+- [x] **Checked here** (2026-12-22): 1,201 Rust tests, clippy for Linux and Windows, 368 page tests,
+      the bundle budget, and every part of the accessibility sweep with new checks for the Bloatware
+      view, a game's tuning and the slowdowns. What Windows itself does with each change is for the
+      field check.
+- [ ] **CI** on the pushed branch.
+- [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
+- [ ] **Release 3.3**, on the owner's go.
+
+### Next: a monthly plan beside the lifetime key
+
+- [ ] ₹199 a month in India and $5.99 elsewhere for Windows; ₹299 and $8.99 for a Mac. Lifetime
+      stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a lifetime key keeps it.
+- [ ] **The owner, in Razorpay's dashboard:** that Subscriptions is on for the account, and that
+      foreign cards may pay again each month in dollars.
 
 ## Risks
 

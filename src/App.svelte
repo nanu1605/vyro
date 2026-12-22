@@ -599,7 +599,7 @@
 
       {#if visited.health && !locked('health')}
         <div id="panel-health" role="tabpanel" aria-labelledby="tab-health" hidden={tab !== 'health'}>
-          <HealthPanel {snap} active={tab === 'health'} oninsights={() => openView('insights')} onhistory={openHistory} />
+          <HealthPanel {snap} active={tab === 'health'} oninsights={() => openView('insights')} onbloat={() => openView('bloat')} onhistory={openHistory} />
         </div>
       {/if}
 
@@ -611,7 +611,7 @@
 
       {#if visited.gaming && !locked('gaming')}
         <div id="panel-gaming" role="tabpanel" aria-labelledby="tab-gaming" hidden={tab !== 'gaming'}>
-          <GamingPanel {snap} {backend} active={tab === 'gaming'} onsettings={() => openSection('settings', 'gaming')} />
+          <GamingPanel {snap} {backend} active={tab === 'gaming'} onsettings={() => openSection('settings', 'gaming')} onselect={openView} />
         </div>
       {/if}
 
@@ -632,6 +632,14 @@
         </div>
       {/if}
 
+      {#if visited.bloat && !locked('bloat')}
+        <div id="panel-bloat" role="tabpanel" aria-labelledby="tab-bloat" hidden={tab !== 'bloat'}>
+          <!-- Loaded on first visit, as Benchmark. -->
+          {#await import('./components/BloatPanel.svelte') then { default: BloatPanel }}
+            <BloatPanel active={tab === 'bloat'} onchanges={() => openView('system')} />
+          {/await}
+        </div>
+      {/if}
       {#if visited.processes && !locked('processes')}
         <div id="panel-processes" role="tabpanel" aria-labelledby="tab-processes" hidden={tab !== 'processes'}>
           <ProcessesPanel processes={snap?.processes ?? []} active={tab === 'processes'} />

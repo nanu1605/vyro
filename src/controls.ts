@@ -53,7 +53,7 @@ export interface GameGraphics {
   vrr: boolean | null;
 }
 
-async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!inTauri) return (await import('./sim-controls')).simCall<T>(cmd, args);
   return invoke<T>(cmd, args);
 }

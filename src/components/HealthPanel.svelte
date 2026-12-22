@@ -20,6 +20,7 @@
   import CircleDashed from '@lucide/svelte/icons/circle-dashed';
   import { lens } from '../lens-action';
   import { healthPart, type HealthPart } from '../health-part.svelte';
+  import { bloatware } from '../bloat';
   import { getHealthEvents } from '../ipc';
   import { eventCategories, moreLabel, newestEvents, preview } from '../listing';
   import { fmtTemp, tempText } from '../prefs.svelte';
@@ -30,10 +31,12 @@
     active: boolean;
     /** Opens the Insights tab. */
     oninsights?: () => void;
+    /** Opens Bloatware (3.3, Windows). */
+    onbloat?: () => void;
     /** Opens a sensor in History (diagnostics citations). */
     onhistory?: (id: string, at: number | null) => void;
   }
-  let { snap, active, oninsights, onhistory }: Props = $props();
+  let { snap, active, oninsights, onbloat, onhistory }: Props = $props();
 
   const worth = $derived(snap?.insights?.attention.length ?? 0);
   const health = $derived(snap?.health ?? null);
@@ -49,6 +52,15 @@
       .then((e) => (events = e))
       .catch(() => {})
       .finally(() => (busy = false));
+  });
+
+  // How many of the extras that came with the PC run now (3.3), counted when the view opens.
+  let extras = $state(0);
+  $effect(() => {
+    if (!active || isMac || !onbloat) return;
+    bloatware()
+      .then((b) => (extras = b.running))
+      .catch(() => {});
   });
 
   const LABEL: Record<Status, string> = { ok: 'OK', warn: 'Warning', fail: 'Problem', unknown: 'Not monitored' };
@@ -146,6 +158,13 @@
       </span>
       {#if oninsights}<button type="button" class="link" onclick={oninsights}>Open Insights</button>{/if}
     </p>
+    {#if extras && onbloat}
+      <p class="insights-line">
+        <span class="dot tone-warn" aria-hidden="true"></span>
+        <span>Bloatware: {extras} of the extras that came with the PC {extras === 1 ? 'is' : 'are'} running.</span>
+        <button type="button" class="link" onclick={onbloat}>Open Bloatware</button>
+      </p>
+    {/if}
   </div>
 
   <div class="grid">

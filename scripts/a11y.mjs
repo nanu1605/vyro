@@ -53,7 +53,7 @@ const BASE = `http://localhost:${PORT}`;
 const THEMES = ['dark', 'light'];
 const WIDTHS = [1920, 1440, 390];
 const TABS = [
-  'Dashboard', 'Cooling', 'GPU tuning', 'History', 'Health', 'Insights', 'Gaming', 'Benchmark', 'Processes',
+  'Dashboard', 'Cooling', 'GPU tuning', 'History', 'Health', 'Insights', 'Gaming', 'Benchmark', 'Bloatware', 'Processes',
   'Hardware', 'My PC', 'Storage', 'Network', 'Displays', 'Devices', 'Lighting', 'System', 'Sensors', 'Widgets',
   'Settings',
 ];
@@ -1767,6 +1767,91 @@ async function sweepWindows(browser, theme, width) {
   await ctx.close();
 }
 
+/** Bloatware (3.3): the count, choosing, the question before each, what happened, and the Undo of
+ * a service turned off. */
+async function sweepBloat(browser, theme, width) {
+  const at = (what) => `Bloatware ${width}px, ${theme}, ${what}`;
+  const { ctx, page } = await open(browser, BASE, { width, theme });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  const expect = (ok, what, why) => {
+    checks++;
+    if (!ok) problem(at(what), why);
+  };
+  await tab(page, 'Health');
+  expect(await page.getByText('Bloatware: 5 of the extras that came with the PC are running.').count(), 'Health', 'does not say how many run');
+  await page.getByRole('button', { name: 'Open Bloatware' }).click();
+  await page.getByText('5 bloatware programs are running now').waitFor({ timeout: 3000 }).catch(() => problem(at('count'), 'does not say how many run'));
+  expect((await page.locator('#panel-bloat input[type=checkbox]:checked').count()) === 0, 'at first', 'something is chosen beforehand');
+  const stop = page.locator('#panel-bloat .bar').getByRole('button', { name: /^Stop/ });
+  const remove = page.locator('#panel-bloat .bar').getByRole('button', { name: /^Remove/ });
+  expect((await stop.isDisabled()) && (await remove.isDisabled()), 'at first', 'Stop or Remove is on with nothing chosen');
+  await page.getByRole('checkbox', { name: /^Windows telemetry/ }).check();
+  await stop.click();
+  expect(await page.getByRole('group', { name: 'Stop the ones chosen' }).count(), 'Stop', 'stopped without asking');
+  await axe(page, at('Stop?'));
+  await page.getByRole('button', { name: 'Stop them' }).click();
+  await page.getByText(/DiagTrack service off/).waitFor({ timeout: 3000 }).catch(() => problem(at('Stop'), 'does not say what was done'));
+  expect(await page.getByText('4 bloatware programs are running now').count(), 'Stop', 'still counted as running');
+  await page.getByRole('checkbox', { name: /^MSN Weather/ }).check();
+  await remove.click();
+  expect(await page.getByRole('group', { name: 'Remove the ones chosen' }).count(), 'Remove', 'removed without asking');
+  await axe(page, at('Remove?'));
+  await noSidewaysScroll(page, at('Remove?'));
+  await page.getByRole('button', { name: 'Remove them' }).click();
+  await page.locator('#panel-bloat .done').getByText('Removed.').waitFor({ timeout: 3000 }).catch(() => problem(at('Remove'), 'does not say it was removed'));
+  expect((await page.getByRole('checkbox', { name: /^MSN Weather/ }).count()) === 0, 'Remove', 'still listed');
+  await axe(page, at('after both'));
+  await page.getByRole('button', { name: 'See Changes Clokrix made' }).click();
+  const changes = page.locator('#sys-changes');
+  await changes.getByRole('button', { name: 'Undo: Windows telemetry service: off' }).first().click();
+  await tab(page, 'Bloatware');
+  await page.getByRole('checkbox', { name: /^Windows telemetry/ }).waitFor({ timeout: 3000 }).catch(() => problem(at('Undo'), 'the service is not back'));
+  await ctx.close();
+}
+
+/** Tuning a game (3.3): the low one marked, its goal, the button, what it did and its Undo; and
+ * the hidden slowdowns. */
+async function sweepTuning(browser, theme, width) {
+  const at = (what) => `Tuning ${width}px, ${theme}, ${what}`;
+  const { ctx, page } = await open(browser, BASE, { width, theme });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  const expect = (ok, what, why) => {
+    checks++;
+    if (!ok) problem(at(what), why);
+  };
+  await tab(page, 'Gaming');
+  const slow = page.locator('#game-slowdowns');
+  await slow.getByText(/driver is \d+ months old/).waitFor({ timeout: 3000 }).catch(() => problem(at('Hidden slowdowns'), 'the old driver is not found'));
+  expect(await slow.getByText('A second display runs at 60 Hz, but it can do 144').count(), 'Hidden slowdowns', 'the slow display is not found');
+  const card = page.locator('button.game').filter({ hasText: 'Cyberpunk' });
+  expect(await card.getByText('Low FPS').count(), 'the game’s card', 'not marked as low');
+  await card.click();
+  const sheet = page.getByRole('dialog', { name: /Cyberpunk/ });
+  await sheet.getByText(/^Runs at \d+ FPS, under your goal of 144$/).waitFor({ timeout: 3000 }).catch(() => problem(at('verdict'), 'does not say how it runs'));
+  expect(await sheet.getByText('Ray tracing off').count(), 'tips', 'no settings suggested');
+  await axe(page, at('before'));
+  await noSidewaysScroll(page, at('before'));
+  await sheet.getByRole('button', { name: 'Tune this game' }).click();
+  await sheet.getByRole('button', { name: 'Undo tuning' }).waitFor({ timeout: 3000 }).catch(() => problem(at('Tune'), 'does not say it was tuned'));
+  expect(await sheet.getByText(/^Tuned\. Close Cyberpunk2077 once/).count(), 'Tune', 'does not say the game’s own settings wait');
+  await axe(page, at('after'));
+  await sheet.getByRole('button', { name: 'Undo tuning' }).click();
+  await sheet.getByRole('button', { name: 'Tune this game' }).waitFor({ timeout: 3000 }).catch(() => problem(at('Undo'), 'the button is not back'));
+  await sheet.getByRole('combobox', { name: /^FPS goal/ }).click();
+  await sheet.getByRole('option', { name: 'Goal: 60 FPS' }).click();
+  await sheet.getByText('at your goal of 60').waitFor({ timeout: 3000 }).catch(() => problem(at('goal'), 'a lower goal changes nothing'));
+  expect((await sheet.getByText('Ray tracing off').count()) === 0, 'goal', 'still suggests settings');
+  await axe(page, at('at its goal'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  expect((await card.getByText('Low FPS').count()) === 0, 'the game’s card', 'still marked as low');
+  await page.locator('button.game').filter({ hasText: 'Hades' }).click();
+  await page.getByRole('dialog', { name: /Hades/ }).getByText(/82 → \d+ FPS \(\+\d+%\)/).waitFor({ timeout: 3000 }).catch(() => problem(at('what it gained'), 'before and after are not shown'));
+  await ctx.close();
+}
+
 async function sweepSettingsSearch(browser) {
   const { ctx, page } = await open(browser, BASE, { width: 1440, theme: 'dark' });
   await page.goto(`${BASE}/`);
@@ -1860,8 +1945,8 @@ async function sweepFree(browser, theme) {
     await page.waitForTimeout(1200);
     const locks = await page.locator('.sidebar [role="tab"] .lock').count();
     checks++;
-    // 18 from 2.6: Lighting.
-    if (locks !== 18) problem(at('Sidebar'), `${locks} views marked Pro, not 18`);
+    // 18 from 2.6: Lighting; 19 from 3.3: Bloatware.
+    if (locks !== 19) problem(at('Sidebar'), `${locks} views marked Pro, not 19`);
     await tab(page, 'Health');
     const panel = page.locator('#panel-health');
     checks++;
@@ -2113,7 +2198,7 @@ async function waitForServer() {
 
 // --- The page as a Mac (3.1): no Windows-only view, card or setting; the rest as clean. ----------
 
-const MAC_TABS = TABS.filter((t) => !['Cooling', 'GPU tuning', 'Gaming', 'Lighting'].includes(t)).map((t) => (t === 'My PC' ? 'My Mac' : t));
+const MAC_TABS = TABS.filter((t) => !['Cooling', 'GPU tuning', 'Gaming', 'Lighting', 'Bloatware'].includes(t)).map((t) => (t === 'My PC' ? 'My Mac' : t));
 /** What a Mac's Settings leaves out (src/settings-map.ts): the Gaming and overlay group, the sensor
  * service, and Remote's Screen and Wheel. */
 const MAC_LEAVES_OUT = (s) => ['profile', 'gaming', 'overlay', 'service'].includes(s.part) || ['screen', 'wheel'].includes(s.tab);
@@ -2330,6 +2415,8 @@ try {
     await sweepSettingsSearch(browser);
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepSheets(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepWindows(browser, theme, w)));
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepBloat(browser, theme, w)));
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepTuning(browser, theme, w)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);

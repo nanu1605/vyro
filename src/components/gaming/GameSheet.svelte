@@ -5,6 +5,7 @@
   // the tab had), "Not a game", and the game's own sessions, 20 at a time.
   import Dropdown from '../Dropdown.svelte';
   import Sheet from '../glass/Sheet.svelte';
+  import GameTune from './GameTune.svelte';
   import SessionTable from './SessionTable.svelte';
   import { fmt, fmtDateTime, fmtDuration } from '../../format';
   import { newRule, pageOf, pickSessions, pollLabel, POLL_CHOICES, withRule, type GameRow, type GameStats } from '../../games';
@@ -23,8 +24,10 @@
     from: { x: number; y: number } | null;
     onreplay: (id: number) => void;
     onclosed: () => void;
+    /** Its goal or its tuning changed. */
+    ontuned?: () => void;
   }
-  let { row, stats, sessions, playing, from, onreplay, onclosed }: Props = $props();
+  let { row, stats, sessions, playing, from, onreplay, onclosed, ontuned }: Props = $props();
 
   const PAGE = 20;
   let page = $state(0);
@@ -93,6 +96,11 @@
         <div><dt>Sessions</dt><dd>{fmt(stats.sessions)}</dd></div>
         <div><dt>Average FPS</dt><dd>{fmt(stats.avgFps)}<small>last {stats.recentFps.length}</small></dd></div>
       </dl>
+    {/if}
+
+    {#if !row.rule.ignore}
+      <h3 class="group-title">Tuning</h3>
+      <GameTune exe={row.exe} name={row.name} onchanged={ontuned} />
     {/if}
 
     <h3 class="group-title">While it runs</h3>
