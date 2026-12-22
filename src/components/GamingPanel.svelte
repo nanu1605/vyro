@@ -8,8 +8,8 @@
   import FrameTimeGraph from './FrameTimeGraph.svelte';
   import LoadState from './LoadState.svelte';
   import SessionTable from './gaming/SessionTable.svelte';
-  import Dropdown from './Dropdown.svelte';
-  import { fmt, fmtDate, fmtDuration, NA } from '../format';
+  import YourGames from './gaming/YourGames.svelte';
+  import { fmt, fmtDuration, NA } from '../format';
   import { byGame, gameRows, newRule, pollLabel, ruleFor, withRule, type GameRow } from '../games';
   import { getGameSessions, keepProfile } from '../ipc';
   import { lowGames } from '../tuning';
@@ -123,14 +123,6 @@
     opened = null;
     allFrom = null;
     replay = id;
-  }
-  /** A sparkline of a game's recent average FPS, in a 64 × 20 box. */
-  function spark(values: number[]): string {
-    if (values.length < 2) return '';
-    const lo = Math.min(...values);
-    const hi = Math.max(...values);
-    const span = hi - lo || 1;
-    return values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * 64).toFixed(1)} ${(18 - ((v - lo) / span) * 16).toFixed(1)}`).join(' ');
   }
   const lowNow = (row: GameRow): boolean => !row.rule.ignore && low.includes(row.exe);
   const nameOfProfile = (row: GameRow) =>
@@ -313,67 +305,14 @@
   {#if error || !sessions}
     <LoadState what="game sessions" {error} loading={!sessions} retry={load} />
   {:else}
-    <Card title="Your games" subtitle={games.length ? `${games.length} ${games.length === 1 ? 'game' : 'games'}` : null} id="game-library">
-      <div class="library-tools">
-        <span class="status">
-          {prefs.games.enabled ? 'Profiles switch for games.' : 'Switching profiles for games is off (Settings → Gaming and overlay).'}
-        </span>
-        {#if prefs.games.enabled}
-          <label class="fallback">
-            <span>Games without their own settings</span>
-            <Dropdown
-              value={prefs.games.defaultProfile ?? null}
-              options={[
-                ...profiles.list.map((p): { value: Profile | null; label: string } => ({ value: p.id, label: `${p.name} profile` })),
-                { value: null, label: 'Leave the profile as it is' },
-              ]}
-              onchange={(defaultProfile) => void savePrefs({ games: { ...prefs.games, defaultProfile } })}
-            />
-          </label>
-        {/if}
-      </div>
-      {#if games.length === 0}
-        <p class="note">Games you play for at least 30 seconds appear here, each with its time played, its frame rates and its own settings.</p>
-      {:else}
-        <ul class="games">
-          {#each games as g (g.row.exe)}
-            {@const playing = g.row.exe === playingExe?.toLowerCase()}
-            {@const profile = nameOfProfile(g.row)}
-            <li>
-              <button
-                type="button"
-                class="game"
-                class:ignored={g.row.rule.ignore}
-                aria-label="{g.row.name}: {g.stats ? `${fmtDuration(g.stats.secs)} played, ${g.stats.sessions} sessions` : 'not played yet'}{playing ? ', playing now' : ''}{lowNow(g.row) ? ', under its FPS goal' : ''}. Its tuning, settings and sessions"
-                onclick={(e) => (opened = { row: g.row, from: middle(e) })}
-              >
-                <span class="top">
-                  <b class="name">{g.row.name}</b>
-                  {#if playing}<span class="tag live">Playing</span>{/if}
-                </span>
-                {#if g.stats}
-                  <span class="fps">
-                    <span><b>{fmt(g.stats.avgFps)}</b> FPS</span>
-                    {#if g.stats.recentFps.length > 1}
-                      <svg viewBox="0 0 64 20" aria-hidden="true"><path d={spark(g.stats.recentFps)} /></svg>
-                    {/if}
-                  </span>
-                  <span class="meta">{fmtDuration(g.stats.secs)} · {g.stats.sessions} {g.stats.sessions === 1 ? 'session' : 'sessions'} · {fmtDate(g.stats.last)}</span>
-                {:else}
-                  <span class="meta">Not played yet</span>
-                {/if}
-                {#if profile || lowNow(g.row)}
-                  <span class="tags">
-                    {#if lowNow(g.row)}<span class="tag low">Low FPS</span>{/if}
-                    {#if profile}<span class="tag">{profile}</span>{/if}
-                  </span>
-                {/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </Card>
+    <YourGames
+      known={games}
+      {playingExe}
+      {active}
+      isLow={lowNow}
+      profileOf={nameOfProfile}
+      onopen={(row, from) => (opened = { row, from })}
+    />
 
     {#await import('./gaming/SlowdownsCard.svelte') then { default: SlowdownsCard }}<SlowdownsCard {active} {onselect} />{/await}
 
@@ -400,7 +339,7 @@
 {#if opened && sessions}
   {#await import('./gaming/GameSheet.svelte') then { default: GameSheet }}
   <GameSheet
-    row={games.find((g) => g.row.exe === opened?.row.exe)?.row ?? opened.row}
+    row={{ ...(games.find((g) => g.row.exe === opened?.row.exe)?.row ?? opened.row), name: opened.row.name }}
     stats={stats.find((g) => g.exe === opened?.row.exe) ?? null}
     {sessions}
     playing={opened.row.exe === playingExe?.toLowerCase()}
@@ -545,128 +484,11 @@
     color: var(--muted);
     font-size: 0.8rem;
   }
-  /* Your games (3.0): a card per game, its window a click away. */
   :global(#game-library),
   :global(#game-slowdowns),
   :global(#game-windows),
   :global(#game-sessions) {
     margin-top: 1rem;
-  }
-  .library-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 0.8rem;
-    font-size: 0.82rem;
-  }
-  .library-tools .status {
-    color: var(--muted);
-  }
-  .fallback {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .games {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-    gap: 0.65rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .game {
-    display: grid;
-    align-content: start;
-    gap: 0.35rem;
-    width: 100%;
-    height: 100%;
-    padding: 0.85rem 0.95rem;
-    border: 1px solid var(--glass-line, var(--line));
-    border-radius: 16px;
-    background:
-      linear-gradient(180deg, var(--glass-sheen, transparent) 0, transparent 2.5rem),
-      color-mix(in srgb, var(--text) 4%, transparent);
-    box-shadow: inset 0 1px 0 var(--glass-rim-low, transparent);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color var(--dur-2),
-      transform var(--dur-2) var(--ease-out);
-  }
-  .game:hover {
-    border-color: var(--accent-line);
-    transform: translateY(-2px);
-  }
-  .game.ignored {
-    opacity: 0.7;
-  }
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-  .name {
-    overflow: hidden;
-    font-size: 0.95rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .fps {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-  }
-  .fps b {
-    font-family: var(--font-num);
-    font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .fps svg {
-    width: 4.5rem;
-    height: 1.3rem;
-    overflow: visible;
-  }
-  .fps path {
-    fill: none;
-    stroke: var(--accent-gpu-fill);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .meta {
-    color: var(--muted);
-    font-size: 0.76rem;
-  }
-  .tag {
-    justify-self: start;
-    padding: 0.1rem 0.5rem;
-    border: 1px solid var(--glass-line, var(--line));
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 0.7rem;
-    white-space: nowrap;
-  }
-  .tag.live {
-    border-color: color-mix(in srgb, var(--accent-gpu) 55%, transparent);
-    color: var(--accent-gpu);
-  }
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-  .tag.low {
-    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-    color: var(--warn);
   }
   .tune-now {
     display: inline-flex;

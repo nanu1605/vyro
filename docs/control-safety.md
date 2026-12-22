@@ -258,6 +258,22 @@ setting and change none.
 **Tests**: `gaming::tune::tests` (constructed files in each game's layout), and
 `gaming::tune::win::tests`.
 
+## Starting a game (3.4)
+
+Gaming's list comes from the stores' own records, which are only read: Steam's
+`libraryfolders.vdf` and `appmanifest_*.acf`, the Epic Games Launcher's `*.item` manifests, and
+GOG's and Ubisoft Connect's registry keys (`gaming::library`).
+
+- **The page names a game by its id only**, and it is found again in those records before it is
+  started. An id, a folder or a program that does not fit is no game: a Steam id is digits, an Epic
+  name is letters, digits, `-`, `_` and `.`, and a program is inside its game's folder.
+- **Started by its store's own address** (`steam://rungameid/<id>`, `com.epicgames.launcher://…`,
+  `uplay://launch/<id>/0`), or a GOG game by the program its key names. Windows asks first where
+  that program needs an administrator.
+- **Tune and play** does what the Tune button does, with the same Undo, except that a game not yet
+  seen to run under its goal keeps its own settings (`tune::at_play`).
+- **Covers** are the pictures Steam keeps of the player's library. None is fetched.
+
 ## A Mac's settings from Clokrix (3.2)
 
 The owner (2026-12-21): "add macOS settings to Clokrix". Asked how to make what only an

@@ -5,6 +5,7 @@
 // constructed MacBook Pro with macOS's settings.
 
 import type {
+  InstalledGame,
   BatteryHealth,
   Bloat,
   BloatItem,
@@ -659,6 +660,42 @@ function describe(s: Setting, name: string | null): string {
   }
 }
 
+/** The preview's constructed library: four stores, some played with Clokrix and most not. */
+const LIBRARY: InstalledGame[] = (
+  [
+    ['steam', '1091500', 'Cyberpunk 2077', 'cyberpunk2077.exe', 77, 1],
+    ['steam', '730', 'Counter-Strike 2', 'cs2.exe', 38, 9],
+    ['steam', '1145350', 'Hades II', 'hades2.exe', 12, 16],
+    ['steam', '1086940', "Baldur's Gate 3", 'bg3_dx11.exe', 146, 30],
+    ['steam', '413150', 'Stardew Valley', 'stardew valley.exe', 0.7, 44],
+    ['steam', '1245620', 'Elden Ring', 'eldenring.exe', 49, 61],
+    ['steam', '892970', 'Valheim', 'valheim.exe', 1.8, 90],
+    ['steam', '620', 'Portal 2', 'portal2.exe', 14, 210],
+    ['epic', 'alan', 'Alan Wake 2', 'alanwake2.exe', 91, null],
+    ['epic', 'rocket', 'Rocket League', 'rocketleague.exe', 24, null],
+    ['gog', '1207664643', 'The Witcher 3: Wild Hunt', 'witcher3.exe', null, null],
+    ['gog', '1423049311', 'Disco Elysium', 'disco.exe', null, null],
+    ['ubisoft', '5595', 'Trackmania', 'trackmania.exe', null, null],
+    ['ubisoft', '720', 'An Older Game', null, null, null],
+  ] as const
+).map(([store, id, name, exe, gb, days]) => ({
+  id: `${store}:${id}`,
+  store,
+  name,
+  exe,
+  size: gb === null ? null : Math.round(gb * 1e9),
+  played: days === null ? null : now() - days * 86_400,
+}));
+
+/** A constructed cover in place of Steam's picture. */
+function cover(id: string): string | null {
+  const g = LIBRARY.find((x) => x.id === id && x.store === 'steam');
+  if (!g) return null;
+  const h = (Number(id.split(':')[1]) * 47) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 90"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="hsl(${h} 70% 45%)"/><stop offset="1" stop-color="hsl(${h + 60} 60% 12%)"/></linearGradient></defs><path fill="url(#a)" d="M0 0h60v90H0z"/><circle cx="${15 + (h % 30)}" cy="24" r="11" fill="hsl(${h + 30} 90% 78%)"/><path fill="hsl(${h + 60} 50% 9%)" d="M0 66l16-20 12 13 14-22 18 26v27H0z"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 export async function simCall<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   const st = state;
   const out = (v: unknown): T => structuredClone(v) as T;
@@ -673,6 +710,22 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
     case 'untune_game':
       tuned.delete(String(args.exe).toLowerCase());
       return out(tuning(String(args.exe)));
+    case 'installed_games':
+      return out(isMac ? [] : LIBRARY.map((g) => ({ ...g, tuned: g.exe !== null && tuned.has(g.exe) })));
+    case 'game_cover':
+      return out(cover(String(args.id)));
+    case 'play_game': {
+      const g = LIBRARY.find((x) => x.id === args.id);
+      if (!g) throw { kind: 'notHere', detail: 'such game installed' };
+      const before = g.exe ? (tuned.get(g.exe)?.did.length ?? 0) : 0;
+      if (args.tune && g.exe) {
+        // Its own settings only once it ran under its goal (`tune::at_play`).
+        const v = tuning(g.exe);
+        const slow = v.look.verdict === 'low' || v.look.verdict === 'uneven';
+        tuneExtra(g.exe, v.steps.filter((s) => s.on && (s.id !== 'file' || slow)).map((s) => s.id));
+      }
+      return out({ name: g.name, did: g.exe ? (tuned.get(g.exe)?.did.slice(before) ?? []) : [], errors: [] });
+    }
     case 'low_games':
       return out([...new Set(SAMPLE_SESSIONS.map((s) => s.app.toLowerCase()))].filter((g) => tuning(g).look.verdict === 'low'));
     case 'bloatware':

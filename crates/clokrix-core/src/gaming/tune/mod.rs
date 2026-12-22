@@ -448,6 +448,18 @@ pub fn steps(now: &Now) -> Vec<Step> {
     out
 }
 
+/// What Tune and play does without showing its steps first (3.4): each that is on, but the game's
+/// own settings only once it was seen to run under its goal, or unevenly. A game that runs well, or
+/// has not been measured, keeps its looks.
+pub fn at_play(steps: &[Step], verdict: Verdict) -> Vec<StepId> {
+    let slow = matches!(verdict, Verdict::Low | Verdict::Uneven);
+    steps
+        .iter()
+        .filter(|s| s.on && (s.id != StepId::File || slow))
+        .map(|s| s.id)
+        .collect()
+}
+
 /// A Windows setting a tuning changed: as it was, and as it was put.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -479,6 +491,9 @@ impl Tuned {
     /// Tuning the game once more: the first "before" stays, and each setting goes back to where
     /// the first tuning found it.
     pub fn again(mut self, next: Tuned) -> Tuned {
+        // A change to the game's file still waiting for it to close goes on waiting, unless this
+        // time it was written.
+        let waiting = next.waiting || (self.waiting && next.file.is_empty());
         for c in next.file {
             match self.file.iter_mut().find(|f| f.key == c.key) {
                 Some(f) => {
@@ -502,7 +517,7 @@ impl Tuned {
         Tuned {
             at: next.at,
             before: self.before.or(next.before),
-            waiting: next.waiting,
+            waiting,
             boost: self.boost || next.boost,
             ..self
         }

@@ -145,8 +145,8 @@ pub struct Edition {
     pub ended_unseen: bool,
     /// What Pro costs once, for life.
     pub price: String,
-    /// What it costs by the month.
-    pub price_monthly: String,
+    /// What it costs by the month, while the checkout offers that.
+    pub price_monthly: Option<String>,
     /// The key in use is paid for month by month.
     pub month: Option<Month>,
 }
@@ -475,7 +475,8 @@ fn month_over(a: &Activation) -> &'static str {
     }
 }
 
-/// What the app shows, from what is kept; `prices` as [`prices_for`] names them.
+/// What the app shows, from what is kept; `prices` as [`prices_for`] names them, and `monthly` while
+/// the checkout offers the plan.
 pub fn edition(
     s: &Stored,
     now: i64,
@@ -483,6 +484,7 @@ pub fn edition(
     key: Option<&[u8; 32]>,
     can_buy: bool,
     prices: Prices,
+    monthly: bool,
 ) -> Edition {
     let tier = tier(s, now, pc, key);
     let trial_ends = key.and(s.trial_ends());
@@ -502,7 +504,7 @@ pub fn edition(
         can_buy: can_buy && key.is_some(),
         ended_unseen: tier == Tier::Free && !s.ended_seen && trial_ends.is_some_and(|e| e <= now),
         price: prices.once.into(),
-        price_monthly: prices.monthly.into(),
+        price_monthly: monthly.then(|| prices.monthly.into()),
         month: activation
             .filter(|_| tier == Tier::Pro)
             .and_then(|a| a.month()),
@@ -611,28 +613,28 @@ mod tests {
         let mut s = Stored::default();
         s.start(t0);
         let usd = prices_of(None, false);
-        let e = edition(&s, t0 + DAY, &pc(), Some(&key), true, usd);
+        let e = edition(&s, t0 + DAY, &pc(), Some(&key), true, usd, false);
         assert_eq!(e.tier, Tier::Trial);
         assert_eq!(e.trial_ends, Some(t0 + 7 * DAY));
         assert!(e.can_buy && !e.ended_unseen && e.key.is_none());
-        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd);
+        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd, false);
         assert_eq!(e.tier, Tier::Free);
         assert!(e.ended_unseen);
         s.ended_seen = true;
-        assert!(!edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd).ended_unseen);
+        assert!(!edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd, false).ended_unseen);
         s.key = Some("CLKX-ABCDE-FGHJK-MNPQR-STVWX".into());
         s.activation = Some(TOKEN.into());
-        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd);
+        let e = edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd, false);
         assert_eq!(e.tier, Tier::Pro);
         assert_eq!(e.key.as_deref(), Some("CLKX-•••••-•••••-•••••-STVWX"));
         s.claim = Some(Claim {
             code: new_claim(),
             until: t0 + 9 * DAY,
         });
-        assert!(edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd).buying);
-        assert!(!edition(&s, t0 + 10 * DAY, &pc(), Some(&key), true, usd).buying);
+        assert!(edition(&s, t0 + 8 * DAY, &pc(), Some(&key), true, usd, false).buying);
+        assert!(!edition(&s, t0 + 10 * DAY, &pc(), Some(&key), true, usd, false).buying);
         // No checkout built in: Pro, nothing to buy, no trial.
-        let e = edition(&s, t0, &pc(), None, true, usd);
+        let e = edition(&s, t0, &pc(), None, true, usd, false);
         assert_eq!((e.tier, e.can_buy, e.trial_ends), (Tier::Pro, false, None));
     }
 
@@ -648,11 +650,22 @@ mod tests {
             assert_eq!(said(c, false), ("$100", "$5.99"));
         }
         let s = Stored::default();
-        let e = edition(&s, 0, &pc(), None, true, prices_of(Some("IN"), false));
+        let e = edition(&s, 0, &pc(), None, true, prices_of(Some("IN"), false), true);
         assert_eq!(
-            (e.price.as_str(), e.price_monthly.as_str()),
-            ("₹10,000", "₹199")
+            (e.price.as_str(), e.price_monthly.as_deref()),
+            ("₹10,000", Some("₹199"))
         );
+        // Not named while the checkout does not offer it.
+        let e = edition(
+            &s,
+            0,
+            &pc(),
+            None,
+            true,
+            prices_of(Some("IN"), false),
+            false,
+        );
+        assert_eq!(e.price_monthly, None);
         // Pro for Mac (3.1): ₹15,000 in India, $180 elsewhere; this computer's own.
         assert_eq!(said(Some("IN"), true), ("₹15,000", "₹299"));
         assert_eq!(said(Some("US"), true), ("$180", "$8.99"));
@@ -692,7 +705,17 @@ mod tests {
             activation: Some(sign(&format!(r#","until":{until},"renews":{renews}"#))),
             ..Default::default()
         };
-        let at = |s: &Stored, now| edition(s, now, &pc(), Some(&key), true, prices_of(None, false));
+        let at = |s: &Stored, now| {
+            edition(
+                s,
+                now,
+                &pc(),
+                Some(&key),
+                true,
+                prices_of(None, false),
+                true,
+            )
+        };
         let e = at(&s, t0);
         assert_eq!((e.tier, e.note), (Tier::Pro, None));
         assert_eq!(

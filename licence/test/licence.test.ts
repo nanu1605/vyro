@@ -2449,6 +2449,15 @@ describe('the monthly plan (the owner, 2026-12-22: ₹199 a month in India, $5.9
   beforeAll(() => restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY));
   afterAll(() => restart());
 
+  it('tells the app whether the plan is on offer', async () => {
+    const plans = async () => (await fetch(`${base}/plans`, { headers: from() })).json();
+    expect(await plans()).toEqual({ monthly: true });
+    expect((await fetch(`${base}/plans`, { method: 'POST', headers: from() })).status).toBe(405);
+    await restart();
+    expect(await plans()).toEqual({ monthly: false });
+    await restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY);
+  });
+
   /** A plan chosen on the page: its subscription, and the first month's payment captured. */
   async function subscribe(x: { claim?: string | null; bill?: Record<string, unknown>; cur?: string; product?: string; amount?: number; currency?: string } = {}) {
     const r = await post('/order', { c: x.claim ?? null, name: BUYER, plan: 'monthly', ...(x.cur ? { cur: x.cur } : {}), ...(x.product ? { product: x.product } : {}), ...(x.bill ?? BILL) });

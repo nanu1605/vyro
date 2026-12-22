@@ -271,6 +271,8 @@ export type { TuneLook } from './bindings/TuneLook';
 export type { TuneStep } from './bindings/TuneStep';
 export type { TuneStepId } from './bindings/TuneStepId';
 export type { TuneTip } from './bindings/TuneTip';
+export type { GameStore } from './bindings/GameStore';
+export type { InstalledGame } from './bindings/InstalledGame';
 export type { ControlError } from './bindings/ControlError';
 export type { DisplayControls } from './bindings/DisplayControls';
 export type { DisplayMode } from './bindings/DisplayMode';

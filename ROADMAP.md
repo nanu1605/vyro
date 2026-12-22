@@ -7993,10 +7993,19 @@ in the checkout and the app. Then the game library and the sensor screen, then g
 - [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
 - [ ] **Release 3.3**, on the owner's go.
 
-### 3.3.1 — a monthly plan beside the lifetime key (branch `claude/vyro-3.2`)
+### 3.4.0 — the game library, and a monthly plan ready to be turned on (branch `claude/vyro-3.2`)
 
-₹199 a month in India and $5.99 elsewhere for Windows; ₹299 and $8.99 for a Mac. Lifetime stays
-₹10,000 and $100, ₹15,000 and $180. Everyone who has a lifetime key keeps it.
+- [x] **The game library** (`crates/clokrix-core/src/gaming/library/`, `src-tauri/src/library.rs`,
+      `YourGames.svelte`), Windows only: the games installed from Steam, Epic Games, GOG and Ubisoft
+      Connect beside the ones Clokrix has seen played, with Steam's own covers.
+  - Play starts one through its store. Tune and play tunes it first, and leaves the game's own
+    settings alone unless it was seen to run under its goal, or unevenly.
+  - Only the stores' records on the PC are read. Nothing is asked of a store.
+- [x] **A bug in 3.3.0's tuning**, found on the way: tuning a game again while its own settings
+      still waited for it to close forgot them (`Tuned::again`, with a test).
+
+**The monthly plan**: ₹199 a month in India and $5.99 elsewhere for Windows; ₹299 and $8.99 for a
+Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a lifetime key keeps it.
 [`docs/pro.md`](docs/pro.md) (The monthly plan) says how it works.
 
 - [x] **The checkout** (`licence/`): both ways beside each other, Razorpay's subscriptions, a tax
@@ -8004,19 +8013,29 @@ in the checkout and the app. Then the game library and the sensor screen, then g
       and the dashboard's months and next charge. Offered only with `MONTHLY` set to `on`, which it
       is not yet.
 - [x] **The app** (`crates/clokrix-core/src/edition/`, `src-tauri/src/edition.rs`, `BuyPro.svelte`,
-      `ProCard.svelte`): Monthly and For life wherever Pro is offered, when the next charge is, Cancel
-      the monthly plan, and a lifetime key bought here that ends the plan it replaces.
+      `ProCard.svelte`): Monthly beside For life while the checkout offers it (`/plans`), when the
+      next charge is, Cancel the monthly plan, and a lifetime key bought here that ends the plan it
+      replaces. So the app can be released before the plan is turned on.
 - [x] **The website's words:** the home page, the Mac's page, the terms, privacy and refunds pages
       rewritten for a plan, with the versions they replace kept.
-- [x] **Checked here** (2026-12-22): 124 checkout tests with Razorpay played by a stand-in, the Rust
-      and page tests, clippy for Linux and Windows, and the accessibility sweep with new checks for
-      the two ways to pay and a plan cancelled. No real subscription has been made yet.
+- [x] **Checked here** (2026-12-22): 1,216 Rust tests, 125 checkout tests with Razorpay played by a
+      stand-in, 374 page tests, clippy for Linux and Windows, and the accessibility sweep with new
+      checks for the library, the two ways to pay and a plan cancelled. No real subscription has
+      been made yet, and no game has been started from Clokrix on a real PC.
 - [ ] **CI** on the pushed branch.
+- [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
+- [ ] **Release 3.4**, on the owner's go.
 - [ ] **The owner, in Razorpay's dashboard:** `docs/pro.md`, Setting it up, step 8: Subscriptions on,
       foreign cards charged monthly in dollars, the webhook's `subscription.` events.
 - [ ] **The owner's read** of the terms, privacy and refunds pages for a plan.
-- [ ] **Deploy, then release 3.3.1**, on the owner's go: the policy pages' dates set to that day, and
-      `MONTHLY` to `on`. `main` is not moved past 3.3.0 before that.
+- [ ] **Turn the plan on**, on the owner's go: the policy pages' dates set to that day,
+      `MONTHLY` set to `on`, and a note in the next version's What's new. The website is not
+      deployed from this branch before that, since its policy pages already speak of the plan.
+
+### Next
+
+- [ ] **Sensor screen:** a small or second display showing the sensors full screen.
+- [ ] **Game clips:** the last moments of a game, saved.
 
 ## Risks
 

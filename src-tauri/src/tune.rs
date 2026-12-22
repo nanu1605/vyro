@@ -295,15 +295,46 @@ fn write_file(
 #[tauri::command]
 pub async fn tune_game(
     app: AppHandle,
-    engine: State<'_, Engine>,
-    controls: State<'_, Controls>,
-    tunes: State<'_, Tunes>,
     exe: String,
     steps: Vec<StepId>,
 ) -> Result<TuneView, ControlError> {
     check_exe(&exe)?;
     let view = see(&app, &exe, Vec::new()).await?;
-    let path = controls.game_path(&exe);
+    apply(&app, &exe, view, &steps).await
+}
+
+/// Tunes a game about to be started (3.4), as [`tune::at_play`] picks: what was done, in words, and
+/// why any of it was not.
+pub async fn for_play(
+    app: &AppHandle,
+    exe: &str,
+) -> Result<(Vec<String>, Vec<ControlError>), ControlError> {
+    check_exe(exe)?;
+    let view = see(app, exe, Vec::new()).await?;
+    let before = view.tuned.as_ref().map_or(0, |t| t.did.len());
+    let steps = tune::at_play(&view.steps, view.look.verdict);
+    if steps.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let after = apply(app, exe, view, &steps).await?;
+    let did = after.tuned.map(|t| t.did).unwrap_or_default();
+    Ok((did.into_iter().skip(before).collect(), after.errors))
+}
+
+/// This game has a tuning in force.
+pub fn is_tuned(app: &AppHandle, exe: &str) -> bool {
+    lock(&app.state::<Tunes>().book).tuned(exe).is_some()
+}
+
+async fn apply(
+    app: &AppHandle,
+    exe: &str,
+    view: TuneView,
+    steps: &[StepId],
+) -> Result<TuneView, ControlError> {
+    let (engine, controls) = (app.state::<Engine>(), app.state::<Controls>());
+    let tunes = app.state::<Tunes>();
+    let path = controls.game_path(exe);
     let mut errors = Vec::new();
     let mut t = Tuned {
         at: unix_now(),
@@ -368,15 +399,15 @@ pub async fn tune_game(
             b.tuned.insert(key, all);
         });
         // Playing now: the boost starts at once.
-        let playing = crate::gaming::effective(&app)
+        let playing = crate::gaming::effective(app)
             .game
-            .is_some_and(|g| g.eq_ignore_ascii_case(&exe));
+            .is_some_and(|g| g.eq_ignore_ascii_case(exe));
         if boost && playing {
             tunes.boost();
         }
         log::info!("tune: {exe}");
     }
-    see(&app, &exe, errors).await
+    see(app, exe, errors).await
 }
 
 /// Puts back what a game's tuning changed; what was changed again since is left as it is.

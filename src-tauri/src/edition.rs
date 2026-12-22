@@ -8,7 +8,7 @@
 //! recording, so it is all there once Pro comes back.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -26,6 +26,8 @@ const MAC: bool = cfg!(target_os = "macos");
 const BUY_WINDOW: i64 = 30 * 60;
 /// How often a purchase is asked after, while waited for.
 const CLAIM_EVERY: Duration = Duration::from_secs(5);
+/// How often the checkout is asked whether it offers the monthly plan, where Pro can be bought.
+const PLANS_EVERY: i64 = 12 * 3600;
 /// How often the checkout is asked again to cancel the plan of a key replaced here.
 const STOP_EVERY: i64 = 10 * 60;
 
@@ -50,6 +52,9 @@ pub struct EditionState {
     tier: Mutex<Tier>,
     /// What Pro costs where Windows says this PC is (2.5.2): in rupees in India, dollars elsewhere.
     prices: Prices,
+    /// The checkout offers the monthly plan, as it last said, and when it was asked.
+    monthly: AtomicBool,
+    monthly_asked: AtomicI64,
     /// When the plan of a key replaced here was last asked to be cancelled.
     stop_tried: AtomicI64,
 }
@@ -93,6 +98,8 @@ impl EditionState {
             stored: Mutex::new(stored),
             tier: Mutex::new(tier),
             prices: edition::prices_for(edition::home_country().as_deref()),
+            monthly: AtomicBool::new(false),
+            monthly_asked: AtomicI64::new(0),
             stop_tried: AtomicI64::new(0),
         };
         if changed {
@@ -117,6 +124,7 @@ impl EditionState {
             self.key.as_ref(),
             checkout().is_some(),
             self.prices,
+            self.monthly.load(Relaxed),
         )
     }
 
@@ -258,6 +266,7 @@ fn watch(app: &AppHandle) {
         }
         last_minute = now;
         recheck(app, &state, now);
+        ask_plans(app, &state, now);
         if *lock(&state.tier) != state.tier() {
             changed(app);
         }
@@ -350,6 +359,24 @@ fn recheck(app: &AppHandle, state: &EditionState, now: i64) {
     };
     if stand(state, standing, now, about) {
         changed(app);
+    }
+}
+
+/// Before Pro: whether the checkout offers the monthly plan, asked at start and twice a day, with
+/// nothing in the request. Not reached: asked again in a minute.
+fn ask_plans(app: &AppHandle, state: &EditionState, now: i64) {
+    if state.tier() == Tier::Pro || (now - state.monthly_asked.load(Relaxed)).abs() < PLANS_EVERY {
+        return;
+    }
+    let Some(checkout) = checkout() else { return };
+    match checkout.monthly() {
+        Ok(on) => {
+            state.monthly_asked.store(now, Relaxed);
+            if state.monthly.swap(on, Relaxed) != on {
+                changed(app);
+            }
+        }
+        Err(e) => log::debug!("edition: plans: {e}"),
     }
 }
 

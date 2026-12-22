@@ -157,7 +157,7 @@ everything else: Health and alerts, fan control, GPU tuning, History, the Benchm
 of this PC, desktop widgets, the game overlay, the phone app, ambient lighting and the phone
 wheel (2.6). It costs $100 once, for life, on
 one PC (₹10,000 in India, including all taxes, from 2.5.2), or $5.99 a month (₹199 in India, from
-3.3.1) until you cancel, and can move to another. Every PC gets Pro for 7 days from the first start
+3.4) until you cancel, and can move to another. Every PC gets Pro for 7 days from the first start
 of 2.5. Settings → Clokrix Pro opens the checkout in the browser, and Pro turns on by itself once it
 is paid; a monthly plan is cancelled there too.
 [`docs/pro.md`](docs/pro.md) explains the trial, the monthly plan, one PC, what is sent, and the
@@ -290,6 +290,9 @@ into a processor are not tuned.
   back, profile changes and the overlay shown or hidden. Any moment also shows a minute either
   side of the PC's sensor history, while that history is kept (7 days).
 
+- **The game library** (3.4, Windows). Your games lists every game installed from Steam, Epic Games,
+  GOG and Ubisoft Connect, beside the ones Clokrix has seen played, with Steam's own covers. Play
+  starts one through its store; Tune and play tunes it first.
 - **Tuning a game** (3.3). A game's window has a goal in FPS (60 until you change it) and says how
   the game runs against it and what holds it back: the graphics card, the processor or a limit.
   "Tune this game" then does what would help on this PC, each part listed first and yours to

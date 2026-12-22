@@ -10,7 +10,7 @@ Clokrix comes in two packages:
   profiles and the phone app.
 
 Pro costs **$100, once, for life, on one PC**, and **₹10,000 in India** (including all taxes;
-the owner, 2026-11-16, from 2.5.2's checkout). From 3.3.1 it can also be paid for month by month:
+the owner, 2026-11-16, from 2.5.2's checkout). From 3.4 it can also be paid for month by month:
 **$5.99 a month**, and **₹199 in India** (The monthly plan, below). Jainav Infotech Private
 Limited sells it, and Razorpay takes the payment.
 
@@ -45,7 +45,7 @@ views with a lock.
 
 ## Buying
 
-1. **Monthly or For life** (Settings → Clokrix Pro, or any Pro view; Buy Pro before 3.3.1) opens
+1. **Monthly or For life** (Settings → Clokrix Pro, or any Pro view; Buy Pro before 3.4) opens
    the checkout in the browser with that choice made. The page link carries a one-time code the
    app made for this purchase.
 2. **Pay ₹10,000 or $100 there.** Razorpay's own checkout takes cards and the rest (in rupees,
@@ -99,7 +99,7 @@ at a time. Windows' Pro stays ₹10,000 and $100.
   for one Mac`); GST works as for Windows.
 - **The dashboard** marks each Mac key, counts each product, and Give a key asks which one.
 
-## The monthly plan (3.3.1)
+## The monthly plan (3.4)
 
 The owner, 2026-12-22: "the monthly user has to pay Rs 199 in India and for lifetime they have to
 pay 10,000 rupees"; abroad, "$5.99 a month (Recommended)"; for a Mac, "₹299 and $8.99
@@ -126,11 +126,13 @@ pay 10,000 rupees"; abroad, "$5.99 a month (Recommended)"; for a Mac, "₹299 an
   its key off.
 - **The dashboard** shows each monthly key's months paid, when it is charged next and whether it was
   cancelled. **Cancel** there cancels its plan too.
-- **An app before 3.3.1** takes a monthly key, and learns at its weekly check that it has ended.
+- **An app before 3.4** takes a monthly key, and learns at its weekly check that it has ended.
 
 The checkout offers it only with `MONTHLY` set to `on` in `licence/wrangler.jsonc` (Setting it up,
-step 8). Turned off, plans already running go on. Razorpay's plans, one for each product and
-currency, are made by the checkout the first time each is needed.
+step 8), and the app shows Monthly only while it does: before Pro, it asks `/plans` at start and
+every 12 hours, with nothing about the PC in the request. So the app can be released first, and the
+deploy alone opens the plan. Turned off, plans already running go on. Razorpay's plans, one for
+each product and currency, are made by the checkout the first time each is needed.
 
 ## Keys given, not sold (2.5.5)
 
@@ -521,8 +523,8 @@ last two variables.
      for it there). For the price in dollars, ask Razorpay's support to confirm that foreign cards
      may be charged monthly on this account.
    - **The webhook:** edit the Live one and tick every event that starts with `subscription.`.
-   - **Then deploy** with `"MONTHLY": "on"` in `licence/wrangler.jsonc`, on your go, and release the
-     app that offers it after that.
+   - **Then deploy** with `"MONTHLY": "on"` in `licence/wrangler.jsonc`, on your go. Clokrix 3.4 and
+     later show Monthly within 12 hours, or at their next start.
    - **Try it** with a purchase of your own: buy a month at ₹199, see the invoice's email, cancel it
      in Clokrix, see the subscription cancelled in Razorpay, then refund the payment there. The PC
      turns Free at its next check.

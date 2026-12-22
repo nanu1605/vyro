@@ -35,9 +35,9 @@ endedUnseen: boolean,
  */
 price: string, 
 /**
- * What it costs by the month.
+ * What it costs by the month, while the checkout offers that.
  */
-priceMonthly: string, 
+priceMonthly: string | null, 
 /**
  * The key in use is paid for month by month.
  */

@@ -26,6 +26,7 @@
 //   GET, POST /cancel        the page that cancels a monthly plan, with its key and the email its
 //                            invoices go to: no more charges, Pro until the month ends.
 // The app's side, as JSON:
+//   GET  /plans              {monthly}: whether the monthly plan is on offer; asked with nothing.
 //   GET  /claim/<claim>      the key of the purchase the app opened, once paid; given once.
 //   POST /activate           {key, pc, move?, about?}: Pro on this PC; answers a signed activation.
 //   POST /release            {key, pc}: the key off this PC, for another to take.
@@ -548,6 +549,12 @@ export default {
           plan: monthlyOpen(env) ? chosenPlan(url.searchParams.get('plan')) : 'lifetime',
         }),
       );
+    }
+
+    // What the app may offer: asked with nothing in it (3.4).
+    if (path === '/plans') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'not-allowed' });
+      return json(200, { monthly: monthlyOpen(env) && razorpay(env) !== null });
     }
 
     // Cancelling a monthly plan: as easy as starting it, from here or from the app (/stop).

@@ -140,6 +140,22 @@ impl Controls {
         None
     }
 
+    /// Remembers where games are, by their programs' file names, as the stores say (3.4). One seen
+    /// running keeps the path it ran from.
+    pub fn know_paths(&self, found: impl Iterator<Item = String>) {
+        let mut paths = lock(&self.paths);
+        let had = paths.len();
+        for p in found {
+            let name = p.rsplit(['\\', '/']).next().unwrap_or(&p).to_lowercase();
+            paths.entry(name).or_insert(p);
+        }
+        if let Some(f) = self.paths_file.as_ref().filter(|_| paths.len() != had) {
+            if let Err(e) = files::write_json(f, &*paths) {
+                log::warn!("controls: {}: {e}", f.display());
+            }
+        }
+    }
+
     fn save(&self, log: &Log) {
         if let Some(p) = &self.path {
             if let Err(e) = files::write_json(p, log) {

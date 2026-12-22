@@ -257,7 +257,8 @@ Razorpay and Resend may also handle data in other countries.</p>
 <p>Clokrix's readings stay on your computer, unless you pair a phone (below). For Pro, the app sends this website the
 key and the computer's hash: to turn Pro on, to move it, to cancel a monthly plan, and at most once a week to check
 the key is still good. On a monthly plan it checks about once a day, and every few hours once a month is over until the
-next is paid.
+next is paid. Before you have Pro, it asks this website now and then whether the monthly plan is on offer, with nothing
+about you or the computer in the request.
 Since version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows
 and Clokrix versions, so we can help with your key and see which PC it is on. Clokrix for Mac sends the same of a
 Mac: its name as your network knows it, its chip and graphics, its macOS and Clokrix versions, and that it is a Mac.

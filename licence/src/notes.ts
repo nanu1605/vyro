@@ -7,11 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
-    "version": "3.3.1",
+    "version": "3.4.0",
     "items": [
       {
-        "title": "Pro by the month, or for life",
-        "text": "Clokrix Pro can now be paid for month by month as well as once for life. Cancel a monthly plan whenever you like, in Settings → Clokrix Pro or on the website: nothing more is charged, and Pro stays on until the month you paid for ends. A key you already have stays yours for life."
+        "title": "Your game library, with Tune and play",
+        "text": "Gaming now lists the games installed from Steam, Epic Games, GOG and Ubisoft Connect, with their covers from Steam’s own pictures on your PC. Play starts a game through its store. Tune and play first gives it Windows’ fastest settings, and lowers its own costliest ones only if Clokrix has seen it run under your goal. Nothing is asked of a store or sent to one."
+      },
+      {
+        "title": "Tuning keeps its place",
+        "text": "Tuning a game again while its own settings still waited for it to close made Clokrix forget them. They now change as soon as it closes, as they should."
       }
     ]
   },

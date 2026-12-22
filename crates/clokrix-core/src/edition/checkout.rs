@@ -224,6 +224,23 @@ impl Checkout {
         }
     }
 
+    /// Whether the checkout offers the monthly plan now. One from before 3.4 does not know the
+    /// question, and has none.
+    pub fn monthly(&self) -> Result<bool, Refusal> {
+        #[derive(Deserialize)]
+        struct Got {
+            monthly: bool,
+        }
+        let a = self.call("GET", "/plans", None)?;
+        match a.status {
+            200 => serde_json::from_str::<Got>(&a.body)
+                .map(|g| g.monthly)
+                .map_err(|e| Refusal::Unreachable(format!("unexpected answer: {e}"))),
+            404 => Ok(false),
+            s => Err(refusal(s, &a.body)),
+        }
+    }
+
     /// `key`'s monthly plan, cancelled: nothing more is charged, and Pro stays on to the end of the
     /// month that was paid for.
     pub fn stop(&self, key: &str, pc: &str) -> Result<(), Refusal> {
@@ -433,6 +450,8 @@ mod tests {
             (200, r#"{"ok":true,"until":1800000000}"#),
             (404, r#"{"error":"no-plan"}"#),
             (502, r#"{"error":"razorpay"}"#),
+            (200, r#"{"monthly":true}"#),
+            (404, r#"{"error":"not-found"}"#),
         ]);
         let pc = "ab".repeat(32);
         let key = "CLKX-ABCDE-FGHJK-MNPQR-STVWX";
@@ -450,7 +469,10 @@ mod tests {
             c.stop(key, &pc),
             Err(Refusal::Other(502, "razorpay".into()))
         );
+        assert_eq!((c.monthly(), c.monthly()), (Ok(true), Ok(false)));
         let asked = t.join().unwrap();
+        assert!(asked[6].starts_with("GET /plans HTTP/1.1"));
+        assert!(!asked[6].contains(key) && !asked[6].contains(&pc));
         assert!(asked[3].starts_with("POST /stop HTTP/1.1"));
         assert!(asked[3].ends_with(&json!({ "key": key, "pc": pc }).to_string()));
     }

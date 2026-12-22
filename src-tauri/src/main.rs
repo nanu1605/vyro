@@ -21,6 +21,7 @@ mod edition;
 mod engine;
 mod gaming;
 mod gpu_tune;
+mod library;
 mod lighting;
 mod look;
 mod migrate;
@@ -152,6 +153,9 @@ fn main() {
             tune::untune_game,
             tune::set_game_goal,
             tune::low_games,
+            library::installed_games,
+            library::game_cover,
+            library::play_game,
             bloat::bloatware,
             bloat::stop_bloatware,
             bloat::remove_bloatware,

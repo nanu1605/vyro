@@ -17,6 +17,8 @@
   let { lifeOnly = false, before }: Props = $props();
 
   const e = $derived(edition.e);
+  /** The checkout offers the plan, and none runs here. */
+  const monthly = $derived(lifeOnly ? null : (e?.priceMonthly ?? null));
   let error = $state<string | null>(null);
 
   async function buy(plan: Plan): Promise<void> {
@@ -32,10 +34,10 @@
 
 {#if e}
   <div class="ways">
-    {#if !lifeOnly}
+    {#if monthly}
       <button type="button" disabled={!e.canBuy} onclick={() => void buy('monthly')}>
         <span class="what">Monthly</span>
-        <span class="price"><b>{e.priceMonthly}</b> a month</span>
+        <span class="price"><b>{monthly}</b> a month</span>
         <span class="how">Cancel at any time</span>
       </button>
     {/if}

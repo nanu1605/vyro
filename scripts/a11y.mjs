@@ -1835,7 +1835,7 @@ async function sweepTuning(browser, theme, width) {
   await noSidewaysScroll(page, at('before'));
   await sheet.getByRole('button', { name: 'Tune this game' }).click();
   await sheet.getByRole('button', { name: 'Undo tuning' }).waitFor({ timeout: 3000 }).catch(() => problem(at('Tune'), 'does not say it was tuned'));
-  expect(await sheet.getByText(/^Tuned\. Close Cyberpunk2077 once/).count(), 'Tune', 'does not say the game’s own settings wait');
+  expect(await sheet.getByText(/^Tuned\. Close Cyberpunk 2077 once/).count(), 'Tune', 'does not say the game’s own settings wait');
   await axe(page, at('after'));
   await sheet.getByRole('button', { name: 'Undo tuning' }).click();
   await sheet.getByRole('button', { name: 'Tune this game' }).waitFor({ timeout: 3000 }).catch(() => problem(at('Undo'), 'the button is not back'));
@@ -1849,6 +1849,54 @@ async function sweepTuning(browser, theme, width) {
   expect((await card.getByText('Low FPS').count()) === 0, 'the game’s card', 'still marked as low');
   await page.locator('button.game').filter({ hasText: 'Hades' }).click();
   await page.getByRole('dialog', { name: /Hades/ }).getByText(/82 → \d+ FPS \(\+\d+%\)/).waitFor({ timeout: 3000 }).catch(() => problem(at('what it gained'), 'before and after are not shown'));
+  await ctx.close();
+}
+
+/** The games installed (3.4): each store's named, found by a word, started, and tuned first. */
+async function sweepLibrary(browser, theme, width) {
+  const at = (what) => `Game library · ${what} · ${theme} ${width}px`;
+  const { ctx, page } = await open(browser, BASE, { width, theme });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(1200);
+  const expect = (ok, what, why) => {
+    checks++;
+    if (!ok) problem(at(what), why);
+  };
+  await tab(page, 'Gaming');
+  const lib = page.locator('#game-library');
+  const tiles = lib.locator('li.tile');
+  await lib.getByRole('button', { name: 'Show all 14 games' }).waitFor({ timeout: 3000 }).catch(() => problem(at('list'), 'does not offer the rest'));
+  expect((await tiles.count()) === 12, 'list', `${await tiles.count()} games shown at first, not 12`);
+  // Asked for as they come near.
+  await lib.scrollIntoViewIfNeeded();
+  await lib.locator('.cover img').first().waitFor({ timeout: 3000 }).catch(() => {});
+  expect((await lib.locator('.cover img').count()) >= 1, 'covers', "no cover from Steam's pictures");
+  await axe(page, at('list'));
+  await noSidewaysScroll(page, at('list'));
+  await lib.getByRole('button', { name: 'Show all 14 games' }).click();
+  expect((await tiles.count()) === 14, 'Show all', `${await tiles.count()} games shown, not 14`);
+  // One whose program could not be told can be started, and has no window or tuning.
+  const older = tiles.filter({ hasText: 'An Older Game' });
+  expect((await older.getByRole('button').count()) === 1, 'no program', 'offers more than Play');
+  const find = lib.getByRole('searchbox', { name: 'Find a game' });
+  await find.fill('nothing like this');
+  await lib.getByText('No game here has').waitFor({ timeout: 2000 }).catch(() => problem(at('Find'), 'says nothing when none is found'));
+  await find.fill('baldur');
+  expect((await tiles.count()) === 1, 'Find', `${await tiles.count()} found, not 1`);
+  await tiles.getByRole('button', { name: 'Tune and play' }).click();
+  await lib.getByText(/^Tuned Baldur's Gate 3, \d+ changes?\. Starting it now\.$/).waitFor({ timeout: 3000 }).catch(() => problem(at('Tune and play'), 'does not say what it did'));
+  await tiles.getByText('Tuned', { exact: true }).waitFor({ timeout: 3000 }).catch(() => problem(at('Tune and play'), 'the game is not marked as tuned'));
+  expect((await tiles.getByRole('button', { name: 'Tune and play' }).count()) === 0, 'Tune and play', 'still offered once tuned');
+  // Not measured yet, so its looks were left alone.
+  await tiles.locator('button.game').click();
+  const sheet = page.getByRole('dialog', { name: /Baldur's Gate 3/ });
+  await sheet.getByRole('button', { name: 'Undo tuning' }).waitFor({ timeout: 3000 }).catch(() => problem(at('its window'), 'no Undo'));
+  expect((await sheet.getByText('Not measured yet').count()) === 1, 'its window', 'does not say it was not measured');
+  await axe(page, at('its window'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await tiles.getByRole('button', { name: "Play Baldur's Gate 3" }).click();
+  await lib.getByText("Starting Baldur's Gate 3.").waitFor({ timeout: 3000 }).catch(() => problem(at('Play'), 'does not say it starts'));
   await ctx.close();
 }
 
@@ -2448,6 +2496,7 @@ try {
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepWindows(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepBloat(browser, theme, w)));
     for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepTuning(browser, theme, w)));
+    for (const theme of THEMES) await Promise.all([1440, 390].map((w) => sweepLibrary(browser, theme, w)));
     await sweepLists(browser);
     for (const theme of THEMES) await sweepFree(browser, theme);
     await sweepViewScroll(browser);

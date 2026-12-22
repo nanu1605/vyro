@@ -346,6 +346,56 @@ fn a_low_game_is_told_of_once_a_day() {
     assert_eq!(serde_json::from_str::<Book>("{}").unwrap(), Book::default());
 }
 
+/// Pressed again for another step while the game's own settings still wait for it to close.
+#[test]
+fn tuning_again_does_not_forget_what_waits_for_the_game_to_close() {
+    let change = change_of_shadows();
+    let waits = Tuned {
+        file: vec![change.clone()],
+        waiting: true,
+        ..Tuned::default()
+    };
+    let boost = Tuned {
+        boost: true,
+        ..Tuned::default()
+    };
+    let both = waits.clone().again(boost);
+    assert!(both.waiting && both.boost && both.file == vec![change.clone()]);
+    let written = Tuned {
+        file: vec![change],
+        ..Tuned::default()
+    };
+    assert!(!waits.again(written).waiting);
+}
+
+/// Tune and play (3.4) leaves a game's looks alone unless it was seen to run slowly.
+#[test]
+fn at_play_a_games_own_settings_change_only_once_it_ran_slowly() {
+    let all = steps(&Now {
+        file: Some(vec![change_of_shadows()]),
+        ..now()
+    });
+    assert!(all.iter().any(|s| s.id == StepId::File && s.on));
+    let quiet = at_play(&all, Verdict::Unknown);
+    assert!(!quiet.is_empty() && !quiet.contains(&StepId::File));
+    assert_eq!(at_play(&all, Verdict::Good), quiet);
+    assert!(at_play(&all, Verdict::Low).contains(&StepId::File));
+    // Off by itself, for its anti-cheat: off here too.
+    let guarded = steps(&Now {
+        file: Some(vec![change_of_shadows()]),
+        anti_cheat: true,
+        ..now()
+    });
+    assert!(!at_play(&guarded, Verdict::Low).contains(&StepId::File));
+}
+
+fn change_of_shadows() -> FileChange {
+    plan(Format::Unreal, UNREAL, Limit::Gpu, Level::Gentle)
+        .into_iter()
+        .next()
+        .unwrap()
+}
+
 #[test]
 fn tuning_again_still_goes_back_to_the_start() {
     let c = |from: &str, to: &str| FileChange {

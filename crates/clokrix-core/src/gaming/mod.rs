@@ -8,6 +8,7 @@ pub mod auto;
 pub mod capture;
 pub mod csv;
 pub mod foreground;
+pub mod library;
 pub mod markers;
 pub mod overlay;
 pub mod replay;
