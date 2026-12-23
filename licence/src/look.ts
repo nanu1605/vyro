@@ -265,6 +265,9 @@ export const SITE_STYLE = `
   main:not(.bleed) h1 { margin-bottom: 18px; text-shadow: -0.045em -0.03em 0 var(--magenta), 0.045em 0.03em 0 var(--cyan); animation: lock-t 0.9s var(--out) both; }
   @keyframes lock-t { from { opacity: 0; text-shadow: -1.4em -0.1em 0 var(--magenta), 1.4em 0.1em 0 var(--cyan); } 40% { opacity: 1; } }
   main:not(.bleed) p, main:not(.bleed) li { color: #cbd2df; }
+  /* What is wrong, told apart from the words around it. */
+  main:not(.bleed) p.err { color: #ff8a80; }
+  main:not(.bleed) :is(input, select, textarea)[aria-invalid='true'] { margin-bottom: 8px; border-color: #ff8a80; }
 
   @media (max-width: 860px) {
     .show, .last .in-band, .feature, .feature:nth-child(even), .two, .plan-grid { grid-template-columns: minmax(0, 1fr); }

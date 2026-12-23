@@ -26,13 +26,32 @@
 // emailed to its buyer (mail.ts), again after a failure, MAIL_TRIES times within MAIL_DAYS. One
 // made while Resend's key was missing gets its first try once the key is there, at the ledger's
 // next start (setting a secret, or a deploy, starts it again), whatever its age.
+//
+// Withdrawals sent on the website (withdraw.ts, 2026-12-24) are kept as they were sent, with when,
+// and their confirmations emailed the same way. Each looks its purchase up anew, so it shows as
+// refunded once Razorpay says the purchase is.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CHALLENGE_SECONDS, GRACE_DAYS, MAX_DEVICES, MOVE_DAYS, newKey, productOf, RATE_PER_MIN, WRONG_PER_HOUR, type AboutPc, type Product } from './rules';
+import {
+  CHALLENGE_SECONDS,
+  GRACE_DAYS,
+  inEuOrUk,
+  MAX_DEVICES,
+  MOVE_DAYS,
+  newKey,
+  productOf,
+  RATE_PER_MIN,
+  REFUND_DAYS_EU,
+  refundDays,
+  WRONG_PER_HOUR,
+  type AboutPc,
+  type Product,
+} from './rules';
 import {
   CREDIT_SERIES,
   financialYear,
   GIVEN_SERIES,
+  invoiceNumber,
   makeCredit,
   makeInvoice,
   SERIES,
@@ -45,7 +64,19 @@ import {
   type SellerTax,
 } from './gst';
 import { mailer, sendInvoice } from './mail';
-import { KEEP_DAYS, ticketNumber, type Complaint, type NewComplaint } from './complaints';
+import { KEEP_DAYS, ticketNumber, type Complaint, type NewComplaint, type Signer } from './complaints';
+import {
+  daysEnd,
+  guessable,
+  SAME_KEPT,
+  sendWithdrawal,
+  UNKNOWN_KEPT,
+  UNKNOWN_MAILED,
+  WITHDRAWAL_SERIES,
+  type Bought,
+  type NewWithdrawal,
+  type Withdrawal,
+} from './withdraw';
 
 /** What the ledger reads of the Worker's settings: how to email invoices (mail.ts). */
 export interface LedgerEnv {
@@ -67,8 +98,11 @@ export const MAIL_DAYS = 3;
 const MAIL_WAIT = [60, 300, 1800, 3 * 3600, 12 * 3600];
 /** A document still to email (with MAIL_TRIES and the oldest issue time retried). */
 const PENDING = 'mailed IS NULL AND tries < ? AND (issued >= ? OR tries = 0)';
-/** Where invoices and credit notes are kept: each emailed the same way. */
-type Docs = 'invoices' | 'credits';
+/** Where invoices, credit notes and withdrawals are kept: each emailed the same way. */
+type Docs = 'invoices' | 'credits' | 'withdrawals';
+/** Each with the name its emails go by (mail.ts, `idem`). */
+const MAILED: Record<Docs, string> = { invoices: 'invoice', credits: 'credit', withdrawals: 'withdrawal' };
+const DOCS = Object.keys(MAILED) as Docs[];
 
 export const LEDGER_NAME = 'ledger';
 
@@ -249,6 +283,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
         name TEXT NOT NULL, email TEXT NOT NULL, about TEXT, text TEXT NOT NULL, acked INTEGER, acked_by TEXT, resolved INTEGER,
         resolution TEXT, UNIQUE (fy, seq)
       );
+      CREATE TABLE IF NOT EXISTS withdrawals (
+        number TEXT PRIMARY KEY, fy TEXT NOT NULL, seq INTEGER NOT NULL, issued INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL,
+        purchase TEXT NOT NULL, lic TEXT, known INTEGER NOT NULL DEFAULT 0, doc TEXT NOT NULL, mailed INTEGER, mailing INTEGER,
+        tries INTEGER NOT NULL DEFAULT 0, next INTEGER, closed INTEGER, closing TEXT, UNIQUE (fy, seq)
+      );
       CREATE TABLE IF NOT EXISTS plans (name TEXT PRIMARY KEY, id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (
         id TEXT PRIMARY KEY, claim TEXT, created INTEGER NOT NULL, product TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL,
@@ -291,13 +330,13 @@ export class Ledger extends DurableObject<LedgerEnv> {
     this.mailWaiting();
   }
 
-  /** The alarm now, if an invoice or credit note is due to be emailed. Without Resend's key the
-   * alarm does nothing and is not set again, so documents made then (and any whose try is
-   * overdue) would otherwise wait for the next sale. */
+  /** The alarm now, if an invoice, a credit note or a withdrawal's confirmation is due to be
+   * emailed. Without Resend's key the alarm does nothing and is not set again, so documents made
+   * then (and any whose try is overdue) would otherwise wait for the next sale. */
   private mailWaiting(): void {
     if (!mailer(this.env)) return;
     const now = this.now();
-    const due = (['invoices', 'credits'] as const).some(
+    const due = DOCS.some(
       (t) =>
         this.sql
           .exec(`SELECT 1 FROM ${t} WHERE ${PENDING} AND COALESCE(next, 0) <= ? AND COALESCE(mailing, 0) <= ? LIMIT 1`, MAIL_TRIES, now - MAIL_DAYS * DAY, now, now - 120)
@@ -330,12 +369,18 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** The billing details of orders never paid, forgotten once BILL_DAYS old; and complaints
-   * resolved KEEP_DAYS ago, deleted (complaints.ts). */
+   * resolved KEEP_DAYS ago, deleted (complaints.ts), as are withdrawals closed or refunded then
+   * (withdraw.ts). */
   private forgetBills(): void {
     this.sql.exec('UPDATE orders SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
     // A subscription's are kept while it may still be charged: each month's invoice needs them.
     this.sql.exec('UPDATE subs SET bill = NULL WHERE lic IS NULL AND bill IS NOT NULL AND created < ?', this.now() - BILL_DAYS * DAY);
     this.sql.exec('DELETE FROM complaints WHERE resolved IS NOT NULL AND resolved < ?', this.now() - KEEP_DAYS * DAY);
+    this.sql.exec(
+      `DELETE FROM withdrawals WHERE COALESCE(closed, (SELECT l.revoked FROM licences l
+        WHERE l.lic = withdrawals.lic AND COALESCE(l.revoked_by, 'refund') = 'refund')) < ?`,
+      this.now() - KEEP_DAYS * DAY,
+    );
   }
 
   /** Razorpay's plan kept under `name` (its keys, product, currency and price), or null. */
@@ -550,6 +595,143 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return r.rowsWritten > 0;
   }
 
+  /** The licence a purchase's name is of (withdraw.ts, purchaseNamed), or null. */
+  private namedBy(purchase: string): string | null {
+    const lic = (q: string) => this.sql.exec<{ lic: string | null }>(q, purchase).toArray()[0]?.lic ?? null;
+    if (purchase.startsWith('CLKX-')) return lic('SELECT lic FROM licences WHERE key = ?');
+    if (purchase.startsWith('pay_')) return lic('SELECT lic FROM licences WHERE payment = ?') ?? lic('SELECT lic FROM months WHERE payment = ?');
+    if (purchase.startsWith('order_')) return lic('SELECT lic FROM orders WHERE id = ?');
+    if (purchase.startsWith('sub_')) return lic('SELECT lic FROM subs WHERE id = ?');
+    // A month's invoice is kept under its licence and its number (`<lic>/2`).
+    return lic('SELECT lic FROM invoices WHERE number = ?')?.split('/')[0] ?? null;
+  }
+
+  /** The purchase of licence `lic` as it is now, for a withdrawal that gave `email`; null if the
+   * licence is gone (a given key taken off the list). */
+  private bought(lic: string, email: string): Bought | null {
+    const l = this.sql
+      .exec<{ payment: string; issued: number; amount: number | null; currency: string | null; product: string; revoked: number | null; revoked_by: string | null }>(
+        'SELECT payment, issued, amount, currency, product, revoked, revoked_by FROM licences WHERE lic = ?',
+        lic,
+      )
+      .toArray()[0];
+    if (!l) return null;
+    // Where the buyer is not known (a sale without an invoice), the longer of the two.
+    const country = this.invoiceOf(lic)?.bill.country;
+    const days = country ? refundDays(l.issued, country) : REFUND_DAYS_EU;
+    const sub = this.subOf(lic);
+    return {
+      lic,
+      product: l.product === 'mac' ? 'mac' : 'windows',
+      payment: l.payment,
+      paid: l.issued,
+      amount: l.amount,
+      currency: l.currency,
+      days,
+      until: daysEnd(l.issued, days, !country || inEuOrUk(country)),
+      free: l.payment.startsWith('given:'),
+      refunded: l.revoked !== null && l.revoked_by !== 'owner' ? l.revoked : null,
+      known: this.billedTo(lic, email),
+      plan: sub ? { until: sub.until, ending: sub.ending } : null,
+    };
+  }
+
+  private withdrawalOf(r: WithdrawalRow): Withdrawal {
+    return {
+      number: r.number,
+      at: r.issued,
+      name: r.name,
+      email: r.email,
+      purchase: r.purchase,
+      bought: r.lic ? this.bought(r.lic, r.email) : null,
+      mailed: r.mailed,
+      tries: r.tries,
+      closed: r.closed,
+      closing: r.closing,
+    };
+  }
+
+  /** Every withdrawal, the newest first. */
+  withdrawals(): Withdrawal[] {
+    this.forgetBills();
+    return this.sql
+      .exec<WithdrawalRow>('SELECT * FROM withdrawals ORDER BY issued DESC, seq DESC')
+      .toArray()
+      .map((r) => this.withdrawalOf(r));
+  }
+
+  /** One withdrawal, by its reference. */
+  withdrawal(number: string): Withdrawal | null {
+    const r = this.sql.exec<WithdrawalRow>('SELECT * FROM withdrawals WHERE number = ?', number).toArray()[0];
+    return r ? this.withdrawalOf(r) : null;
+  }
+
+  /** A withdrawal kept as it was sent, now, and its confirmation (signed by `s`) emailed straight
+   * after; sent again just the same, it is the first one that stands. `plan` is the monthly plan
+   * to cancel at Razorpay, when it still runs and the email is the one its invoices go to: the
+   * confirmation waits a moment for that. Null when too many today named no purchase known here
+   * (withdraw.ts has the limits). */
+  withdraw(w: NewWithdrawal, s: Signer): { withdrawal: Withdrawal; plan: string | null } | null {
+    const number = this.ctx.storage.transactionSync(() => {
+      const had = this.sql
+        .exec<{ number: string }>('SELECT number FROM withdrawals WHERE name = ? AND lower(email) = lower(?) AND purchase = ?', w.name, w.email, w.purchase)
+        .toArray()[0];
+      if (had) return had.number;
+      const now = this.now();
+      const of = this.namedBy(w.purchase);
+      // The email is the one its invoice went to.
+      const known = !!of && this.billedTo(of, w.email);
+      const lic = known || !guessable(w.purchase) ? of : null;
+      const today = lic
+        ? this.sql.exec<{ number: string }>('SELECT number FROM withdrawals WHERE lic = ? AND issued > ? ORDER BY issued DESC, seq DESC', lic, now - DAY).toArray()
+        : [];
+      if (today.length >= SAME_KEPT) return today[0]!.number;
+      const strange = known ? 0 : this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM withdrawals WHERE known = 0 AND issued > ?', now - DAY).one().n;
+      if (!lic && strange >= UNKNOWN_KEPT) return null;
+      const fy = financialYear(now);
+      const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM withdrawals WHERE fy = ?', fy).one().n;
+      const n = invoiceNumber(WITHDRAWAL_SERIES, fy, seq);
+      this.sql.exec(
+        'INSERT INTO withdrawals (number, fy, seq, issued, name, email, purchase, lic, known, doc, tries) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        n,
+        fy,
+        seq,
+        now,
+        w.name,
+        w.email,
+        w.purchase,
+        lic,
+        known ? 1 : 0,
+        JSON.stringify(s),
+        // Past UNKNOWN_MAILED, only the owner emails it, from the dashboard.
+        strange >= UNKNOWN_MAILED ? MAIL_TRIES : 0,
+      );
+      return n;
+    });
+    if (!number) return null;
+    const withdrawal = this.withdrawal(number)!;
+    const b = withdrawal.bought;
+    const plan = b?.known && b.plan && !b.plan.ending ? (this.subOf(b.lic)?.id ?? null) : null;
+    void this.ctx.storage.setAlarm(Date.now() + (plan ? 5000 : 0));
+    return { withdrawal, plan };
+  }
+
+  /** A withdrawal's confirmation emailed again now, from the dashboard. */
+  async mailWithdrawal(number: string): Promise<'sent' | 'failed' | 'no-mail'> {
+    if (!mailer(this.env)) return 'no-mail';
+    return (await this.mailOne('withdrawals', number, `withdrawal/${number}/again/${Date.now()}`)) ? 'sent' : 'failed';
+  }
+
+  /** A withdrawal closed by the owner without a refund, saying why; or open again (`closing`
+   * null). False if there is no such withdrawal, or it already is so. */
+  closeWithdrawal(number: string, closing: string | null): boolean {
+    const r =
+      closing === null
+        ? this.sql.exec('UPDATE withdrawals SET closed = NULL, closing = NULL WHERE number = ? AND closed IS NOT NULL', number)
+        : this.sql.exec('UPDATE withdrawals SET closed = ?, closing = ? WHERE number = ? AND closed IS NULL', this.now(), closing, number);
+    return r.rowsWritten > 0;
+  }
+
   /** Started from the app (it waits for the key itself)? */
   fromApp(id: string): boolean {
     return this.sql.exec<{ claim: string | null }>('SELECT claim FROM orders WHERE id = ?', id).toArray()[0]?.claim != null;
@@ -710,22 +892,24 @@ export class Ledger extends DurableObject<LedgerEnv> {
     }
   }
 
-  /** Invoice or credit note `number` (kept in `table`) emailed to its buyer, unless another try is
-   * under way: true once Resend has taken it. `idem` names the sending (mail.ts). A failure
-   * counts, and waits its turn. An invoice's email carries its key; a credit note's does not. */
+  /** Invoice, credit note or withdrawal `number` (kept in `table`) emailed to its buyer, unless
+   * another try is under way: true once Resend has taken it. `idem` names the sending (mail.ts).
+   * A failure counts, and waits its turn. An invoice's email carries its key; a credit note's
+   * does not. */
   private async mailOne(table: Docs, number: string, idem: string): Promise<boolean> {
     const m = mailer(this.env);
     if (!m) return false;
     const now = this.now();
     const r = this.sql
-      .exec<{ doc: string; lic: string; mailing: number | null; tries: number }>(`SELECT doc, lic, mailing, tries FROM ${table} WHERE number = ?`, number)
+      .exec<{ doc: string; lic: string | null; mailing: number | null; tries: number }>(`SELECT doc, lic, mailing, tries FROM ${table} WHERE number = ?`, number)
       .toArray()[0];
     if (!r || (r.mailing !== null && now - r.mailing < 120)) return false;
     // Taken before any wait: no other try starts until this one ends.
     this.sql.exec(`UPDATE ${table} SET mailing = ? WHERE number = ?`, now, number);
-    const key = table === 'invoices' ? (this.licence(r.lic.split('/')[0]!)?.key ?? null) : null;
+    const key = table === 'invoices' && r.lic ? (this.licence(r.lic.split('/')[0]!)?.key ?? null) : null;
     try {
-      await sendInvoice(m, JSON.parse(r.doc) as Invoice | CreditNote, key, idem);
+      if (table === 'withdrawals') await sendWithdrawal(m, this.withdrawal(number)!, JSON.parse(r.doc) as Signer, idem);
+      else await sendInvoice(m, JSON.parse(r.doc) as Invoice | CreditNote, key, idem);
       this.sql.exec(`UPDATE ${table} SET mailed = ?, mailing = NULL, next = NULL WHERE number = ?`, this.now(), number);
       return true;
     } catch {
@@ -735,19 +919,19 @@ export class Ledger extends DurableObject<LedgerEnv> {
     }
   }
 
-  /** Invoices and credit notes not yet emailed, tried in turn; the alarm set again for the next
-   * one due. */
+  /** Invoices, credit notes and withdrawals' confirmations not yet emailed, tried in turn; the
+   * alarm set again for the next one due. */
   override async alarm(): Promise<void> {
     if (!mailer(this.env)) return;
     const pending = PENDING;
     let next: number | null = null;
-    for (const table of ['invoices', 'credits'] as const) {
+    for (const table of DOCS) {
       const now = this.now();
       const since = now - MAIL_DAYS * DAY;
       const due = this.sql
         .exec<{ number: string }>(`SELECT number FROM ${table} WHERE ${pending} AND COALESCE(next, 0) <= ? ORDER BY issued LIMIT 20`, MAIL_TRIES, since, now)
         .toArray();
-      for (const d of due) await this.mailOne(table, d.number, `${table === 'invoices' ? 'invoice' : 'credit'}/${d.number}`);
+      for (const d of due) await this.mailOne(table, d.number, `${MAILED[table]}/${d.number}`);
       // One that another try is still sending is looked at again once that try counts as lost.
       const at = this.sql
         .exec<{ at: number | null }>(`SELECT MIN(MAX(COALESCE(next, 0), COALESCE(mailing, 0) + 120)) AS at FROM ${table} WHERE ${pending}`, MAIL_TRIES, since)
@@ -1253,6 +1437,21 @@ function creditRow(doc: string, mailed: number | null, tries: number): CreditRow
     sgst: tax('SGST'),
     igst: tax('IGST'),
   };
+}
+
+/** A withdrawal as its table has it: `issued` when it was sent, `doc` who signs its email. */
+interface WithdrawalRow {
+  number: string;
+  issued: number;
+  name: string;
+  email: string;
+  purchase: string;
+  lic: string | null;
+  mailed: number | null;
+  tries: number;
+  closed: number | null;
+  closing: string | null;
+  [k: string]: SqlStorageValue;
 }
 
 /** A complaint as the register's table has it. */

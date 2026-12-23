@@ -369,6 +369,17 @@ the sign-in it shows only Sign in. After it:
   India). Resolving it keeps how, in the owner's words; it can be opened again. A complaint is
   deleted three years after it is resolved, as the privacy page says. The toolbar's button counts
   the open ones.
+- **Withdrawals** (2026-12-24): what buyers sent with the form at `/withdraw` (The website, below),
+  the one due soonest at the top. Each says what to do:
+  - **To refund:** it was sent within its days. Refund the payment it names in full, in Razorpay,
+    by the day shown: 14 days after it was sent. The rest follows by itself: the key off, the
+    credit note emailed, and Refunded here.
+  - **To answer:** it was sent after its days, names a key given free, or names no purchase known
+    here (an invoice's number counts only with the email that invoice went to). Write to them, then
+    **Close** it, saying how it was settled.
+  - It says when the email given is not the one the invoice went to.
+  - Its confirmation can be emailed again. One is deleted three years after it is settled, as the
+    privacy page says.
 
 What was done, or went wrong, shows at the foot of the window: done fades after a few seconds,
 an error stays until the next action.
@@ -394,15 +405,16 @@ once a month is over, until the next is paid.
 The checkout keeps orders, keys, the price paid, the PC each key is on and what the app said of
 it, and when that PC last checked in. Since invoices, it also keeps each sale's tax invoice: the
 buyer's name, email and billing details, as Indian law has a seller keep its accounts. An order
-never paid forgets its billing details after 7 days. It keeps nothing else about the buyer.
+never paid forgets its billing details after 7 days. A withdrawal sent on the website is kept as it
+was sent (a name, the purchase, an email, and when). It keeps nothing else about the buyer.
 
 **To Razorpay:** the buyer's name, typed on the checkout page before Pay (2.6), kept with the
 order; and what the buyer types into Razorpay's own window. Razorpay keeps both under Jainav
 Infotech Private Limited's account. The dashboard reads them from Razorpay when it opens; the
 checkout keeps none of them.
 
-**To Resend:** each invoice's email (its address, the PDF and the key), which Resend sends from
-the website's domain.
+**To Resend:** each invoice's email (its address, the PDF and the key), and the confirmation of
+each withdrawal and complaint, which Resend sends from the website's domain.
 
 **From the website:** the emails' logo, which the reader's email app fetches (often through its
 own image proxy): the same picture for everyone, with nothing in its address to tell who opened
@@ -420,7 +432,21 @@ The checkout also serves Clokrix's website, all naming Jainav Infotech Private L
   `/delivery` and `/contact` (the contact variables above); the terms, refunds, privacy and contact
   pages name the company (its CIN, registered office, email, phone and hours) and its Grievance
   Officer, who answers complaints (The owner's dashboard: Complaints);
-- `/buy`: the payment page, with the same links at its foot.
+- `/buy`: the payment page, with the same links at its foot;
+- `/withdraw` (2026-12-24), called "Withdraw from contract here": at the foot of every page, a
+  button on `/refunds`, and in each invoice's email with the invoice filled in. A form of three
+  fields (the purchase, by its invoice number, payment id or key; a name; an email) and "Confirm
+  withdrawal". What was sent is kept with the time, shown back and emailed at once, saying what
+  happens next. The purchase's days decide that: 3, to the end of the third day after buying, in
+  India's time; or 14 in the EU and the UK, to the end of the last one wherever the buyer is. A
+  monthly plan stops being charged from then on, when the email is the one its invoices go to. The
+  owner makes the refund (The owner's dashboard: Withdrawals). So that the form cannot email
+  strangers without end:
+  - 10 a day at most are confirmed by email to an address no invoice of the purchase went to; the
+    owner can email more from the dashboard;
+  - none past 100 a day that names no purchase known here is taken: the page then gives the
+    seller's own email;
+  - one purchase has 5 a day at most.
 
 With `CLOKRIX_SITE_HOST` set, these pages are served only there: asked for on the workers.dev
 address (which 2.5.0's Buy Pro opens), they send the browser to the website, the app's code

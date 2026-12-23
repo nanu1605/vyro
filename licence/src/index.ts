@@ -25,6 +25,11 @@
 //                            charged keeps its key on for that month, with an invoice of its own.
 //   GET, POST /cancel        the page that cancels a monthly plan, with its key and the email its
 //                            invoices go to: no more charges, Pro until the month ends.
+//   GET, POST /withdraw[?p=<purchase>]
+//                            the page that withdraws from a purchase (withdraw.ts, 2026-12-24):
+//                            a name, the purchase (its invoice number, payment id or key; `p`
+//                            fills it in) and an email. Kept with the time it was sent, and
+//                            confirmed by email; a monthly plan it names stops being charged.
 // The app's side, as JSON:
 //   GET  /plans              {monthly}: whether the monthly plan is on offer; asked with nothing.
 //   GET  /claim/<claim>      the key of the purchase the app opened, once paid; given once.
@@ -89,6 +94,10 @@
 //   POST /dashboard/complaint/ack, /hand, /resolve, /reopen {pass, by, at, number, resolution?}:
 //                            its acknowledgement emailed (again), or marked as sent by hand; it
 //                            resolved, saying how, or opened again.
+//   POST /dashboard/withdrawal/mail, /close, /reopen {pass, by, at, number, closing?}:
+//                            a withdrawal's confirmation emailed again; it closed without a
+//                            refund, saying why, or opened again. The list of them comes with
+//                            /dashboard/data, and with each of these.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 // The emails' moving logo (mail.ts), on any address, for any email app to fetch:
@@ -110,7 +119,7 @@ import {
   type Razorpay,
   type Subscription,
 } from './razorpay';
-import { cancelledPage, cancelPage, checkoutPage, errorPage, keyPage, pageHeaders, paidPage } from './page';
+import { cancelledPage, cancelPage, checkoutPage, errorPage, keyPage, pageHeaders, paidPage, withdrawnPage, withdrawPage, type Typed } from './page';
 import { dashboardPage } from './dashboard';
 import mailLogo from './mail-logo.gif';
 import { ALGS, authData, bytes, clientData, freshChallenge, newChallenge, ours, publicKey, signed, vouched } from './webauthn';
@@ -118,12 +127,13 @@ import { earlierPage, isEarlierPage, isSitePage, sitePage, type Seller } from '.
 import { download, isDownload } from './downloads';
 import { shotAt } from './shots';
 import { fontAt } from './fonts';
-import { LEDGER_NAME, type KeyRow, type Ledger, type Paid, type Passkey } from './ledger';
+import { LEDGER_NAME, MAIL_TRIES, type KeyRow, type Ledger, type Paid, type Passkey } from './ledger';
 import { billFrom, countryName, COUNTRIES, normalGstin, parseLut, type SellerTax } from './gst';
 import { base64, MAIL_ART, mailer } from './mail';
 import { invoiceFile, invoicePdf } from './pdf';
 import { cleanMonth, monthOf, monthsOf, returnsCsv, returnsOf } from './returns';
 import { ackBy, cleanNumber, cleanText, complaintFrom, resolveBy, sendAck, type Complaint, type Signer } from './complaints';
+import { cleanReference, isSettled, purchaseNamed, refundBy, sentLines, standing, whatNext, withdrawalFrom } from './withdraw';
 import {
   aboutPc,
   b64url,
@@ -502,7 +512,7 @@ export default {
 
     const s = seller(env);
     const at = { nonce: n, seller: s.name };
-    const isPage = path === '/buy' || path === '/cancel' || path === '/give' || path === '/dashboard' || isSitePage(path) || isEarlierPage(path);
+    const isPage = ['/buy', '/cancel', '/withdraw', '/give', '/dashboard'].includes(path) || isSitePage(path) || isEarlierPage(path);
     const origin = siteOrigin(env);
     // By host: Cloudflare, not this, sends http to https.
     if (isPage && origin && url.host !== new URL(origin).host && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -577,6 +587,33 @@ export default {
         await ledger.subEnding(plan.id);
       }
       return html(200, n, cancelledPage({ ...at, until: plan.until }));
+    }
+
+    // Withdrawing from a purchase (withdraw.ts): kept as it was sent whatever it names, with when,
+    // and confirmed on the page and by email.
+    if (path === '/withdraw') {
+      const form = { ...at, email: s.email };
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        return html(200, n, withdrawPage({ ...form, typed: { purchase: purchaseNamed(url.searchParams.get('p')) ?? '' } }));
+      }
+      if (req.method !== 'POST') return json(405, { error: 'not-allowed' });
+      const f = await req.formData().catch(() => null);
+      const said = (k: keyof Typed): string => String(f?.get(k) ?? '').slice(0, 254);
+      const typed: Typed = { name: said('name'), purchase: said('purchase'), email: said('email') };
+      const w = withdrawalFrom({ ...typed });
+      if ('error' in w) return html(400, n, withdrawPage({ ...form, typed, wrong: w.error }));
+      const got = await ledger.withdraw(w, { name: s.name, email: s.email, phone: s.phone });
+      if (!got) return html(429, n, withdrawPage({ ...form, typed, wrong: 'busy' }));
+      // Its monthly plan is charged no more, from now: the refund itself, later, ends the plan too.
+      const r = got.plan ? razorpay(env) : null;
+      if (got.plan && r) {
+        const stopped = await cancelSubscription(r, got.plan).catch(() => null);
+        if (stopped) await ledger.subEnding(got.plan);
+      }
+      const now = (await ledger.withdrawal(got.withdrawal.number)) ?? got.withdrawal;
+      // Held back, or with no way to email it: this page is then the one to keep.
+      const mailed = mailer(env) && (now.mailed !== null || now.tries < MAIL_TRIES) ? now.email : null;
+      return html(200, n, withdrawnPage({ ...at, sent: sentLines(now), next: whatNext(now), found: now.bought !== null, mailed }));
     }
 
     if (path === '/order') {
@@ -840,6 +877,9 @@ export default {
 
       /** The complaints register as the dashboard shows it: each with when it is due. */
       const register = async () => (await ledger.complaints()).map((c) => ({ ...c, ackBy: ackBy(c.received), resolveBy: resolveBy(c.received) }));
+      /** The withdrawals as the dashboard shows them: each with how it stands and when it is to be
+       * refunded by. */
+      const withdrawn = async () => (await ledger.withdrawals()).map((w) => ({ ...w, standing: standing(w), settled: isSettled(w), refundBy: refundBy(w.at) }));
 
       if (path === '/dashboard/data') {
         let who = typeof b.pass === 'string' ? await passed() : null;
@@ -849,7 +889,14 @@ export default {
         }
         if (!who) return json(403, { error: typeof b.pass === 'string' ? 'pass' : 'passkey' });
         const { keys, razorpay: rz } = await dashboard(ledger, razorpay(env));
-        return json(200, { ...(await passFor(who.by, who.at)), keys, razorpay: rz, live: live(env), complaints: await register() });
+        return json(200, {
+          ...(await passFor(who.by, who.at)),
+          keys,
+          razorpay: rz,
+          live: live(env),
+          complaints: await register(),
+          withdrawals: await withdrawn(),
+        });
       }
 
       // A key given, with its bill (the owner's accountant, 2026-12-17): every billing detail a
@@ -966,6 +1013,28 @@ export default {
           ok = await ledger.resolveComplaint(number, resolution);
         }
         return json(ok ? 200 : 409, { ...next, ...(ok ? {} : { error: 'state' }), complaints: await register() });
+      }
+
+      // The withdrawals (withdraw.ts): one's confirmation emailed again, or it closed without a
+      // refund (a refund in Razorpay settles it by itself), or opened again. Each answer carries
+      // the list as it is now.
+      const move = /^\/dashboard\/withdrawal\/(mail|close|reopen)$/.exec(path)?.[1];
+      if (move) {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const number = cleanReference(b.number);
+        if (!number) return json(400, { error: 'body' });
+        const next = await passFor(who.by, who.at);
+        if (!(await ledger.withdrawal(number))) return json(404, { ...next, error: 'no-withdrawal' });
+        if (move === 'mail') {
+          const sent = await ledger.mailWithdrawal(number);
+          const status = sent === 'sent' ? 200 : sent === 'no-mail' ? 503 : 502;
+          return json(status, { ...next, ...(sent === 'sent' ? {} : { error: sent }), withdrawals: await withdrawn() });
+        }
+        const closing = move === 'close' ? cleanText(b.closing, 1000) : null;
+        if (move === 'close' && !closing) return json(400, { ...next, error: 'withdrawal-closing' });
+        const ok = await ledger.closeWithdrawal(number, closing);
+        return json(ok ? 200 : 409, { ...next, ...(ok ? {} : { error: 'state' }), withdrawals: await withdrawn() });
       }
 
       // A sold key's invoice: the PDF, for the owner to keep or send on; or emailed again.

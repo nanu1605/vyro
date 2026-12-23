@@ -7,6 +7,7 @@
 import { GRACE_DAYS, IN_USE_DAYS } from './rules';
 import { esc, page, PASSKEY_SCRIPT } from './page';
 import { STATES } from './gst';
+import { REFUND_BY_DAYS } from './withdraw';
 
 const STYLE = `
   :root { --bar: #2563eb; --grid: rgb(23 32 43 / 10%); --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --idle: #8a93a3;
@@ -101,11 +102,12 @@ const STYLE = `
   .check { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; font-weight: 400; }
   .check input { width: auto; margin: 0; }
   #complaints h3 { margin: 18px 0 4px; font-size: 1rem; }
+  #w-title:focus { outline: none; }
   .c-list { list-style: none; margin: 6px 0 0; padding: 0; }
   .c-item { padding: 12px 0; border-top: 1px solid var(--line); }
   .c-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .c-item p { margin: 4px 0; overflow-wrap: anywhere; }
-  .c-item .late { color: var(--critical); font-weight: 600; }
+  .c-item .late { color: var(--err-ink); font-weight: 600; }
   .c-item details { margin: 6px 0; }
   .c-item summary { cursor: pointer; color: var(--muted); }
   .c-text { white-space: pre-wrap; padding: 8px 12px; border-left: 3px solid var(--line); }
@@ -160,6 +162,7 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="csv" class="quiet" type="button">Export CSV</button>
       <button id="gst-open" class="quiet" type="button">GST for a month</button>
       <button id="complaints-open" class="quiet" type="button">Complaints</button>
+      <button id="withdrawals-open" class="quiet" type="button">Withdrawals</button>
       <button id="out" class="quiet" type="button">Sign out</button>
     </div>
   </div>
@@ -236,6 +239,15 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     <p id="c-count" class="muted"></p>
     <ol id="c-list" class="c-list"></ol>
   </section>
+  <section id="withdrawals" class="card" hidden aria-labelledby="w-title">
+    <h2 id="w-title" tabindex="-1">Withdrawals</h2>
+    <p class="muted">Sent by buyers on the website, at <a href="/withdraw">/withdraw</a>, and confirmed to them by email with
+    a copy to you. One marked To refund is refunded in full, in Razorpay, within ${REFUND_BY_DAYS} days of when it was sent: its key
+    then goes off, its credit note is emailed and it shows as Refunded here, all by themselves. Answer any other, then
+    close it. One is deleted three years after it is settled.</p>
+    <p id="w-count" class="muted"></p>
+    <ol id="w-list" class="c-list"></ol>
+  </section>
   <div class="hero"><b id="in-use">0</b><span>keys in use now: on a PC that checked in within ${IN_USE_DAYS} days</span></div>
   <div id="tiles" class="tiles"></div>
   <section class="card">
@@ -299,6 +311,8 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'complaint-received': 'When it came in must be within the last year, and not later than now.',
     'complaint-resolution': 'Say how it was resolved.',
     'no-complaint': 'That complaint is not in the register any more.',
+    'withdrawal-closing': 'Say how it was settled.',
+    'no-withdrawal': 'That withdrawal is not in the list any more.',
     plan: 'Razorpay did not take the cancelling of its monthly plan, so nothing was changed. Try again, or cancel the subscription in Razorpay first.',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
   };
@@ -317,6 +331,8 @@ ${PASSKEY_SCRIPT}
   let keys = [];
   /** The complaints register, the newest first, each with when it is due. */
   let complaints = [];
+  /** The withdrawals, the newest first, each with how it stands. */
+  let withdrawals = [];
   /** The complaints whose text is open, read from the page each time the register is drawn
    * again (every 4 minutes, as the page refreshes itself), so they stay open. */
   const openText = new Set();
@@ -377,6 +393,10 @@ ${PASSKEY_SCRIPT}
       complaints = j.complaints;
       register();
     }
+    if (j.withdrawals) {
+      withdrawals = j.withdrawals;
+      withdrawn();
+    }
   }
   function signedOut(why) {
     pass = null;
@@ -394,6 +414,9 @@ ${PASSKEY_SCRIPT}
     $('complaints').hidden = true;
     $('c-list').replaceChildren();
     $('complaint-new').reset();
+    withdrawals = [];
+    $('withdrawals').hidden = true;
+    $('w-list').replaceChildren();
     $('dash').hidden = true;
     $('ask').hidden = false;
     if (why) err.textContent = why;
@@ -971,6 +994,18 @@ ${PASSKEY_SCRIPT}
   // The complaints register (complaints.ts). Times in India's, as the acknowledgement says them.
   const ist = (t) =>
     new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' IST';
+  /** A day as India has it, as the emails say it. */
+  const istDay = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+  // A list drawn again, focus put back where it was in it: the same control of the same item, or
+  // its first button if that control is gone (its action done).
+  function redraw(list, draw) {
+    const f = document.activeElement;
+    const had = f && list.contains(f) && f.closest('li') ? { n: f.closest('li').dataset.n, t: f.textContent } : null;
+    draw();
+    const back = had && [...list.children].find((x) => x.dataset.n === had.n);
+    const to = back && ([...back.querySelectorAll('button, summary, a')].find((x) => x.textContent === had.t) || back.querySelector('button'));
+    if (to) to.focus();
+  }
   const open = () => complaints.filter((c) => !c.resolved);
   function register() {
     const n = open().length;
@@ -978,11 +1013,9 @@ ${PASSKEY_SCRIPT}
     $('c-count').textContent = complaints.length
       ? complaints.length + (complaints.length === 1 ? ' complaint, ' : ' complaints, ') + n + ' open.'
       : 'None recorded.';
-    const list = $('c-list');
-    // Where focus was in the list, to put it back: the same control of the same complaint, or its
-    // first button if that control is gone (its action done).
-    const f = document.activeElement;
-    const had = f && list.contains(f) && f.closest('li') ? { n: f.closest('li').dataset.n, t: f.textContent } : null;
+    redraw($('c-list'), () => drawRegister($('c-list')));
+  }
+  function drawRegister(list) {
     for (const li of list.children) {
       const d = li.querySelector('details');
       if (d && d.open) openText.add(li.dataset.n);
@@ -1041,16 +1074,80 @@ ${PASSKEY_SCRIPT}
       li.append(tools);
       list.append(li);
     }
-    if (had) {
-      const back = [...list.children].find((x) => x.dataset.n === had.n);
-      const to = back && ([...back.querySelectorAll('button, summary, a')].find((x) => x.textContent === had.t) || back.querySelector('button'));
-      if (to) to.focus();
-    }
   }
-  async function step(what, c, extra, said) {
+
+  // Withdrawals (withdraw.ts): what to do about each, until it is refunded in Razorpay, which it
+  // then shows by itself, or closed. The open ones first, the one due soonest at the top.
+  function withdrawn() {
+    const n = withdrawals.filter((w) => !w.settled).length;
+    $('withdrawals-open').textContent = n ? 'Withdrawals (' + n + ' open)' : 'Withdrawals';
+    $('w-count').textContent = withdrawals.length
+      ? withdrawals.length + (withdrawals.length === 1 ? ' withdrawal, ' : ' withdrawals, ') + n + ' open.'
+      : 'None sent yet.';
+    const order = [...withdrawals].sort((a, b) => Number(a.settled) - Number(b.settled) || (a.settled ? b.at - a.at : a.at - b.at));
+    redraw($('w-list'), () => $('w-list').replaceChildren(...order.map(withdrawal)));
+  }
+  function withdrawal(w) {
+    const b = w.bought;
+    const late = !w.settled && w.standing === 'refund' && nowS() > w.refundBy;
+    const state = w.standing === 'refunded'
+      ? { label: 'Refunded', tone: 'good' }
+      : w.closed
+        ? { label: 'Closed', tone: '' }
+        : w.standing === 'refund'
+          ? late ? { label: 'Refund overdue', tone: 'off' } : { label: 'To refund', tone: 'quiet' }
+          : { label: 'To answer', tone: 'quiet' };
+    const li = el('li', 'c-item');
+    li.dataset.n = w.number;
+    const head = el('div', 'c-head');
+    head.append(el('span', 'badge ' + state.tone, state.label), el('b', 'mono', w.number));
+    const who = el('p');
+    const mail = el('a', null, w.email);
+    mail.href = 'mailto:' + w.email;
+    who.append(el('span', null, w.name + ' · '), mail);
+    li.append(head, who, el('p', 'muted', 'Sent ' + ist(w.at) + ' · For ' + (w.purchase.startsWith('CLKX-') ? 'the key ' + masked(w.purchase) : w.purchase)));
+    const paid = b && b.amount && b.currency ? money(b.amount, b.currency) : 'the full price';
+    const todo = w.standing === 'refunded'
+      ? 'Refunded ' + istDay(b.refunded) + '.'
+      : w.closed
+        ? 'Closed ' + ist(w.closed) + ': ' + w.closing
+        : w.standing === 'refund'
+          ? 'Refund ' + paid + ' by ' + istDay(w.refundBy) + (late ? ': overdue' : '') + '. Bought ' + istDay(b.paid) + ', withdrawn within its ' + b.days + ' days. In Razorpay, the payment is ' + b.payment + '.'
+          : w.standing === 'late'
+            ? 'Bought ' + istDay(b.paid) + ', withdrawn after its ' + b.days + ' days. Refund ' + paid + ' (payment ' + b.payment + '), or write to them and close it.'
+            : w.standing === 'free'
+              ? 'A key given free of charge: nothing was paid for it. Write to them, then close it.'
+              : 'No purchase here has that with that email. Look for them in the list of keys below, or in Razorpay, write to them, then close it.';
+    li.append(el('p', late ? 'late' : null, todo));
+    if (b && !w.settled && !b.known && !b.free) li.append(el('p', null, 'No invoice of it went to that email: make sure it is the buyer who sent it.'));
+    if (b && !w.settled && b.plan) li.append(el('p', null, b.plan.ending ? 'Its monthly plan is cancelled: nothing more is charged.' : 'Its monthly plan still runs: refunding it ends the plan.'));
+    li.append(el('p', 'muted', w.mailed ? 'Confirmed to them by email ' + ist(w.mailed) : w.tries ? 'Its confirmation did not go by email: email it from here.' : 'Its confirmation goes by email in a moment.'));
+    const tools = el('div', 'row-tools');
+    if (b && !w.settled && !b.free)
+      tools.append(button('Copy payment id', async () => {
+        await navigator.clipboard.writeText(b.payment);
+        done.textContent = 'Copied: search for it in Razorpay, under Payments.';
+      }, ''));
+    tools.append(button(w.mailed ? 'Email confirmation again' : 'Email confirmation', async () => {
+      if (w.mailed && !confirm('Email the confirmation of ' + w.number + ' to ' + w.email + ' again?')) return;
+      await stepOn('withdrawal/mail', w, {}, w.number + ': confirmation emailed to ' + w.email + '.');
+    }, ''));
+    if (!w.settled)
+      tools.append(button('Close', async () => {
+        const how = prompt('How was ' + w.number + ' settled? (Kept with it, for you. A refund made in Razorpay settles it by itself.)', '');
+        if (how === null) return;
+        await stepOn('withdrawal/close', w, { closing: how }, w.number + ': closed.');
+      }, ''));
+    else if (w.standing !== 'refunded') tools.append(button('Open again', () => stepOn('withdrawal/reopen', w, {}, w.number + ': open again.'), ''));
+    li.append(tools);
+    return li;
+  }
+  const step = (what, c, extra, said) => stepOn('complaint/' + what, c, extra, said);
+  /** One thing done to a complaint or a withdrawal, by its number: its list comes back with it. */
+  async function stepOn(what, c, extra, said) {
     let j;
     try {
-      j = await api('/dashboard/complaint/' + what, Object.assign({}, pass, { number: c.number }, extra));
+      j = await api('/dashboard/' + what, Object.assign({}, pass, { number: c.number }, extra));
     } catch (x) {
       if (x.code === 'pass') signedOut(x.message);
       else if (x.body && x.body.pass) took(x.body);
@@ -1186,6 +1283,13 @@ ${PASSKEY_SCRIPT}
     if (!$('c-received').value) $('c-received').value = localNow();
     c.scrollIntoView({ block: 'start' });
     $('c-name').focus();
+  });
+  $('withdrawals-open').addEventListener('click', () => {
+    const w = $('withdrawals');
+    w.hidden = !w.hidden;
+    if (w.hidden) return;
+    w.scrollIntoView({ block: 'start' });
+    $('w-title').focus({ preventScroll: true });
   });
   $('complaint-new').addEventListener('submit', (e) => {
     e.preventDefault();

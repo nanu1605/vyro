@@ -11,6 +11,7 @@ import { LANES, rates } from '../src/motion';
 import { deviceName } from '../src/rules';
 import { financialYear } from '../src/gst';
 import { KEEP_DAYS } from '../src/complaints';
+import { SAME_KEPT, UNKNOWN_KEPT, UNKNOWN_MAILED } from '../src/withdraw';
 import { NOTES as SITE_NOTES } from '../src/notes';
 import { readFileSync } from 'node:fs';
 
@@ -668,6 +669,8 @@ describe('the website', () => {
       const page = await res.text();
       expect(page, path).toContain('Test Seller');
       for (const to of ['/buy', ...PAGES]) expect(page, `${path} → ${to}`).toContain(`href="${to}"`);
+      // And, at the foot of each, the way to withdraw from a purchase.
+      expect(page.slice(page.indexOf('<footer>')), path).toContain('<a href="/withdraw">Withdraw from contract here</a>');
     }
   });
 
@@ -679,6 +682,8 @@ describe('the website', () => {
     const refunds = await (await fetch(`${base}/refunds`, { headers: from() })).text();
     expect(refunds).toContain('within 3 days');
     expect(refunds).toContain('If you live in the EU or the UK, you have 14 days instead of 3.');
+    expect(refunds).toContain('<a class="button" href="/withdraw">Withdraw from contract here</a>');
+    expect(refunds).toContain('We make the refund within 14 days of your asking.');
     // The payment page says so to those who pay in dollars, never in rupees.
     expect(await (await fetch(`${base}/buy?cur=usd`, { headers: from() })).text()).toContain('Refundable within 3 days (14 in the EU or the UK).');
     expect(await (await fetch(`${base}/buy?cur=inr`, { headers: from() })).text()).toContain('Refundable within 3 days.');
@@ -859,7 +864,8 @@ describe('the website', () => {
       'complain to the Data Protection Board of India.',
       'We use no error reporting, analytics or advertising service.',
       'For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket',
-      'Complaints: until three years after they are resolved, then deleted.',
+      'For each withdrawal sent with “<a href="/withdraw">Withdraw from contract here</a>”: the name, the purchase and the email\n  given there',
+      'Complaints, and withdrawals: until three years after they are resolved or settled, then deleted.',
       'For each key we give free of charge, its bill: the same details of the person it is given to',
     ]) {
       expect(privacy).toContain(text);
@@ -867,10 +873,10 @@ describe('the website', () => {
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 5, '/privacy': 7, '/refunds': 4, '/delivery': 2 };
+    const counts: Record<string, number> = { '/terms': 6, '/privacy': 8, '/refunds': 5, '/delivery': 2 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated (21|23) December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated (21|24) December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -932,7 +938,7 @@ describe('the website', () => {
     expect(delivery2).toContain('<a href="/download">Download for Windows</a>.</p>');
     // Before the monthly plan: the terms, privacy and refunds as they were, until the version that has it.
     const terms5 = await (await fetch(`${base}/terms/v5`, { headers: from() })).text();
-    expect(terms5).toContain('In force from 21 December 2026, 4:22 pm IST, until the version of 23 December 2026.');
+    expect(terms5).toContain('In force from 21 December 2026, 4:22 pm IST, until 23 December 2026, 12:02 am IST.');
     expect(terms5).toContain('There is no subscription and nothing renews.');
     expect(terms5).toContain('Phone: <a href="tel:+910000000000">+91 00000 00000</a>');
     const privacy7 = await (await fetch(`${base}/privacy/v7`, { headers: from() })).text();
@@ -940,11 +946,22 @@ describe('the website', () => {
     expect(privacy7).not.toContain('monthly plan');
     const refunds4 = await (await fetch(`${base}/refunds/v4`, { headers: from() })).text();
     expect(refunds4).toContain('Clokrix Pro is one payment, not a subscription');
+    // Before the page that withdraws from a purchase: the monthly plan's, until the one with it.
+    for (const path of ['/terms/v6', '/privacy/v8', '/refunds/v5']) {
+      const was = await (await fetch(`${base}${path}`, { headers: from() })).text();
+      expect(was, path).toContain('In force from 23 December 2026, 12:02 am IST, until the version of 24 December 2026.');
+      expect(was, path).toContain('monthly plan');
+      expect(was.slice(0, was.indexOf('<footer>')), path).not.toContain('/withdraw');
+    }
+    expect(await (await fetch(`${base}/refunds/v5`, { headers: from() })).text()).toContain(
+      'you have 14 days instead of 3. To ask, email us at <a href="mailto:help@example.test">help@example.test</a> with the payment id',
+    );
   });
 
   it('names the Mac on the policies, with its price and what a Mac sends (3.1)', async () => {
     const terms = (await (await fetch(`${base}/terms`, { headers: from() })).text()).replace(/\s+/g, ' ');
-    expect(terms).toContain('Last updated 23 December 2026.');
+    expect(terms).toContain('Last updated 24 December 2026.');
+    expect(terms).toContain('Ask with “<a href="/withdraw">Withdraw from contract here</a>”, which is at the foot of every page here, or write to us.');
     expect(terms).toContain('a key for Mac, Clokrix Pro for Mac, turns on every part of Clokrix for Mac on one Mac at a time');
     expect(terms).toContain('works only on its own kind of computer');
     expect(terms).toContain('Clokrix Pro for Windows costs ₹10,000 in India, including all taxes, and $100 elsewhere (in US dollars)');
@@ -2109,6 +2126,74 @@ describe('the key page (2.5.5)', () => {
     }
   });
 
+  it('lists the withdrawals sent on the website: what to refund and by when, until each is refunded or closed', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    type W = Record<string, unknown> & { bought: Record<string, unknown> | null };
+    const list = (body: Record<string, unknown>) => body.withdrawals as W[];
+    const withdraw = async (body: Record<string, string>) => {
+      const res = await fetch(`${base}/withdraw`, { method: 'POST', headers: from(), body: new URLSearchParams(body) });
+      return /WDR\/\d\d-\d\d\/\d{5}/.exec(await res.text())![0];
+    };
+    try {
+      let seen = await signedInData(owner);
+      expect(list(seen.body)).toEqual([]);
+      const p = payment(await order(null, from(), 'Lena Vogt', { ...BILL, country: 'DE', email: 'lena.dash@example.test' }));
+      const key = keyIn(await (await paid(p)).text())!;
+      const before = mails.length;
+      const one = await withdraw({ name: 'Lena Vogt', purchase: p.id, email: 'lena.dash@example.test' });
+      const two = await withdraw({ name: 'Max', purchase: 'pay_NotOneOfOurs01', email: 'max.dash@example.test' });
+      await mailTo('max.dash@example.test', before);
+      expect(one).toBe(`WDR/${financialYear(Math.floor(Date.now() / 1000)).slice(2)}/00001`);
+      expect(two).toBe(one.replace(/1$/, '2'));
+
+      // The newest first, each with how it stands and when it is to be refunded by.
+      seen = await post('/dashboard/data', passOf(seen.body));
+      expect(list(seen.body).map((w) => [w.number, w.standing, w.settled])).toEqual([[two, 'unknown', false], [one, 'refund', false]]);
+      const [max, lena] = list(seen.body);
+      expect(max!.bought).toBeNull();
+      expect(lena).toMatchObject({ name: 'Lena Vogt', email: 'lena.dash@example.test', purchase: p.id, closed: null });
+      expect(lena!.bought).toMatchObject({ payment: p.id, amount: 10000, currency: 'USD', days: 14, known: true, refunded: null, plan: null });
+      expect(lena!.refundBy).toBe((lena!.at as number) + 14 * 86400);
+      expect(lena!.mailed).toEqual(expect.any(Number));
+
+      // Its confirmation emailed again, when asked: a new email.
+      const sent = mails.length;
+      const again = await post('/dashboard/withdrawal/mail', { ...passOf(seen.body), number: one });
+      expect(again.status).toBe(200);
+      expect(mails.slice(sent).map((m) => [m.body.to[0], m.body.subject])).toEqual([['lena.dash@example.test', `Your withdrawal: ${one}`]]);
+      expect(mails.at(-1)!.idem.startsWith(`withdrawal/${one}/again/`)).toBe(true);
+
+      // Closed, saying why; not twice; open again. None of it without a pass, or for one not here.
+      const none = await post('/dashboard/withdrawal/close', { ...passOf(again.body), number: two, closing: ' ' });
+      expect([none.status, none.body.error]).toEqual([400, 'withdrawal-closing']);
+      const closed = await post('/dashboard/withdrawal/close', { ...passOf(none.body), number: two, closing: 'Not a purchase of ours: told them.' });
+      expect(list(closed.body)[0]).toMatchObject({ number: two, settled: true, closing: 'Not a purchase of ours: told them.' });
+      const twice = await post('/dashboard/withdrawal/close', { ...passOf(closed.body), number: two, closing: 'Again.' });
+      expect([twice.status, twice.body.error]).toEqual([409, 'state']);
+      const reopened = await post('/dashboard/withdrawal/reopen', { ...passOf(twice.body), number: two });
+      expect(list(reopened.body)[0]).toMatchObject({ settled: false, closed: null, closing: null });
+      const gone = await post('/dashboard/withdrawal/mail', { ...passOf(reopened.body), number: 'WDR/26-27/09999' });
+      expect([gone.status, gone.body.error]).toEqual([404, 'no-withdrawal']);
+      expect((await post('/dashboard/withdrawal/close', { number: two, closing: 'x' })).status).toBe(403);
+      expect((await post('/dashboard/withdrawal/close', { ...passOf(gone.body), number: 'GRV/26-27/00001', closing: 'x' })).status).toBe(400);
+
+      // Refunded in Razorpay: it says so by itself, and the key is off.
+      await webhook({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_withdrawn', payment_id: p.id, amount: p.amount } } } });
+      seen = await post('/dashboard/data', passOf(gone.body));
+      expect(list(seen.body)[1]).toMatchObject({ number: one, standing: 'refunded', settled: true });
+      expect((await post('/activate', { key, pc: pcId() })).status).toBe(403);
+
+      // Three years after it was refunded, it is deleted; one still open is not.
+      const storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+      await storage.exec('UPDATE licences SET revoked = revoked - ? WHERE payment = ?', KEEP_DAYS * 86400 + 60, p.id);
+      seen = await post('/dashboard/data', passOf(seen.body));
+      expect(list(seen.body).map((w) => w.number)).toEqual([two]);
+      await storage.exec('DELETE FROM withdrawals');
+    } finally {
+      await restart();
+    }
+  });
+
   it('starts setup again under a new passphrase: the old device then gives nothing', async () => {
     const next = { KEY_PAGE_PASSPHRASE: 'another passphrase for the tests' };
     await restart(KEY_ID, {}, next);
@@ -2677,6 +2762,43 @@ describe('the monthly plan (the owner, 2026-12-22: ₹199 a month in India, $5.9
     expect(credit().length).toBe(1);
   });
 
+  it('withdrawn from with the email its invoices go to, is charged no more', async () => {
+    const withdraw = async (body: Record<string, string>) => {
+      const res = await fetch(`${base}/withdraw`, { method: 'POST', headers: from(), body: new URLSearchParams(body) });
+      return { status: res.status, page: await res.text() };
+    };
+    const { s, p } = await subscribe({ bill: { ...BILL, country: 'DE', email: 'lena.month@example.test' } });
+    const key = keyIn(await (await firstPaid(s, p)).text())!;
+    // By someone with the key and another email: kept, and the plan goes on.
+    const other = await withdraw({ name: 'Someone Else', purchase: key, email: 'someone.month@example.test' });
+    expect(other.status).toBe(200);
+    expect(s.cancelled).toBeUndefined();
+
+    const before = mails.length;
+    const done = await withdraw({ name: 'Lena Vogt', purchase: s.id, email: 'Lena.Month@example.test' });
+    expect(done.status).toBe(200);
+    expect(done.page).toContain('we refund the full price you paid, USD 5.99,');
+    expect(done.page).toContain('the plan ends, and nothing more is charged.');
+    expect(s.cancelled).toBe('end');
+    const mail = await mailTo('Lena.Month@example.test', before);
+    expect(mail.body.text).toContain('That is your plan’s first month');
+    // Pro stays on until it is refunded, or the month ends.
+    const pc = pcId();
+    const on = await post('/activate', { key, pc });
+    expect(word(on.body.activation as string).ending).toBe(true);
+
+    // In a later month: past its days, and the plan is cancelled all the same.
+    const { s: late, p: first } = await subscribe({ bill: { ...BILL, country: 'DE', email: 'late.month@example.test' } });
+    await firstPaid(late, first);
+    const second = await charged(late, 2, now() + 2 * MONTH);
+    const storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    await storage.exec('UPDATE licences SET issued = issued - ? WHERE payment = ?', MONTH, first.id);
+    const page = (await withdraw({ name: 'Lena Vogt', purchase: second.id, email: 'late.month@example.test' })).page;
+    expect(page).toContain('after the 14 days your purchase has for a change of mind');
+    expect(page).toContain('Your monthly plan is cancelled: nothing more is charged, and Pro stays on until');
+    expect(late.cancelled).toBe('end');
+  });
+
   it('is not offered, nor sold, while it is off', async () => {
     await restart(KEY_ID, {}, {});
     const page = await (await fetch(`${base}/buy?plan=monthly`, { headers: from() })).text();
@@ -2687,5 +2809,187 @@ describe('the monthly plan (the owner, 2026-12-22: ₹199 a month in India, $5.9
     const home = await (await fetch(`${base}/`, { headers: from() })).text();
     expect(home).not.toContain('a month');
     await restart(KEY_ID, { MONTHLY: 'on', SITE: '', ...mailVars() }, MAIL_KEY);
+  });
+});
+
+describe('withdrawing from a purchase, on the website', () => {
+  const withdraw = async (body: Record<string, string>, ip = from()) => {
+    const res = await fetch(`${base}/withdraw`, { method: 'POST', headers: ip, body: new URLSearchParams(body) });
+    return { status: res.status, page: await res.text() };
+  };
+  /** A key bought for life by `email` in `country`, and what names the purchase. */
+  async function sale(email: string, country = 'DE') {
+    const before = mails.length;
+    const p = payment(await order(null, from(), 'Lena Vogt', { ...BILL, country, email }));
+    const key = keyIn(await (await paid(p)).text())!;
+    const mail = await mailTo(email, before);
+    return { p, key, invoice: /CLX\/\d\d-\d\d\/\d{5}/.exec(mail.body.subject)![0] };
+  }
+  const ledger = () => server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+  beforeAll(() => restart(LIVE_KEY_ID, mailVars(), MAIL_KEY));
+  afterAll(async () => {
+    await (await ledger()).exec('DELETE FROM withdrawals');
+    await restart();
+  });
+
+  it('is a short form, with the purchase filled in when a link names one', async () => {
+    const res = await fetch(`${base}/withdraw`, { headers: from() });
+    expect(res.status).toBe(200);
+    const page = await res.text();
+    expect(page).toContain('I withdraw from this purchase of Clokrix Pro:');
+    expect(page).toContain('<button type="submit">Confirm withdrawal</button>');
+    expect([...page.matchAll(/<input id="([a-z]+)"[^>]* required value=""/g)].map((m) => m[1])).toEqual(['purchase', 'name', 'email']);
+    expect(page).toContain('within 3 days of buying, or 14 if you live in the EU or the\nUK');
+    // Nothing of its own to run, and nothing from elsewhere.
+    expect(page).not.toMatch(/<script|src="https?:/);
+    const filled = await (await fetch(`${base}/withdraw?p=${encodeURIComponent('CLX/26-27/00007')}`, { headers: from() })).text();
+    expect(filled).toContain('value="CLX/26-27/00007"');
+    const not = await (await fetch(`${base}/withdraw?p=${encodeURIComponent('"><script>alert(1)</script>')}`, { headers: from() })).text();
+    expect(not).not.toContain('alert(1)');
+    expect((await fetch(`${base}/withdraw`, { method: 'PUT', headers: from() })).status).toBe(405);
+  });
+
+  it('says which field to fix, and keeps what was typed', async () => {
+    const typed = { name: 'Lena & Co', purchase: 'my last order', email: 'lena@example.test' };
+    const purchase = await withdraw(typed);
+    expect(purchase.status).toBe(400);
+    expect(purchase.page).toContain('That is not an invoice number, a payment id or a key.');
+    expect(purchase.page).toContain('<a href="mailto:help@example.test">');
+    expect(purchase.page).toContain('value="my last order" aria-invalid="true" aria-describedby="purchase-err" autofocus>');
+    expect(purchase.page).toContain('value="Lena &amp; Co"');
+    expect((await withdraw({ ...typed, purchase: 'CLX/26-27/00007', name: '' })).page).toContain('id="name-err"');
+    expect((await withdraw({ ...typed, purchase: 'CLX/26-27/00007', email: 'lena' })).page).toContain('id="email-err"');
+    expect((await withdraw({})).status).toBe(400);
+  });
+
+  it('in time is taken with the time it was sent, confirmed on the page and by email, once', async () => {
+    const { p } = await sale('lena.w@example.test');
+    const before = mails.length;
+    const sent = { name: 'Lena Vogt', purchase: ` ${p.id} `, email: 'lena.w@example.test' };
+    const { status, page } = await withdraw(sent);
+    expect(status).toBe(200);
+    expect(page).toContain('<h1>We have your withdrawal</h1>');
+    const number = /WDR\/\d\d-\d\d\/\d{5}/.exec(page)![0];
+    expect(page).toMatch(/<dt>Sent<\/dt><dd>\d+ \w{3} \d{4}, \d+:\d\d [ap]m IST \(\d+ \w{3} \d{4}, \d\d:\d\d UTC\)<\/dd>/);
+    expect(page).toContain(`<dt>Purchase</dt><dd>${p.id}</dd>`);
+    expect(page).toContain('You sent it within the 14 days your purchase has, so we refund the full price you paid, USD 100.00,');
+    expect(page).toContain('This confirmation is on its way to lena.w@example.test: please keep it.');
+
+    const mail = await mailTo('lena.w@example.test', before);
+    expect(mail.idem).toBe(`withdrawal/${number}`);
+    expect(mail.body).toMatchObject({ from: 'Clokrix <billing@example.test>', bcc: ['help@example.test'], reply_to: 'help@example.test', subject: `Your withdrawal: ${number}` });
+    const when = /<dt>Sent<\/dt><dd>([^<]+)<\/dd>/.exec(page)![1]!;
+    for (const line of [`Reference: ${number}`, `Sent: ${when}`, 'Name: Lena Vogt', `Purchase: ${p.id}`, 'Confirmation to: lena.w@example.test', 'Phone: +91 00000 00000']) {
+      expect(mail.body.text).toContain(line);
+    }
+    expect(mail.body.attachments).toBeUndefined();
+
+    // Sent again just the same: the first stands, and no second email.
+    const again = await withdraw({ ...sent, email: 'Lena.W@example.test' });
+    expect(again.page).toContain(number);
+    expect(again.page).toContain(when);
+    await new Promise((d) => setTimeout(d, 400));
+    expect(mails.slice(before).filter((m) => m.body.subject.startsWith('Your withdrawal')).length).toBe(1);
+  });
+
+  it('takes an invoice\'s number only with the email that invoice went to', async () => {
+    const { invoice, key } = await sale('ines.w@example.test');
+    // A number can be guessed from another: with any other email it finds nothing, as one that is
+    // nobody's does.
+    const other = await withdraw({ name: 'Someone', purchase: invoice, email: 'someone.w@example.test' });
+    const nobody = await withdraw({ name: 'Someone', purchase: 'CLX/26-27/99999', email: 'someone.w@example.test' });
+    for (const x of [other, nobody]) {
+      expect(x.status).toBe(200);
+      expect(x.page).toContain('We could not find that purchase yet. We look for it ourselves and write to you at someone.w@example.test within 2 working days.');
+      expect(x.page).toContain('<a href="/withdraw">Send it again</a>');
+    }
+    expect((await withdraw({ name: 'Ines', purchase: invoice.replace(/\//g, '-'), email: 'Ines.W@example.test' })).page).toContain('so we refund the full price you paid');
+    // The key, which nobody guesses, does with another email too.
+    expect((await withdraw({ name: 'Ines', purchase: key.toLowerCase(), email: 'ines.new@example.test' })).page).toContain('so we refund the full price you paid');
+  });
+
+  it('after its days is taken too, and answered: 3 days, or 14 in the EU and the UK', async () => {
+    const us = await sale('ann.w@example.test', 'US');
+    const gb = await sale('tom.w@example.test', 'GB');
+    const ann = { name: 'Ann', purchase: us.p.id, email: 'ann.w@example.test' };
+    const tom = { name: 'Tom', purchase: gb.p.id, email: 'tom.w@example.test' };
+    for (const x of [ann, tom]) expect((await withdraw(x)).page).toContain('so we refund the full price you paid');
+    // As if both had been sent `days` later. (Not bought earlier: before 23 December 2026 everyone
+    // had 14 days.) Sent again just the same, each shows as it stands.
+    const later = async (days: number) => {
+      const storage = await ledger();
+      for (const x of [ann, tom]) await storage.exec('UPDATE withdrawals SET issued = issued + ? WHERE purchase = ?', days * 86400, x.purchase);
+    };
+    await later(5);
+    const late = (await withdraw(ann)).page;
+    expect(late).toContain('You sent it after the 3 days your purchase has for a change of mind.');
+    expect(late).toContain('we fix or refund that, as you choose, at any time.');
+    expect(late).not.toContain('we refund the full price');
+    expect((await withdraw(tom)).page).toContain('within the 14 days your purchase has');
+    await later(11);
+    expect((await withdraw(tom)).page).toContain('after the 14 days your purchase has');
+  });
+
+  it('does not email strangers without end: past a few a day of no purchase known, the page is the confirmation', async () => {
+    const storage = await ledger();
+    await storage.exec('DELETE FROM withdrawals');
+    const at = Math.floor(Date.now() / 1000);
+    const fill = async (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        await storage.exec(
+          "INSERT INTO withdrawals (number, fy, seq, issued, name, email, purchase, doc, mailed) VALUES (?, 'x', ?, ?, 'N', 'n@example.test', 'pay_x', '{}', 1)",
+          `x${i}`,
+          i,
+          at,
+        );
+      }
+    };
+    await fill(0, UNKNOWN_MAILED - 1);
+    let before = mails.length;
+    const stranger = (n: number) => ({ name: 'N', purchase: `pay_Unknown${n}`, email: `stranger${n}@example.test` });
+    expect((await withdraw(stranger(1))).page).toContain('is on its way to stranger1@example.test');
+    await mailTo('stranger1@example.test', before);
+    before = mails.length;
+    const held = await withdraw(stranger(2));
+    expect(held.status).toBe(200);
+    expect(held.page).toContain('This confirmation could not be emailed, so please keep this page: save or print it.');
+    // Nor with a key, to an address its invoice did not go to; it is taken all the same.
+    const { p, key } = await sale('mia.w@example.test');
+    const elsewhere = await withdraw({ name: 'Mia', purchase: key, email: 'elsewhere.w@example.test' });
+    expect(elsewhere.page).toContain('so we refund the full price you paid');
+    expect(elsewhere.page).toContain('This confirmation could not be emailed');
+    // To the address its invoice went to, it is still emailed.
+    await withdraw({ name: 'Mia', purchase: p.id, email: 'mia.w@example.test' });
+    await until(() => mails.slice(before).some((m) => m.body.subject.startsWith('Your withdrawal') && m.body.to[0] === 'mia.w@example.test'));
+    expect(mails.slice(before).some((m) => ['stranger2@example.test', 'elsewhere.w@example.test'].includes(m.body.to[0]!))).toBe(false);
+    // Past many more, none is taken: the page says where to write instead.
+    await fill(UNKNOWN_MAILED, UNKNOWN_KEPT);
+    const full = await withdraw(stranger(3));
+    expect(full.status).toBe(429);
+    expect(full.page).toContain('This form has taken all it can for today. Please email us at <a href="mailto:help@example.test">');
+    expect(full.page).toContain('value="pay_Unknown3"');
+    expect((await withdraw({ name: 'Mia R', purchase: p.id, email: 'mia.w@example.test' })).status).toBe(200);
+    // Nor one purchase over and over: past a few in a day, its last one stands.
+    const numbers = new Set<string>();
+    for (let i = 0; i < SAME_KEPT + 3; i++) {
+      numbers.add(/WDR\/\d\d-\d\d\/\d{5}/.exec((await withdraw({ name: `Mia ${i}`, purchase: p.id, email: 'mia.w@example.test' })).page)![0]);
+    }
+    expect(await storage.exec('SELECT COUNT(*) AS n FROM withdrawals WHERE lic IS NOT NULL')).toEqual([{ n: SAME_KEPT }]);
+    expect(numbers.size).toBe(SAME_KEPT - 3);
+    await storage.exec('DELETE FROM withdrawals');
+  });
+
+  it('is kept without Resend\'s key, or while it fails, and emailed once it can be', async () => {
+    const { p } = await sale('zoe.w@example.test');
+    await restart(LIVE_KEY_ID, mailVars());
+    const off = await withdraw({ name: 'Zoe', purchase: p.id, email: 'zoe.w@example.test' });
+    expect(off.page).toContain('This confirmation could not be emailed, so please keep this page');
+    const before = mails.length;
+    await restart(LIVE_KEY_ID, mailVars(), MAIL_KEY);
+    // The ledger starts with the first request after the key is set.
+    await fetch(`${base}/withdraw`, { headers: from() });
+    const mail = await mailTo('zoe.w@example.test', before);
+    expect(mail.body.subject).toMatch(/^Your withdrawal: WDR/);
+    expect(mail.body.text).toContain(/<dt>Sent<\/dt><dd>([^<]+)<\/dd>/.exec(off.page)![1]!);
   });
 });

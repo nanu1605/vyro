@@ -69,7 +69,11 @@ const STYLE = `
   footer a { color: inherit; }
 `;
 
-/** Each page's footer: the seller, and the way to every page Razorpay asks a website for. */
+/** What every way to the withdrawal page (/withdraw) is called. */
+export const WITHDRAW = 'Withdraw from contract here';
+
+/** Each page's footer: the seller, and the way to every page Razorpay asks a website for, and to
+ * the withdrawal page. */
 function footer(seller: string): string {
   const links = [
     ['/', 'Clokrix'],
@@ -79,6 +83,7 @@ function footer(seller: string): string {
     ['/refunds', 'Refunds'],
     ['/delivery', 'Delivery'],
     ['/contact', 'Contact'],
+    ['/withdraw', WITHDRAW],
   ];
   return `<footer>
 <nav aria-label="Clokrix and its policies">${links.map(([href, text]) => `<a href="${href}">${text}</a>`).join('')}</nav>
@@ -200,6 +205,87 @@ export function cancelledPage(o: { nonce: string; seller: string; until: number 
 <p>Nothing more is charged. Pro stays on until <b>${esc(day(o.until))}</b>; then Clokrix goes back to Free, with your
 settings and history kept.</p>
 <p class="muted">Changed your mind? Buy Pro again in Clokrix at any time.</p>`,
+  });
+}
+
+/** What the withdrawal page takes. */
+export interface Typed {
+  name?: string;
+  purchase?: string;
+  email?: string;
+}
+
+/** Withdrawing from a purchase (withdraw.ts): who, which purchase, and the email its confirmation
+ * goes to. With `wrong`, the field to fix, what was typed still in its place; or `busy`, when no
+ * more can be taken today. `email` is the seller's own. */
+export function withdrawPage(o: { nonce: string; seller: string; email?: string; typed?: Typed; wrong?: keyof Typed | 'busy' }): string {
+  const mail = o.email ? `email us at <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : 'write to us (see <a href="/contact">Contact</a>)';
+  const said: Record<keyof Typed, string> = {
+    name: 'Type your name, without a web or email address.',
+    purchase: `That is not an invoice number, a payment id or a key. They look like CLX/26-27/00001, pay_… and CLKX-…,
+and the email with your invoice has them. If you have none of them, ${mail}: that counts just the same.`,
+    email: 'Type the email our confirmation should go to.',
+  };
+  // Each field keeps what was typed; the one to fix is named, and where typing goes on.
+  const field = (id: keyof Typed, label: string, hint: string, attrs: string): string => {
+    const wrong = o.wrong === id;
+    return `<label for="${id}">${label}${hint ? ` <span class="muted">(${hint})</span>` : ''}</label>
+<input id="${id}" name="${id}" ${attrs} required value="${esc(o.typed?.[id] ?? '')}"${wrong ? ` aria-invalid="true" aria-describedby="${id}-err" autofocus` : ''}>${
+      wrong ? `\n<p id="${id}-err" class="err" role="alert">${said[id]}</p>` : ''
+    }`;
+  };
+  return page({
+    title: 'Withdraw from your purchase',
+    seller: o.seller,
+    nonce: o.nonce,
+    style: SITE_STYLE,
+    body: `${siteMark()}<h1>Withdraw from your purchase</h1>
+<p>Changed your mind about Clokrix Pro? Tell us here within ${REFUND_DAYS} days of buying, or ${REFUND_DAYS_EU} if you live in the EU or the
+UK, and we refund the full price you paid. On a monthly plan, that is its first month, and the plan ends. You do not
+need to give a reason.</p>
+<form method="post" action="/withdraw">
+<p class="note">I withdraw from this purchase of Clokrix Pro:</p>
+${field('purchase', 'Your purchase', 'its invoice number, payment id or key', 'autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"')}
+${field('name', 'Your name', '', 'autocomplete="name" maxlength="80"')}
+${field('email', 'Your email', 'our confirmation goes here', 'type="email" autocomplete="email" maxlength="254"')}
+<button type="submit">Confirm withdrawal</button>
+</form>
+${o.wrong === 'busy' ? `<p class="err" role="alert">This form has taken all it can for today. Please ${mail}: that counts just the same.</p>` : ''}
+<p class="muted lone">The email with your invoice has its number, the payment id and your key. We confirm by email at
+once, with what you typed here and the date and time. You can also ${mail}.</p>`,
+  });
+}
+
+/** A withdrawal taken: what was sent, line by line, and what happens next (withdraw.ts). `mailed`
+ * is where its confirmation is going; without it, this page is the one to keep. */
+export function withdrawnPage(o: {
+  nonce: string;
+  seller: string;
+  sent: Array<[string, string]>;
+  next: string[];
+  /** Its purchase is known here. */
+  found: boolean;
+  mailed: string | null;
+}): string {
+  return page({
+    title: 'We have your withdrawal',
+    seller: o.seller,
+    nonce: o.nonce,
+    style: `${SITE_STYLE}
+  .sent { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 18px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .sent dt { color: var(--muted); }
+  .sent dd { margin: 0; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { .sent { grid-template-columns: minmax(0, 1fr); gap: 0; } .sent dd { margin-bottom: 8px; } }
+`,
+    body: `${siteMark()}<h1>We have your withdrawal</h1>
+<p>You withdrew from your purchase of Clokrix Pro. This is what you sent, and when:</p>
+<dl class="sent">${o.sent.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+${o.next.map((p) => `<p${o.found ? '' : ' class="note"'}>${esc(p)}${o.found ? '' : ' <a href="/withdraw">Send it again</a>.'}</p>`).join('\n')}
+<p class="muted">${
+      o.mailed
+        ? `This confirmation is on its way to ${esc(o.mailed)}: please keep it.`
+        : 'This confirmation could not be emailed, so please keep this page: save or print it.'
+    }</p>`,
   });
 }
 

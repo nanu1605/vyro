@@ -8150,6 +8150,31 @@ count days backward."
 - [x] **The owner, on the PC** (2026-12-23), asked whether the days left show at the top after
       updating to 3.6.1: "Countdown shows".
 
+### The website: withdrawing from a purchase (branch `claude/vyro-3.2`)
+
+The owner, 2026-12-24, asked whether to build a button for it: "Yes". The website only: the app is
+as it was in 3.6.1.
+
+- [x] **The page** (`/withdraw`, `licence/src/withdraw.ts`, `page.ts`), at the foot of every page,
+      on Refunds and in each invoice's email: the purchase, a name and an email. What was sent is
+      kept with the time, shown back and emailed at once, with what happens next.
+  - The purchase is found by its key, payment id or invoice number. An invoice's number can be
+    guessed from another's, so it counts only with the email that invoice went to; any other pair
+    gets the same answer.
+  - The 3 days end with the third day after buying, in India's time.
+  - A monthly plan stops being charged from then on.
+  - Limits a day keep the form from emailing strangers without end.
+- [x] **On the dashboard:** Withdrawals, with what to refund and by when. A refund made in Razorpay
+      settles its own.
+- [x] **The refunds, terms and privacy pages** say so, with the versions they replace kept. New on
+      Refunds: a refund is made within 14 days of asking.
+- [x] **Found on the way:** on the payment, cancel and other narrow pages an error was in the same
+      grey as the words around it; the dashboard's "overdue" was hard to read on a phone.
+- [x] **Checked here:** 143 website tests (17 new); the page, its emails and the dashboard's list in
+      a browser at desktop and phone width, with axe, in both of the dashboard's themes.
+- [ ] **CI**, then the website deployed on the owner's go. It also brings 3.6.1's note to What's
+      new.
+
 ## Risks
 
 - Spec §8 RAM target (< 120 MB) is tight — WebView2 alone is typically 60–100 MB. Measure on

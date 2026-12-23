@@ -9,11 +9,12 @@
 // its earlier versions (earlier.ts): the terms on the day of a purchase apply to it.
 
 import { EARLIER, type LegalPath } from './earlier';
-import { esc, page } from './page';
+import { esc, page, WITHDRAW } from './page';
 import { features, home, mac, whatsNew } from './home';
 import { SITE_STYLE, siteNav } from './look';
 import { MOTION } from './motion';
 import { GRACE_DAYS, MOST_MONTHS, MOVE_DAYS, REFUND_DAYS, REFUND_DAYS_EU, shownPrice, type Currency } from './rules';
+import { REFUND_BY_DAYS } from './withdraw';
 
 /** Who sells Clokrix Pro and how to reach them. Any detail not set is left out. */
 export interface Seller {
@@ -35,9 +36,9 @@ export interface Seller {
 const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
-  '/terms': '23 December 2026',
-  '/privacy': '23 December 2026',
-  '/refunds': '23 December 2026',
+  '/terms': '24 December 2026',
+  '/privacy': '24 December 2026',
+  '/refunds': '24 December 2026',
   '/delivery': '21 December 2026',
 };
 
@@ -171,7 +172,8 @@ settings. It is provided as it is. Fan and GPU changes are made at your own risk
 defaults at any time. As far as the law allows, our liability is limited to what you paid for Clokrix Pro.</p>
 <h2>Refunds</h2>
 <p>See <a href="/refunds">Refunds</a>: a full refund if you ask within ${REFUND_DAYS} days of buying (${REFUND_DAYS_EU} if you live in the
-EU or the UK), for any reason; on a monthly plan, of its first month. After that, we fix or refund, as you choose, anything defective or not as described.</p>
+EU or the UK), for any reason; on a monthly plan, of its first month. Ask with “<a href="/withdraw">${WITHDRAW}</a>”,
+which is at the foot of every page here, or write to us. After that, we fix or refund, as you choose, anything defective or not as described.</p>
 <h2>Changes</h2>
 <p>We may update these terms. Each version is dated, and the terms on the day you bought apply to that purchase.
 Earlier versions are listed at the top of this page.</p>
@@ -214,6 +216,8 @@ website, buy Clokrix Pro and use it; where it is kept, and for how long; and how
   says of that computer (below).</li>
   <li>For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket
   number, and when we acknowledged and resolved it.</li>
+  <li>For each withdrawal sent with “<a href="/withdraw">${WITHDRAW}</a>”: the name, the purchase and the email
+  given there, when it was sent, its reference number, and when we confirmed it and how it was settled.</li>
 </ul>
 <p>We keep nothing else about you here: no phone or card details. The name you give when you buy also goes to
 Razorpay with your order.</p>
@@ -230,7 +234,7 @@ Razorpay with your order.</p>
   <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
   <li>A monthly plan's billing details: with the plan while it runs, for each month's invoice, and deleted from it when
   it ends. The invoices keep their own.</li>
-  <li>Complaints: until three years after they are resolved, then deleted.</li>
+  <li>Complaints, and withdrawals: until three years after they are resolved or settled, then deleted.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
   minute, then forgotten.</li>
   <li>Emails between you and us, and our copy of each invoice and credit note we email you: as long as we need them
@@ -245,8 +249,8 @@ Razorpay with your order.</p>
   as your email, phone and payment details), go to Razorpay, under its own privacy policy. On a monthly plan, Razorpay
   keeps what it needs to charge you each month. We see your payment in our Razorpay account, to send receipts,
   answer questions, make refunds and know whose key is whose.</li>
-  <li><strong>Resend</strong> sends our emails: your invoice or bill and key, and the acknowledgement of a complaint. It sees
-  the emails it sends, under its own privacy policy.</li>
+  <li><strong>Resend</strong> sends our emails: your invoice or bill and key, the confirmation of a withdrawal, and the
+  acknowledgement of a complaint. It sees the emails it sends, under its own privacy policy.</li>
 </ul>
 <p>We use no error reporting, analytics or advertising service.</p>
 <h2>Where it is kept</h2>
@@ -304,9 +308,12 @@ function refunds(s: Seller): string {
     `<h2>${REFUND_DAYS} days, no questions</h2>
 <p>If you ask within ${REFUND_DAYS} days of buying Clokrix Pro, we refund the full price you paid. On a monthly plan, that is its
 first month, if you ask within ${REFUND_DAYS} days of starting the plan; refunding it ends the plan. You do not need to give a
-reason. If you live in the EU or the UK, you have ${REFUND_DAYS_EU} days instead of ${REFUND_DAYS}. To ask, ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
-<p>The refund goes back to how you paid, through Razorpay. Banks usually show it within 5 to 7 working days. We
-email you a credit note for it, against your invoice.</p>
+reason. If you live in the EU or the UK, you have ${REFUND_DAYS_EU} days instead of ${REFUND_DAYS}.</p>
+<div class="actions"><a class="button" href="/withdraw">${WITHDRAW}</a></div>
+<p>That opens a short form, which is also at the foot of every page here. We confirm by email at once what you sent and
+when. You can also ${writeTo(s)} with the payment id from Razorpay's receipt (it starts with <code>pay_</code>).</p>
+<p>We make the refund within ${REFUND_BY_DAYS} days of your asking. It goes back to how you paid, through Razorpay. Banks usually
+show it within 5 to 7 working days. We email you a credit note for it, against your invoice.</p>
 <p>Once refunded, the key stops turning Pro on, and the PC goes back to Clokrix Free at its next check.</p>
 <h2>After ${REFUND_DAYS} days</h2>
 <p>After that, we fix or refund, as you choose, anything defective, deficient, not genuine, not as described or

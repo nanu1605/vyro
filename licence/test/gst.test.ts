@@ -479,6 +479,23 @@ describe('an invoice made later, for a sale from before invoices', () => {
     expect(mail(day, undefined, { n: 2, ...month })).not.toContain('refund');
   });
 
+  it('leads to the page that withdraws from the purchase, its invoice filled in', () => {
+    const at = Date.UTC(2026, 11, 24, 6) / 1000;
+    const mail = (x: Partial<Parameters<typeof makeInvoice>[0]> = {}) =>
+      invoiceMail(makeInvoice({ seq: 7, issued: at, test: false, seller: { ...seller, website: 'shop.example.test' }, bill: { ...abroad, country: 'DE' }, total: 10_000, currency: 'USD', payment: 'pay_W', order: null, ...x }), null);
+    const link = 'https://shop.example.test/withdraw?p=CLX%2F26-27%2F00007';
+    expect(mail().text).toContain(`Changed your mind? Withdraw from contract here, within 14 days: ${link}\n`);
+    expect(mail().html).toContain(`<a href="${link}" style="color: #1d4ed8;">Withdraw from contract here</a>, within 14 days.`);
+    expect(mail({ bill: india('27'), currency: 'INR' }).text).toContain('Withdraw from contract here, within 3 days');
+    const month = { from: at, to: at + 30 * 86_400 };
+    expect(mail({ month: { n: 1, ...month } }).text).toContain(link);
+    // Not from a plan's later month, nor a key given free, nor without a website to lead to.
+    for (const x of [{ month: { n: 2, ...month } }, { free: true, payment: 'given:x' }, { seller: { ...seller, website: undefined } }]) {
+      expect(mail(x).text).not.toContain('Withdraw');
+      expect(mail(x).html).not.toContain('Withdraw');
+    }
+  });
+
   it('takes a buyer in India in what the sale was paid in', () => {
     const b = { name: 'A', email: 'a@example.test', country: 'IN', state: '27' };
     expect(billFrom(b, 'USD')).toEqual({ error: 'currency' });

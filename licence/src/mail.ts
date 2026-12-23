@@ -6,7 +6,7 @@
 // logo (the owner, 2026-12-17: "make it center-aligned and add clokrix animation in it"), a GIF
 // the Worker serves at MAIL_ART on the website (scripts/mail-logo.mjs).
 
-import { esc } from './page';
+import { esc, WITHDRAW } from './page';
 import { figure, istDate, type CreditNote, type Invoice } from './gst';
 import { invoiceFile, invoicePdf, isCredit } from './pdf';
 import { PRODUCTS, refundDays } from './rules';
@@ -130,6 +130,10 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
     : m
       ? `The next month is charged on ${istDate(m.to)}. Cancel at any time in Clokrix (Settings → Clokrix Pro) or at ${inv.seller.website ? `https://${inv.seller.website}/cancel` : 'the website'}. Questions${m.n === 1 ? `, or a refund within ${days} days` : ''}: reply to this email.`
       : `Questions, or a refund within ${days} days: reply to this email.`;
+  // Where to withdraw from the purchase (withdraw.ts), its invoice filled in: not from a key given,
+  // nor from a later month of a plan.
+  const leave = !inv.free && (!m || m.n === 1) && inv.seller.website ? `https://${inv.seller.website}/withdraw?p=${encodeURIComponent(inv.number)}` : null;
+  if (leave) lines.push('', `Changed your mind? ${WITHDRAW}, within ${days} days: ${leave}`);
   lines.push('', ask, '', inv.seller.name, `GSTIN ${inv.seller.gstin}`);
   const text = lines.join('\n');
   const body = [
@@ -144,6 +148,7 @@ export function invoiceMail(inv: Invoice, key: string | null, art: string | null
           para(esc(lines[6]!)),
         ]
       : []),
+    ...(leave ? [para(`Changed your mind? <a href="${esc(leave)}" style="color: #1d4ed8;">${WITHDRAW}</a>, within ${days} days.`)] : []),
     para(esc(ask), 'margin-bottom: 0;'),
     foot([inv.seller.name, `GSTIN ${inv.seller.gstin}`]),
   ].join('\n');

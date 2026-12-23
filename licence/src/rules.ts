@@ -103,10 +103,14 @@ const EU_UK = new Set('AT BE BG CY CZ DE DK EE ES FI FR GB GR HR HU IE IT LT LU 
 /** One made before the policy pages said so, on 23 December 2026 (IST), keeps the 14 days it was
  * made under: the terms on the day of a purchase apply to it. */
 const REFUND_DAYS_SINCE = Date.UTC(2026, 11, 22, 18, 30) / 1000;
+/** A country (ISO 3166-1) of the EU, or the UK. */
+export function inEuOrUk(country: string): boolean {
+  return EU_UK.has(country);
+}
 /** How many days a purchase paid at `at` (seconds) by a buyer in `country` has. */
 export function refundDays(at: number, country: string): number {
   if (at < REFUND_DAYS_SINCE) return 14;
-  return EU_UK.has(country) ? REFUND_DAYS_EU : REFUND_DAYS;
+  return inEuOrUk(country) ? REFUND_DAYS_EU : REFUND_DAYS;
 }
 /** Requests one address may make in a minute, beyond which it waits. */
 export const RATE_PER_MIN = 40;
