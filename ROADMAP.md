@@ -8139,7 +8139,8 @@ count days backward."
   - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.1
     to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
   - The website's What's new shows 3.6.1 from its next deploy.
-- [ ] **The owner, on the PC:** the countdown in the top bar, on the test month cancelled.
+- [x] **The owner, on the PC** (2026-12-23), asked whether the days left show at the top after
+      updating to 3.6.1: "Countdown shows".
 
 ## Risks
 
