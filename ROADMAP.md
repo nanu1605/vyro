@@ -8176,8 +8176,10 @@ as it was in 3.6.1.
       a browser at desktop and phone width, with axe, in both of the dashboard's themes.
 - [x] **The first CI run** (51415896583, 4e35249): Linux, Windows, the relay and all 143 website
       tests passed; the accessibility sweep found the app's own bug below.
-- [ ] **CI**, then the website deployed on the owner's go. It also brings 3.6.1's note to What's
-      new.
+- [x] **CI** (run 51421650380, 7e5a4d3): every job green, the sweep's 3,748 checks clean. The Mac job
+      skipped itself, no Rust changed.
+- [ ] **The website deployed**, on the owner's go. It also brings 3.6.1's note to What's new. The
+      policy pages are dated 24 December 2026: the date moves if it is deployed on another day.
 
 ### After 3.6.1, for the app's next release (branch `claude/vyro-3.2`)
 
