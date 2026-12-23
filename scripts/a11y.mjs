@@ -261,8 +261,8 @@ async function noSidewaysScroll(page, where, inner = (page.viewportSize()?.width
   await lensOnChosen(page, where);
 }
 
-async function open(browser, url, { width, theme, motion = 'no-preference', init, accent = 'theme', glassKind = 'frosted', transparency = 50 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: motion });
+async function open(browser, url, { width, theme, motion = 'no-preference', init, accent = 'theme', glassKind = 'frosted', transparency = 50, locale } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: motion, ...(locale ? { locale } : {}) });
   await ctx.addInitScript(
     ([t, a, k, tr, extra]) => {
       try {
@@ -1968,9 +1968,12 @@ async function sweepSensorScreen(browser, theme) {
     checks++;
     if (!ok) problem(at(what), why);
   };
-  for (const [width, height] of [[1920, 480], [480, 1280], [800, 480]]) {
-    const what = `${width} × ${height}`;
-    const { ctx, page } = await open(browser, BASE, { width, theme });
+  // On the longest day there is in English, whatever day this runs (23 December 2026, a Wednesday,
+  // found the date over the dial beside it), and in Portuguese, whose days are longer.
+  for (const [width, height, locale] of [[1920, 480], [480, 1280], [800, 480], [480, 1280, 'pt-BR'], [800, 480, 'pt-BR']]) {
+    const what = `${width} × ${height}${locale ? `, ${locale}` : ''}`;
+    const { ctx, page } = await open(browser, BASE, { width, theme, locale });
+    await page.clock.setFixedTime(new Date('2026-09-30T21:26:00'));
     await page.setViewportSize({ width, height });
     await page.goto(`${BASE}/#sensor-screen`);
     await page.getByRole('img', { name: /^CPU usage: \d+ %$/ }).waitFor({ timeout: 6000 }).catch(() => problem(at(what), 'no CPU usage'));
@@ -1981,6 +1984,10 @@ async function sweepSensorScreen(browser, theme) {
     expect(boxes.every(([l, t, r, b]) => l >= -1 && t >= -1 && r <= width + 1 && b <= height + 1), what, 'a tile runs off the display');
     const over = boxes.some((a, i) => boxes.some((b, j) => j > i && a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1));
     expect(!over, what, 'two tiles overlap');
+    const inside = await page.locator('.face .words > *').evaluateAll((l) =>
+      l.map((e) => [e.getBoundingClientRect(), e.closest('.tile').getBoundingClientRect()]).map(([r, t]) => r.left >= t.left - 1 && r.right <= t.right + 1),
+    );
+    expect(inside.length === 4 && inside.every(Boolean), what, 'the time, the date or the frame rate is wider than its tile');
     await ctx.close();
   }
   for (const width of [1440, 390]) {

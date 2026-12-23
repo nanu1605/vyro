@@ -34,6 +34,20 @@
   const date = $derived(now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
   const moved = $derived(drift(Math.floor(now.getTime() / 60_000)));
 
+  /** A line no wider than its tile, as the longest dates would be ("Wednesday, September 30",
+   * "quarta-feira, 23 de dezembro"). Scaled, so that its own width stays the one measured. */
+  function fits(line: HTMLElement) {
+    const tile = line.closest<HTMLElement>('.tile');
+    if (!tile) return;
+    const ro = new ResizeObserver(() => {
+      const k = tile.clientWidth / line.offsetWidth;
+      line.style.transform = k < 1 ? `scale(${k})` : '';
+    });
+    ro.observe(line);
+    ro.observe(tile);
+    return { destroy: () => ro.disconnect() };
+  }
+
   const game = $derived(snap?.game && snap.game.state === 'capturing' ? snap.game : null);
   const tiles = $derived(tilesOf(screen, game !== null));
   const grid = $derived(gridFor(tiles.length, w || 1920, h || 480));
@@ -75,12 +89,12 @@
       {#if t.kind === 'words'}
         <div class="words" class:both={t.clock && t.game}>
           {#if t.clock}
-            <b class="time">{time.text}{#if time.half}<small>{time.half}</small>{/if}</b>
-            <span class="date">{date}</span>
+            <b class="time" use:fits>{time.text}{#if time.half}<small>{time.half}</small>{/if}</b>
+            <span class="date" use:fits>{date}</span>
           {/if}
           {#if t.game}
-            <b class="time fps">{fmt(game?.fps)}</b>
-            <span class="date">FPS{game?.low1Fps != null ? ` · 1% low ${fmt(game.low1Fps)}` : ''}</span>
+            <b class="time fps" use:fits>{fmt(game?.fps)}</b>
+            <span class="date" use:fits>FPS{game?.low1Fps != null ? ` · 1% low ${fmt(game.low1Fps)}` : ''}</span>
           {/if}
         </div>
       {:else}
@@ -118,6 +132,7 @@
   }
   .tile {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
     container-type: size;
@@ -164,6 +179,7 @@
   }
   .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 0.2em;
     max-width: 100%;

@@ -8174,8 +8174,19 @@ as it was in 3.6.1.
       grey as the words around it; the dashboard's "overdue" was hard to read on a phone.
 - [x] **Checked here:** 143 website tests (17 new); the page, its emails and the dashboard's list in
       a browser at desktop and phone width, with axe, in both of the dashboard's themes.
+- [x] **The first CI run** (51415896583, 4e35249): Linux, Windows, the relay and all 143 website
+      tests passed; the accessibility sweep found the app's own bug below.
 - [ ] **CI**, then the website deployed on the owner's go. It also brings 3.6.1's note to What's
       new.
+
+### After 3.6.1, for the app's next release (branch `claude/vyro-3.2`)
+
+- [x] **The sensor screen's date keeps to its place.** It was as wide as its words, whatever room it
+      had: "Wednesday, December 23" ran over the dial beside it on an upright display in CI's fonts,
+      as did many days in Spanish and Portuguese. Each line now shrinks to its place
+      (`SensorFace.svelte`).
+  - The sweep found it only because it ran on a Wednesday. It now looks on the longest day there is
+    in English, and in Portuguese: 12 problems in the code as released, none in this.
 
 ## Risks
 
