@@ -8050,9 +8050,9 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       the log. The website now also has the words of 3.3 to 3.6. The live pages cannot be opened
       from here, so they were not looked at.
 - [x] **The owner's first month** (2026-12-23): "Test month payment worked, and I also cancelled
-      the monthly payment." Their screenshot of 3.6.0 shows "Pro · until the month ends". Then, asked
-      whether its refund worked: "refund processed". The two emails (invoice and credit note) and
-      the PC going back to Free were not reported.
+      the monthly payment." Their screenshot of 3.6.0 shows "Pro · until the month ends". Then,
+      asked whether its refund worked: "refund processed". The two emails (invoice and credit
+      note) and the PC going back to Free were not reported.
 - [x] A note on the monthly plan in the next version's What's new: 3.6.1's.
 
 ### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
