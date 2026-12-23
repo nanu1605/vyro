@@ -134,7 +134,8 @@ describe('how a withdrawal stands', () => {
       'You sent it within the 14 days your purchase has, so we refund the full price you paid, USD 100.00, to the way you paid, through Razorpay, by 7 Jan 2027. ' +
         'The key of that purchase then stops turning Pro on, and the PC goes back to Clokrix Free.',
     );
-    // With an email that is not the buyer's, nothing is promised before asking them, nor are they named.
+    // With an email that is not the buyer's, nothing is promised before asking them, and they are
+    // not named.
     const other = said(withdrawal({ email: 'someone@example.test', bought: bought({ known: false }) }));
     expect(other).toContain('within the 14 days your purchase has. This is not the email we have for it, so we first make sure that it is yours; then we refund the full price you paid, USD 100.00,');
     expect(other).not.toContain('lena@example.test');
