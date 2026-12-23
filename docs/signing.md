@@ -13,9 +13,10 @@ before.
 
 ## What only the owner can do
 
-Both repositories have been private since 2026-11-20 (the owner's choice), so SignPath
-Foundation cannot sign Clokrix now; the steps below apply only if this repository is made public
-again. A private repository signs with a paid certificate instead (decision 11).
+Both repositories were made private on 2026-11-20 (the owner's choice). This one has been public
+again since 2026-11-26, for a while. SignPath Foundation signs public projects only, so the steps
+below apply only if it stays public. A private repository signs with a paid certificate instead
+(decision 11).
 
 SignPath Foundation signs only open-source projects whose builds it can trace to their source:
 

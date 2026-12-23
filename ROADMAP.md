@@ -2485,8 +2485,9 @@ field check; the relay built into releases for everyone, any other relay allowed
       platform verifier were already in it). The build has no relay address until the
       variable is set.
 - [x] **The relay deployed** (Relay run 39099314796, 2026-10-18, from this branch at e94322c,
-      for the field check): `https://vyro-relay.tanishqjain010.workers.dev`. The owner made the Cloudflare account and the two secrets;
-      `relay.yml` went onto `main` (4c48e46, the same file) so that GitHub offers Run workflow.
+      for the field check), at its workers.dev address. The owner made the Cloudflare account and
+      the two secrets; `relay.yml` went onto `main` (4c48e46, the same file) so that GitHub offers
+      Run workflow.
 - [x] The owner set the repository variable `VYRO_RELAY_URL` to that address (2026-10-18), so
       CI and release builds carry it; CI's Windows job checks `vyro.exe` holds it. (Its first
       run, 39099591703 on 362c8ac, did not see the variable yet and said "none": the check
@@ -4285,10 +4286,10 @@ tighter X at 16 to 32 px. On `claude/vyro-2.0`.
       `clokrix-windows-9ee4e2b`.
 - [x] **Relay deployed** (2026-11-11, on the owner's go: "deploy the relay"). Relay run
       43015537665 from `claude/vyro-2.0` (2990da0) checked and tested the relay, then deployed
-      `clokrix-relay` at `https://clokrix-relay.tanishqjain010.workers.dev` (version
-      `531fbe97`): the Worker with its rooms and its push key (a new one, made the first time a
-      phone asks), and the phone app's 39 files. Not opened from here: this session's network
-      does not reach workers.dev. `vyro-relay` was left as it was, for PCs still on Vyro.
+      `clokrix-relay` at its workers.dev address (version `531fbe97`): the Worker with its rooms
+      and its push key (a new one, made the first time a phone asks), and the phone app's 39
+      files. Not opened from here: this session's network does not reach workers.dev.
+      `vyro-relay` was left as it was, for PCs still on Vyro.
 - [x] **`CLOKRIX_RELAY_URL` set** (the owner's) to that address: Release run 43019341840 built
       with it and found it in `clokrix.exe`.
 - [x] **Field check (the owner, on Windows), passed** (2026-11-11: "Everything is working, here
@@ -5229,6 +5230,12 @@ drive scan did. The owner, 2026-11-24, told so: "fix the AMD CPU and network one
       its history were searched for keys and tokens (none), and the workflows read: fork pull
       requests run CI with read-only contents and no secrets, and the deploy and release
       workflows start only by hand or on a tag.
+- [ ] **The repository private again** (the owner's, in GitHub's settings): still public on
+      2026-12-23. What was added since the search above was searched the same way (none). Once
+      private, its runs count against the month's allowance: December's, to the 23rd, come to
+      $45.68 at GitHub's prices ($0.006 a Linux minute, $0.010 a Windows one, $0.062 a Mac one),
+      against $12 a month included on GitHub Free. A full CI run is $1.21, or $0.34 without the
+      Mac; a release $0.70.
 
 ### 2.5.5: the Intel CPU's reads on a thread of their own
 

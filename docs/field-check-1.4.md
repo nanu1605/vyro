@@ -2,11 +2,11 @@
 
 Status: **passed, released as 1.4.0** (the owner, 2026-10-18; the PC and phones not
 reported). Test build: **`vyro-windows-d185506`** (CI run 39100838311, every job green, "Relay
-built in: https://vyro-relay.tanishqjain010.workers.dev"). The relay is live at `https://vyro-relay.tanishqjain010.workers.dev` (Relay run 39099314796, 2026-10-18,
-from `claude/vyro-1.4` at e94322c). `VYRO_RELAY_URL` is a repository variable (2026-10-18), so
-builds from then on carry the relay. Earlier builds have none (`vyro-windows-089ce4b`;
-`vyro-windows-362c8ac`, whose run did not see the variable yet): there, set the address in
-Settings → Remote → Options.
+built in:" with the relay's workers.dev address). The relay is live there (Relay run 39099314796,
+2026-10-18, from `claude/vyro-1.4` at e94322c). `VYRO_RELAY_URL` is a repository variable
+(2026-10-18), so builds from then on carry the relay. Earlier builds have none
+(`vyro-windows-089ce4b`; `vyro-windows-362c8ac`, whose run did not see the variable yet): there,
+set the address in Settings → Remote → Options.
 
 1.4 answers the owner's request for a phone app on Android and iPhone that shows the PC from
 any network (ROADMAP → 1.4.0, decision 34, [`remote.md`](remote.md)).
@@ -25,10 +25,9 @@ The relay has to be live first:
    - `CLOUDFLARE_ACCOUNT_ID`: the Account ID shown on Workers & Pages → Overview (right side).
 4. **The first deploy** (on your go): Actions → **Relay** → Run workflow, `ref`:
    `claude/vyro-1.4` (`relay.yml` is on `main` so that GitHub offers Run workflow). Its summary
-   shows the relay's address, `https://vyro-relay.<sub>.workers.dev`. Done on 2026-10-18:
-   `https://vyro-relay.tanishqjain010.workers.dev`.
+   shows the relay's address, `https://vyro-relay.<sub>.workers.dev`. Done on 2026-10-18.
 5. **The address in builds.** Settings → Secrets and variables → Actions → Variables → New
-   repository variable `VYRO_RELAY_URL` = `https://vyro-relay.tanishqjain010.workers.dev`. Then the next CI run's
+   repository variable `VYRO_RELAY_URL` = that address. Then the next CI run's
    `vyro-windows-<commit>` artifact has it built in. (Without it, enter the address in Clokrix:
    Settings → Remote → Options → Relay address.)
 
