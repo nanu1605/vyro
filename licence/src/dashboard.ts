@@ -1119,7 +1119,7 @@ ${PASSKEY_SCRIPT}
               ? 'A key given free of charge: nothing was paid for it. Write to them, then close it.'
               : 'No purchase here has that with that email. Look for them in the list of keys below, or in Razorpay, write to them, then close it.';
     li.append(el('p', late ? 'late' : null, todo));
-    if (b && !w.settled && !b.known && !b.free) li.append(el('p', null, 'No invoice of it went to that email: make sure it is the buyer who sent it.'));
+    if (b && !w.settled && !b.known && !b.free) li.append(el('p', null, (b.billed ? 'Its invoice went to ' + b.billed + ', not to that email: ask there whether' : 'It has no invoice to compare that email with: make sure') + ' it is the buyer who sent it, before refunding.'));
     if (b && !w.settled && b.plan) li.append(el('p', null, b.plan.ending ? 'Its monthly plan is cancelled: nothing more is charged.' : 'Its monthly plan still runs: refunding it ends the plan.'));
     li.append(el('p', 'muted', w.mailed ? 'Confirmed to them by email ' + ist(w.mailed) : w.tries ? 'Its confirmation did not go by email: email it from here.' : 'Its confirmation goes by email in a moment.'));
     const tools = el('div', 'row-tools');

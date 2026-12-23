@@ -53,8 +53,10 @@ export interface Bought {
   /** A key given, not sold: nothing was paid for it. */
   free: boolean;
   refunded: number | null;
-  /** The email the withdrawal gave is the one the purchase's invoice went to. */
+  /** The email the withdrawal gave is the one the purchase's invoice went to, `billed` (null
+   * without an invoice). Only the owner is shown it. */
   known: boolean;
+  billed: string | null;
   /** A monthly plan: when the month paid for ends, and whether it is cancelled. */
   plan: { until: number; ending: boolean } | null;
 }
@@ -162,15 +164,17 @@ export function sentLines(w: Withdrawal): Array<[string, string]> {
   ];
 }
 
-/** What happens next, said on the page and in the email, a paragraph each. */
+/** What happens next, said on the page and in the email, a paragraph each. A key can be shared or
+ * lost: with an email that is not the buyer's, the refund waits for the owner to ask them. */
 export function whatNext(w: Withdrawal): string[] {
   const b = w.bought;
   const write = `write to you at ${w.email} within 2 working days`;
   switch (standing(w)) {
     case 'refund': {
       const price = b!.amount !== null && b!.currency !== null ? `the full price you paid, ${b!.currency} ${figure(b!.amount, b!.currency)}` : 'the full price you paid';
+      const first = b!.known ? ', so we refund' : '. This is not the email we have for it, so we first make sure that it is yours; then we refund';
       return [
-        `You sent it within the ${b!.days} days your purchase has, so we refund ${price}, to the way you paid, through Razorpay, by ${istDate(refundBy(w.at))}.${
+        `You sent it within the ${b!.days} days your purchase has${first} ${price}, to the way you paid, through Razorpay, by ${istDate(refundBy(w.at))}.${
           b!.plan ? ' That is your plan’s first month: the plan ends, and nothing more is charged.' : ''
         }`,
         `The key of that purchase then stops turning Pro on, and the ${PRODUCTS[b!.product].computer} goes back to Clokrix Free.`,

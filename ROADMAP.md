@@ -8161,6 +8161,8 @@ as it was in 3.6.1.
   - The purchase is found by its key, payment id or invoice number. An invoice's number can be
     guessed from another's, so it counts only with the email that invoice went to; any other pair
     gets the same answer.
+  - A key or payment id with an email that is not the buyer's is taken too, but the refund waits
+    until the buyer is asked: a key can be shared.
   - The 3 days end with the third day after buying, in India's time.
   - A monthly plan stops being charged from then on.
   - Limits a day keep the form from emailing strangers without end.

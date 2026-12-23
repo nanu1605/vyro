@@ -377,7 +377,9 @@ the sign-in it shows only Sign in. After it:
   - **To answer:** it was sent after its days, names a key given free, or names no purchase known
     here (an invoice's number counts only with the email that invoice went to). Write to them, then
     **Close** it, saying how it was settled.
-  - It says when the email given is not the one the invoice went to.
+  - When the email given is not the one the invoice went to, it shows that one: ask there whether
+    the buyer sent it, before refunding. The page and the confirmation say so too, and promise
+    nothing before that, since a key can be shared.
   - Its confirmation can be emailed again. One is deleted three years after it is settled, as the
     privacy page says.
 

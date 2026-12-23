@@ -617,7 +617,8 @@ export class Ledger extends DurableObject<LedgerEnv> {
       .toArray()[0];
     if (!l) return null;
     // Where the buyer is not known (a sale without an invoice), the longer of the two.
-    const country = this.invoiceOf(lic)?.bill.country;
+    const bill = this.invoiceOf(lic)?.bill;
+    const country = bill?.country;
     const days = country ? refundDays(l.issued, country) : REFUND_DAYS_EU;
     const sub = this.subOf(lic);
     return {
@@ -632,6 +633,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       free: l.payment.startsWith('given:'),
       refunded: l.revoked !== null && l.revoked_by !== 'owner' ? l.revoked : null,
       known: this.billedTo(lic, email),
+      billed: bill?.email ?? null,
       plan: sub ? { until: sub.until, ending: sub.ending } : null,
     };
   }

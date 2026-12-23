@@ -2152,7 +2152,7 @@ describe('the key page (2.5.5)', () => {
       const [max, lena] = list(seen.body);
       expect(max!.bought).toBeNull();
       expect(lena).toMatchObject({ name: 'Lena Vogt', email: 'lena.dash@example.test', purchase: p.id, closed: null });
-      expect(lena!.bought).toMatchObject({ payment: p.id, amount: 10000, currency: 'USD', days: 14, known: true, refunded: null, plan: null });
+      expect(lena!.bought).toMatchObject({ payment: p.id, amount: 10000, currency: 'USD', days: 14, known: true, billed: 'lena.dash@example.test', refunded: null, plan: null });
       expect(lena!.refundBy).toBe((lena!.at as number) + 14 * 86400);
       expect(lena!.mailed).toEqual(expect.any(Number));
 
@@ -2904,8 +2904,11 @@ describe('withdrawing from a purchase, on the website', () => {
       expect(x.page).toContain('<a href="/withdraw">Send it again</a>');
     }
     expect((await withdraw({ name: 'Ines', purchase: invoice.replace(/\//g, '-'), email: 'Ines.W@example.test' })).page).toContain('so we refund the full price you paid');
-    // The key, which nobody guesses, does with another email too.
-    expect((await withdraw({ name: 'Ines', purchase: key.toLowerCase(), email: 'ines.new@example.test' })).page).toContain('so we refund the full price you paid');
+    // The key, which nobody guesses, finds it with another email too; but it can be shared, so the
+    // refund waits until the buyer is asked, whose own email is not told.
+    const shared = (await withdraw({ name: 'Ines', purchase: key.toLowerCase(), email: 'ines.new@example.test' })).page;
+    expect(shared).toContain('This is not the email we have for it, so we first make sure that it is yours; then we refund the full price you paid');
+    expect(shared.toLowerCase()).not.toContain('ines.w@example.test');
   });
 
   it('after its days is taken too, and answered: 3 days, or 14 in the EU and the UK', async () => {
@@ -2956,7 +2959,7 @@ describe('withdrawing from a purchase, on the website', () => {
     // Nor with a key, to an address its invoice did not go to; it is taken all the same.
     const { p, key } = await sale('mia.w@example.test');
     const elsewhere = await withdraw({ name: 'Mia', purchase: key, email: 'elsewhere.w@example.test' });
-    expect(elsewhere.page).toContain('so we refund the full price you paid');
+    expect(elsewhere.page).toContain('then we refund the full price you paid');
     expect(elsewhere.page).toContain('This confirmation could not be emailed');
     // To the address its invoice went to, it is still emailed.
     await withdraw({ name: 'Mia', purchase: p.id, email: 'mia.w@example.test' });
