@@ -8202,6 +8202,8 @@ as it was in 3.6.1.
     in English, and in Portuguese: 12 problems in the code as released, none in this.
 - [x] **Settings says where updates come from.** Its Updates card still named GitHub; they come from
       Clokrix's website since 2.5.2.
+- [x] **CI green on dd044f4** (run 51594578441), with both changes above. The Mac job skipped
+      itself (no Rust changed).
 
 ## Risks
 
