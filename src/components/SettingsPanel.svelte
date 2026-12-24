@@ -697,7 +697,7 @@
       {:else if !upd.configured}
         <div class="row plain">
           <p class="note">This build does not update itself (a test or local build).</p>
-          <More about="updates">Release builds look for new versions on the project’s GitHub releases.</More>
+          <More about="updates">Released versions look for new ones on Clokrix’s website.</More>
         </div>
       {:else}
         {@render toggle(
@@ -706,7 +706,7 @@
           'Nothing about this PC is sent.',
           prefs.checkUpdates,
           (on) => void save('Updates', () => savePrefs({ checkUpdates: on })),
-          'It fetches the latest release’s version file from GitHub.',
+          'It fetches the latest release’s version file from Clokrix’s website.',
         )}
         <div role="status" class="upd">
           {#if upd.installing}

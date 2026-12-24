@@ -8194,6 +8194,8 @@ as it was in 3.6.1.
       (`SensorFace.svelte`).
   - The sweep found it only because it ran on a Wednesday. It now looks on the longest day there is
     in English, and in Portuguese: 12 problems in the code as released, none in this.
+- [x] **Settings says where updates come from.** Its Updates card still named GitHub; they come from
+      Clokrix's website since 2.5.2.
 
 ## Risks
 
