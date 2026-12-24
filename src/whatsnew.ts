@@ -21,6 +21,16 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.6.2',
+    items: [
+      {
+        icon: 'screen',
+        title: 'The sensor screen’s date fits',
+        text: 'On an upright display, a long date could run over the dial beside it. The date and the time now always keep to their own place, whatever the day and the language.',
+      },
+    ],
+  },
+  {
     version: '3.6.1',
     items: [
       {

@@ -8193,7 +8193,7 @@ as it was in 3.6.1.
 - [x] **The owner, on the website** (2026-12-24), asked whether the page said that the refunded
       test month was refunded, and whether its email arrived: "Yes, credit note and mail arrived".
 
-### After 3.6.1, for the app's next release (branch `claude/vyro-3.2`)
+### 3.6.2 — the sensor screen's date, and a line in Settings (branch `claude/vyro-3.2`)
 
 - [x] **The sensor screen's date keeps to its place.** It was as wide as its words, whatever room it
       had: "Wednesday, December 23" ran over the dial beside it on an upright display in CI's fonts,
@@ -8205,6 +8205,7 @@ as it was in 3.6.1.
       Clokrix's website since 2.5.2.
 - [x] **CI green on dd044f4** (run 51594578441), with both changes above. The Mac job skipped
       itself (no Rust changed).
+- [ ] **CI on 3.6.2**, then **release 3.6.2** (the owner, 2026-12-24: "Release, then backup").
 
 ## Risks
 
