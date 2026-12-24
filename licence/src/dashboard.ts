@@ -111,6 +111,19 @@ const STYLE = `
   .c-item details { margin: 6px 0; }
   .c-item summary { cursor: pointer; color: var(--muted); }
   .c-text { white-space: pre-wrap; padding: 8px 12px; border-left: 3px solid var(--line); }
+  .notice.due { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; border-color: var(--warning); }
+  .notice.due[hidden] { display: none; }
+  .notice.due p { flex: 1 1 18rem; margin: 0; }
+  .notice.due button, #backup button { width: auto; margin: 0; padding: 8px 14px; font-size: 0.92rem; }
+  #backup button { margin: 10px 0 6px; }
+  #backup h3 { margin: 20px 0 4px; font-size: 1rem; }
+  #backup input[type='file'] { max-width: 34rem; margin-bottom: 6px; padding: 7px; }
+  #backup ::file-selector-button { margin-right: 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent;
+    color: var(--text); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+  #b-title:focus { outline: none; }
+  #b-says p { margin: 6px 0; overflow-wrap: anywhere; }
+  #b-says ul { margin: 4px 0 8px; padding-left: 20px; }
+  #b-says li { overflow-wrap: anywhere; }
   .bill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 12px; margin-top: 8px; }
   .bill-grid .wide { grid-column: 1 / -1; }
   #bill .tools { margin-bottom: 6px; }
@@ -163,10 +176,12 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
       <button id="gst-open" class="quiet" type="button">GST for a month</button>
       <button id="complaints-open" class="quiet" type="button">Complaints</button>
       <button id="withdrawals-open" class="quiet" type="button">Withdrawals</button>
+      <button id="backup-open" class="quiet" type="button">Backup</button>
       <button id="out" class="quiet" type="button">Sign out</button>
     </div>
   </div>
   <p id="notice" class="notice muted" hidden></p>
+  <div id="b-due" class="notice due" hidden><p id="b-due-said"></p><button id="b-due-open" class="quiet" type="button">Open Backup</button></div>
   <form id="give" class="card" hidden>
     <h2>Give a key</h2>
     <p class="muted">A key given free of charge. It comes with a bill in its own series (GIV), priced ₹0 with no tax and
@@ -248,6 +263,21 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     <p id="w-count" class="muted"></p>
     <ol id="w-list" class="c-list"></ol>
   </section>
+  <section id="backup" class="card" hidden aria-labelledby="b-title">
+    <h2 id="b-title" tabindex="-1">Backup</h2>
+    <p class="muted">Every record here in one file: keys, orders, invoices, credit notes, monthly plans, complaints and
+    withdrawals. Save one about once a month, and keep it somewhere private, away from this computer too: it has your
+    customers' details and their keys. Keep the newest two and delete the older ones.</p>
+    <p id="b-last"></p>
+    <button id="b-save" type="button">Save a backup</button>
+    <h3>Check or restore a backup</h3>
+    <p class="muted">Choose a backup file to see that it is whole, and whether anything in it is missing here. Restoring
+    adds what is missing, and changes or deletes nothing that is here.</p>
+    <label for="b-file">Backup file</label>
+    <input id="b-file" type="file" accept=".json,application/json">
+    <div id="b-says" role="status"></div>
+    <button id="b-restore" type="button" hidden>Restore what is missing</button>
+  </section>
   <div class="hero"><b id="in-use">0</b><span>keys in use now: on a PC that checked in within ${IN_USE_DAYS} days</span></div>
   <div id="tiles" class="tiles"></div>
   <section class="card">
@@ -315,6 +345,10 @@ export function dashboardPage(o: { nonce: string; seller: string; ready: boolean
     'no-withdrawal': 'That withdrawal is not in the list any more.',
     plan: 'Razorpay did not take the cancelling of its monthly plan, so nothing was changed. Try again, or cancel the subscription in Razorpay first.',
     failed: 'The email did not go: Resend refused it or could not be reached. Try again later.',
+    'backup-big': 'These records have outgrown one file, so no backup was saved. It has to be split first (docs/pro.md, Backup).',
+    'backup-not-one': 'That file is not a backup of these records.',
+    'backup-newer': 'That backup is from a newer version of this website. Deploy that version first, then restore it.',
+    'backup-damaged': 'That backup is damaged: it was cut short, or changed after it was saved. Nothing was changed here. Use another one.',
   };
 ${PASSKEY_SCRIPT}
   const IN_USE = ${IN_USE_DAYS * 86400};
@@ -333,6 +367,10 @@ ${PASSKEY_SCRIPT}
   let complaints = [];
   /** The withdrawals, the newest first, each with how it stands. */
   let withdrawals = [];
+  /** The last backup, what is new since, and when the next is due. */
+  let backup = null;
+  /** The backup file chosen, once it has been checked and something of it is missing here. */
+  let backupFile = null;
   /** The complaints whose text is open, read from the page each time the register is drawn
    * again (every 4 minutes, as the page refreshes itself), so they stay open. */
   const openText = new Set();
@@ -397,6 +435,10 @@ ${PASSKEY_SCRIPT}
       withdrawals = j.withdrawals;
       withdrawn();
     }
+    if (j.backup) {
+      backup = j.backup;
+      backupState();
+    }
   }
   function signedOut(why) {
     pass = null;
@@ -417,6 +459,10 @@ ${PASSKEY_SCRIPT}
     withdrawals = [];
     $('withdrawals').hidden = true;
     $('w-list').replaceChildren();
+    backup = null;
+    $('backup').hidden = true;
+    $('b-due').hidden = true;
+    forgetFile();
     $('dash').hidden = true;
     $('ask').hidden = false;
     if (why) err.textContent = why;
@@ -821,6 +867,8 @@ ${PASSKEY_SCRIPT}
     const j = await api('/dashboard/data', await signature());
     took(j);
     show();
+    // From the reminder's link (backup.ts).
+    if (location.hash === '#backup') openBackup();
   }
   async function refresh(quiet) {
     if (!pass) return;
@@ -1198,6 +1246,131 @@ ${PASSKEY_SCRIPT}
     done.textContent = 'Recorded as ' + j.number + mailed;
   }
 
+  // A backup of every record (backup.ts): saved to a file, checked, and restored after a loss.
+  /** Counts in words: "3 keys, 2 invoices and 1 withdrawal". */
+  const counted = (c) => {
+    const parts = [
+      [c.keys, 'key', 'keys'], [c.invoices, 'invoice', 'invoices'], [c.credits, 'credit note', 'credit notes'],
+      [c.plans, 'monthly plan', 'monthly plans'], [c.complaints, 'complaint', 'complaints'], [c.withdrawals, 'withdrawal', 'withdrawals'],
+    ].filter((x) => x[0]).map((x) => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]));
+    return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
+  };
+  function backupState() {
+    const b = backup;
+    const due = b.due !== null && nowS() >= b.due;
+    const news = counted(b.news);
+    $('backup-open').textContent = due ? 'Backup (due)' : 'Backup';
+    $('b-last').textContent = b.last
+      ? 'Last saved ' + ist(b.last) + '. ' + (news ? 'New since then: ' + news + '.' : 'Nothing is new since then.')
+      : news ? 'None saved yet. These records hold ' + news + '.' : 'There is nothing here to save. If records were lost, restore them from your last backup.';
+    // An empty file saved after a loss would only push out a good one.
+    $('b-save').disabled = !b.last && !news;
+    $('b-due').hidden = !due;
+    $('b-due-said').textContent = !due ? '' : b.last
+      ? 'A backup is due: the last one was saved ' + istDay(b.last) + '. New since then: ' + news + '.'
+      : 'No backup of these records has been saved yet. They hold ' + news + '.';
+  }
+  function openBackup() {
+    const b = $('backup');
+    b.hidden = false;
+    b.scrollIntoView({ block: 'start' });
+    $('b-title').focus({ preventScroll: true });
+  }
+  function forgetFile() {
+    backupFile = null;
+    $('b-file').value = '';
+    $('b-says').replaceChildren();
+    $('b-restore').hidden = true;
+  }
+  async function saveBackup() {
+    let j;
+    try {
+      j = await api('/dashboard/backup', pass);
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    save(new Blob([JSON.stringify(j.file, null, 1)], { type: 'application/json' }), j.name);
+    const holds = counted(j.holds);
+    done.textContent = 'Saved ' + j.name + (holds ? ', with ' + holds : '') + '. Keep it somewhere private, away from this computer too.';
+  }
+  /** What a backup file holds, and what of it was missing here: before restoring it, or after. */
+  function sayBackup(j, restored) {
+    const said = $('b-says');
+    const say = (text) => said.append(el('p', null, text));
+    said.replaceChildren();
+    const holds = counted(j.holds);
+    say('Saved ' + ist(j.saved) + (j.site ? ', from ' + j.site : '') + '. ' + (holds ? 'It holds ' + holds + '.' : 'It holds no sales.'));
+    const added = counted(j.added) || (j.rows ? j.rows + (j.rows === 1 ? ' smaller record' : ' smaller records') : '');
+    say(restored ? (added ? 'Restored: ' + added + '.' : 'Nothing was missing here.')
+      : added ? 'Missing here: ' + added + '. Nothing is changed until you restore them.'
+      : j.clashes.length ? 'It is whole. Nothing that can be restored is missing here.' : 'It is whole, and everything in it is here: there is nothing to restore.');
+    if (j.clashes.length) {
+      say((j.clashes.length === 1 ? 'One record in it is left out, as its number is another\u2019s here: ' : j.clashes.length + ' records in it are left out, as their numbers are others\u2019 here: ') +
+        j.clashes.slice(0, 10).join(', ') + (j.clashes.length > 10 ? ' and more' : '') + '. Keep the file: it has them.');
+    }
+    if (!added) return;
+    if (!j.since) {
+      say('Razorpay could not be asked what came after it was saved: look there for later payments and refunds.');
+      return;
+    }
+    const n = j.since.paid.length;
+    if (n) {
+      say((n === 1 ? 'One payment came' : n + ' payments came') + ' after it was saved, so ' + (n === 1 ? 'its key is' : 'their keys are') +
+        ' not in it. Your copies of the invoice emails have ' + (n === 1 ? 'it' : 'them') + ':');
+      const list = el('ul');
+      for (const p of j.since.paid.slice(0, 50)) list.append(el('li', null, [p.at ? istDay(p.at) : '', money(p.amount, p.currency), p.email || '', p.id].filter((x) => x).join(' · ')));
+      said.append(list);
+    }
+    const r = j.since.refunded.length;
+    if (r) say((r === 1 ? 'One refund came' : r + ' refunds came') + ' after it was saved: ' + (restored ? (r === 1 ? 'its key is off here too.' : 'their keys are off here too.') : (r === 1 ? 'its key goes off here too.' : 'their keys go off here too.')));
+  }
+  async function checkBackup() {
+    const f = $('b-file').files[0];
+    backupFile = null;
+    $('b-says').replaceChildren();
+    $('b-restore').hidden = true;
+    if (!f) return;
+    let file;
+    try {
+      file = JSON.parse(await f.text());
+    } catch (x) {
+      // One cut short does not read as a whole file either.
+      throw new Error(said[f.name.startsWith('clokrix-backup') ? 'backup-damaged' : 'backup-not-one']);
+    }
+    let j;
+    try {
+      j = await api('/dashboard/backup/check', Object.assign({}, pass, { file }));
+    } catch (x) {
+      if (x.code === 'pass') signedOut(x.message);
+      else if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    took(j);
+    sayBackup(j, false);
+    if (!j.rows) return;
+    backupFile = file;
+    $('b-restore').hidden = false;
+  }
+  async function restoreBackup() {
+    const file = backupFile;
+    if (!file || !confirm('Restore what is missing here from this backup? Nothing that is here is changed or deleted. Signing in again on this device does it.')) return;
+    let j;
+    try {
+      j = await api('/dashboard/backup/restore', Object.assign(await signature(), { file }));
+    } catch (x) {
+      if (x.body && x.body.pass) took(x.body);
+      throw x;
+    }
+    forgetFile();
+    took(j);
+    sayBackup(j, true);
+    done.textContent = 'Restored ' + (counted(j.added) || 'what was missing') + '.';
+    refresh(true);
+  }
+
   // What was done fades from the foot of the window after a while, longer for more words.
   let doneTimer = 0;
   new MutationObserver(() => {
@@ -1291,6 +1464,14 @@ ${PASSKEY_SCRIPT}
     w.scrollIntoView({ block: 'start' });
     $('w-title').focus({ preventScroll: true });
   });
+  $('backup-open').addEventListener('click', () => {
+    if ($('backup').hidden) openBackup();
+    else $('backup').hidden = true;
+  });
+  $('b-due-open').addEventListener('click', openBackup);
+  $('b-save').addEventListener('click', (e) => run(e.target, saveBackup, ''));
+  $('b-file').addEventListener('change', (e) => run(e.target, checkBackup, ''));
+  $('b-restore').addEventListener('click', (e) => run(e.target, restoreBackup, 'Nothing was restored: signing in did not finish.'));
   $('complaint-new').addEventListener('submit', (e) => {
     e.preventDefault();
     run(e.target.querySelector('button[type=submit]'), recordComplaint, '');

@@ -98,6 +98,12 @@
 //                            a withdrawal's confirmation emailed again; it closed without a
 //                            refund, saying why, or opened again. The list of them comes with
 //                            /dashboard/data, and with each of these.
+//   POST /dashboard/backup   {pass, by, at}: every record in one file (backup.ts), for the owner
+//                            to keep elsewhere. When the last was saved, and whether another is
+//                            due, come with /dashboard/data.
+//   POST /dashboard/backup/check {pass, by, at, file}: what a backup file holds and what of it is
+//                            missing here, changing nothing.
+//   POST /dashboard/backup/restore {file}, after a sign-in: that, put back.
 // Clokrix itself (2.5.2, downloads.ts), from the R2 bucket the Release workflow fills:
 //   GET  /download, /download/<tag>/<file>, /updates/latest.json
 // The emails' moving logo (mail.ts), on any address, for any email app to fetch:
@@ -113,6 +119,7 @@ import {
   getSubscription,
   listOrders,
   listPayments,
+  listRefunds,
   note,
   paidFor,
   type Payment,
@@ -134,6 +141,7 @@ import { invoiceFile, invoicePdf } from './pdf';
 import { cleanMonth, monthOf, monthsOf, returnsCsv, returnsOf } from './returns';
 import { ackBy, cleanNumber, cleanText, complaintFrom, resolveBy, sendAck, type Complaint, type Signer } from './complaints';
 import { cleanReference, isSettled, purchaseNamed, refundBy, sentLines, standing, whatNext, withdrawalFrom } from './withdraw';
+import { backupName, countsOf, openBackup, pack, type Backup, type Since } from './backup';
 import {
   aboutPc,
   b64url,
@@ -321,6 +329,53 @@ function monthPaid(s: Subscription, now = Math.floor(Date.now() / 1000)): { star
   const d = new Date(start * 1000);
   d.setUTCMonth(d.getUTCMonth() + 1);
   return { start, until: Math.floor(d.getTime() / 1000) };
+}
+
+/** Whether a monthly key whose month looks over here is paid for by Razorpay's word, asked now:
+ * its own word of the last month never came, or came after the backup these records were put back
+ * from. The month is kept then. */
+async function caughtUp(env: Env, ledger: DurableObjectStub<Ledger>, key: string): Promise<boolean> {
+  const r = razorpay(env);
+  const plan = r ? await ledger.planOf(key) : null;
+  if (!r || !plan) return false;
+  const s = await getSubscription(r, plan.id).catch(() => null);
+  if (s?.status !== 'active' || !s.current_end || s.current_end <= Date.now() / 1000) return false;
+  await ledger.renewed(plan.id, s.current_end);
+  return true;
+}
+
+/** A payment taken since a backup was saved, as Razorpay lists it. */
+interface PaidSince {
+  id: string;
+  at: number | null;
+  amount: number;
+  currency: string;
+  email: string | null;
+}
+
+/** What Razorpay has had since `file` was saved that neither the file nor the ledger has: the
+ * payments, and the payments refunded. Null when Razorpay cannot be asked. */
+async function sinceSaved(r: Razorpay | null, ledger: DurableObjectStub<Ledger>, file: Backup): Promise<{ paid: PaidSince[]; refunded: string[] } | null> {
+  if (!r) return null;
+  const has = new Set([...file.tables.licences, ...file.tables.months].map((x) => x.payment));
+  const credited = new Set(file.tables.credits.map((x) => x.refund));
+  try {
+    const [pays, refunds] = await Promise.all([listPayments(r, file.saved - 3600), listRefunds(r, file.saved - 3600)]);
+    const paid = pays.filter((p) => typeof p?.id === 'string' && (p.status === 'captured' || p.status === 'refunded') && !has.has(p.id));
+    const back = refunds.filter((x) => typeof x?.id === 'string' && typeof x.payment_id === 'string' && !credited.has(x.id));
+    const left = await ledger.unknown(
+      paid.map((p) => p.id),
+      back.map((x) => x.id),
+    );
+    return {
+      paid: paid
+        .filter((p) => left.payments.includes(p.id))
+        .map((p) => ({ id: p.id, at: p.created_at ?? null, amount: p.amount, currency: p.currency, email: p.email || null })),
+      refunded: back.filter((x) => left.refunds.includes(x.id)).map((x) => x.payment_id),
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Razorpay's plan for this product and currency, made the first time one is needed: Test keys'
@@ -896,6 +951,49 @@ export default {
           live: live(env),
           complaints: await register(),
           withdrawals: await withdrawn(),
+          backup: await ledger.backup(),
+        });
+      }
+
+      // A backup of every record (backup.ts), for the owner to keep somewhere else.
+      if (path === '/dashboard/backup') {
+        const who = await passed();
+        if (!who) return json(403, { error: 'pass' });
+        const next = await passFor(who.by, who.at);
+        const got = await ledger.records();
+        if (!got) return json(507, { ...next, error: 'backup-big' });
+        const file = await pack(got.rows, got.at, siteHost(env) ?? null);
+        return json(200, { ...next, name: backupName(got.at), file, holds: countsOf(got.rows), backup: await ledger.backup() });
+      }
+
+      // One looked at: what it holds, and what of it is missing here. Then, after a sign-in of its
+      // own, that put back. Refunds made since it was saved turn their keys off here too.
+      if (path === '/dashboard/backup/check' || path === '/dashboard/backup/restore') {
+        const dry = path === '/dashboard/backup/check';
+        const pk = dry ? null : await signedIn();
+        const who = dry ? await passed() : pk && { by: pk.id, at: now };
+        if (!who) return json(403, { error: dry ? 'pass' : 'passkey' });
+        const next = await passFor(who.by, who.at);
+        const file = await openBackup(b.file);
+        if ('error' in file) return json(400, { ...next, error: `backup-${file.error}` });
+        const since = await sinceSaved(razorpay(env), ledger, file);
+        const count: Since | null = since ? { paid: since.paid.length, refunded: since.refunded.length } : null;
+        const put = await ledger.putBack(file.tables, file.saved, count, dry);
+        if (!dry) {
+          for (const id of since?.refunded ?? []) {
+            const plan = await ledger.subOfPayment(id);
+            if (plan) await ledger.subEnding(plan);
+            await ledger.revoke(id);
+          }
+        }
+        return json(200, {
+          ...next,
+          saved: file.saved,
+          site: file.site,
+          holds: countsOf(file.tables),
+          ...put,
+          since,
+          backup: await ledger.backup(),
         });
       }
 
@@ -1126,7 +1224,12 @@ export default {
       }
       const about = aboutPc(b?.about);
       if (path === '/check') {
-        const c = await ledger.check(key, pc, live(env), about);
+        let c = await ledger.check(key, pc, live(env), about);
+        if (!c.ok && c.reason === 'expired' && (await caughtUp(env, ledger, key))) c = await ledger.check(key, pc, live(env), about);
+        // Every key that turned Pro on was made here, and one taken off the list is remembered: so
+        // one not known is a record lost, not a key gone. The app turns Pro off at `no-key`, and
+        // changes nothing when the checkout does not answer it, as here, until the record is back.
+        if (!c.ok && c.reason === 'no-key') return json(503, { error: 'not-known' });
         // A monthly key's month moves on: the app is told until when, signed again.
         if (!c.ok || !c.paid || !env.LICENCE_SIGNING_KEY) return json(200, c.ok ? { ok: true } : c);
         const activation = await signActivation(await signingKey(env.LICENCE_SIGNING_KEY), says(c.lic, pc, c.product, c.paid));
@@ -1135,7 +1238,9 @@ export default {
       if (!env.LICENCE_SIGNING_KEY) return json(503, { error: 'not-open' });
       // The app's computer (3.1): a Mac says so; an app that says nothing is Windows'.
       const platform = chosenProduct(b?.platform);
-      const a = await ledger.activate(key, pc, b?.move === true, live(env), about, platform);
+      const turnOn = () => ledger.activate(key, pc, b?.move === true, live(env), about, platform);
+      let a = await turnOn();
+      if (!a.ok && a.error === 'expired' && (await caughtUp(env, ledger, key))) a = await turnOn();
       if (!a.ok) {
         return json(a.status, {
           error: a.error,

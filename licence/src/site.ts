@@ -37,7 +37,7 @@ const DOWNLOAD = '/download';
 /** When each policy page last changed. Its earlier versions are in earlier.ts. */
 export const UPDATED: Record<LegalPath, string> = {
   '/terms': '24 December 2026',
-  '/privacy': '24 December 2026',
+  '/privacy': '25 December 2026',
   '/refunds': '24 December 2026',
   '/delivery': '21 December 2026',
 };
@@ -235,6 +235,8 @@ Razorpay with your order.</p>
   <li>A monthly plan's billing details: with the plan while it runs, for each month's invoice, and deleted from it when
   it ends. The invoices keep their own.</li>
   <li>Complaints, and withdrawals: until three years after they are resolved or settled, then deleted.</li>
+  <li>Backup copies of these records, so that a fault does not lose them: we save one about once a month and keep only
+  the newest two, so what we delete here is gone from them too within about two months.</li>
   <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
   minute, then forgotten.</li>
   <li>Emails between you and us, and our copy of each invoice and credit note we email you: as long as we need them
@@ -254,9 +256,9 @@ Razorpay with your order.</p>
 </ul>
 <p>We use no error reporting, analytics or advertising service.</p>
 <h2>Where it is kept</h2>
-<p>Cloudflare chooses which of its data centres hold the database and its backups, and does not promise a
-country: they may be outside India. Cloudflare serves this website from data centres around the world, and
-Razorpay and Resend may also handle data in other countries.</p>
+<p>Cloudflare chooses which of its data centres hold the database and its own backups, and does not promise a
+country: they may be outside India. We keep our backup copies ourselves. Cloudflare serves this website from
+data centres around the world, and Razorpay and Resend may also handle data in other countries.</p>
 <h2>The app</h2>
 <p>Clokrix's readings stay on your computer, unless you pair a phone (below). For Pro, the app sends this website the
 key and the computer's hash: to turn Pro on, to move it, to cancel a monthly plan, and at most once a week to check

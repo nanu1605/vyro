@@ -146,6 +146,16 @@ export function listOrders(r: Razorpay, from: number): Promise<ListedOrder[]> {
   return list<ListedOrder>(r, '/v1/orders', from);
 }
 
+/** A refund as Razorpay's list gives it. */
+export interface ListedRefund {
+  id: string;
+  payment_id: string;
+}
+
+export function listRefunds(r: Razorpay, from: number): Promise<ListedRefund[]> {
+  return list<ListedRefund>(r, '/v1/refunds', from);
+}
+
 /** A note Razorpay kept (it gives none as an empty list), as text. */
 export function note(notes: Listed['notes'], k: string): string | null {
   if (!notes || Array.isArray(notes)) return null;

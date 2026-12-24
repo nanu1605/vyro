@@ -4,8 +4,8 @@
 // @@PHONE@@, @@TEL@@, @@ADDRESS@@, @@CIN@@, @@HOURS@@, @@OFFICER@@), filled in again when shown:
 // the same company, its details kept out of the code. The times are the deploys' (Licence runs
 // 43836707581, 43873921333, 46042026159, 49391485040, 49398500190, 49816994672, 49879464074,
-// 49986640762, 50784316287, 51136926708), in IST. The last of each ran until its page's current
-// version, dated in site.ts.
+// 49986640762, 50784316287, 51136926708, 51567892141), in IST. The last of each ran until its
+// page's current version, dated in site.ts.
 // A page's "Earlier versions" lead here.
 
 /** One earlier version of a page. */
@@ -857,7 +857,7 @@ copy of your complaint as we recorded it.</p>`,
       v: 8,
       label: "23 December 2026",
       from: "23 December 2026, 12:02 am IST",
-      until: null,
+      until: "24 December 2026, 4:13 pm IST",
       said: "It said “Last updated 23 December 2026”.",
       // From e2d1dd5.
       html: `<p>@@NAME@@ sells Clokrix Pro. This page says what we keep, and what others keep, when you visit this
@@ -910,6 +910,124 @@ Razorpay with your order.</p>
   answer questions, make refunds and know whose key is whose.</li>
   <li><strong>Resend</strong> sends our emails: your invoice or bill and key, and the acknowledgement of a complaint. It sees
   the emails it sends, under its own privacy policy.</li>
+</ul>
+<p>We use no error reporting, analytics or advertising service.</p>
+<h2>Where it is kept</h2>
+<p>Cloudflare chooses which of its data centres hold the database and its backups, and does not promise a
+country: they may be outside India. Cloudflare serves this website from data centres around the world, and
+Razorpay and Resend may also handle data in other countries.</p>
+<h2>The app</h2>
+<p>Clokrix's readings stay on your computer, unless you pair a phone (below). For Pro, the app sends this website the
+key and the computer's hash: to turn Pro on, to move it, to cancel a monthly plan, and at most once a week to check
+the key is still good. On a monthly plan it checks about once a day, and every few hours once a month is over until the
+next is paid. Before you have Pro, it asks this website now and then whether the monthly plan is on offer, with nothing
+about you or the computer in the request.
+Since version 2.6 it also sends the PC's name as Windows shows it, its processor and graphics card, and its Windows
+and Clokrix versions, so we can help with your key and see which PC it is on. Clokrix for Mac sends the same of a
+Mac: its name as your network knows it, its chip and graphics, its macOS and Clokrix versions, and that it is a Mac.
+Nothing else about the computer is sent.</p>
+<p>If you choose an accent that follows the window behind Clokrix, it looks at the part of the screen behind its
+window twice a second, only to pick a colour: the picture is never kept or sent. On a Mac this needs Screen
+Recording, which macOS asks you for.</p>
+<p>If you turn on Game clips, Clokrix keeps the last seconds of the game you are playing, with the sound you hear, in
+the computer's memory. A clip is written to your Videos folder only when you save one, and none is ever sent. Your
+microphone is not recorded.</p>
+<p>Once a day, unless you turn update checks off in Settings, the app asks this website whether a newer Clokrix is
+out. That question carries no key and nothing about the computer.</p>
+<h2>Your phone</h2>
+<p>On your own network, a paired phone talks to the computer directly. If you turn on Settings → Remote → From
+anywhere, the computer and its phones connect through Clokrix's relay, which also runs on Cloudflare. The relay
+passes what they send each other sealed with keys it never has, so it cannot read it; it sees their network
+addresses and keeps a hash of each one's key. For the screen, Cloudflare's or Google's STUN servers see the PC's and
+phone's network addresses and, where it is turned on, Cloudflare's TURN server passes the picture without being able
+to read it. Notifications reach the phone through its browser's push service (such as Apple's or Google's),
+encrypted.</p>
+<h2>This website</h2>
+<p>No cookies, no analytics and no advertising.</p>
+<h2>Your rights</h2>
+<p>You can ask us to:</p>
+<ul>
+  <li>tell you what we keep about you, and who we share it with</li>
+  <li>correct it, complete it or bring it up to date</li>
+  <li>delete it, except what the law has us keep, such as invoices with our accounts</li>
+  <li>let someone you name act for you if you die or cannot act yourself</li>
+</ul>
+<p>To ask, @@WRITE@@. We acknowledge your request within 48 hours and answer it within one month. If our
+answer does not settle it, write to our Grievance Officer (below); if that does not settle it either, you can
+complain to the Data Protection Board of India.</p>
+<h2>Company details</h2>
+<ul>
+  <li>@@NAME@@, CIN @@CIN@@</li>
+  <li>Registered office: @@ADDRESS@@</li>
+  <li>Email: <a href="mailto:@@EMAIL@@">@@EMAIL@@</a></li>
+  <li>Phone: <a href="tel:@@TEL@@">@@PHONE@@</a></li>
+  <li>Hours: @@HOURS@@</li>
+</ul>
+<h2>Complaints and our Grievance Officer</h2>
+<p>Our Grievance Officer is @@OFFICER@@, at the email, phone and address above. We acknowledge a grievance within 48 hours and
+resolve it within one month. If you complain about something you bought, our acknowledgement gives you
+a ticket number, so you can ask about its status, and our Grievance Officer's first reply includes a
+copy of your complaint as we recorded it.</p>`,
+    },
+    {
+      v: 9,
+      label: "24 December 2026",
+      from: "24 December 2026, 4:13 pm IST",
+      until: null,
+      said: "It said “Last updated 24 December 2026”.",
+      // From 489a418.
+      html: `<p>@@NAME@@ sells Clokrix Pro. This page says what we keep, and what others keep, when you visit this
+website, buy Clokrix Pro and use it; where it is kept, and for how long; and how to see, correct or delete it.</p>
+<p><strong>We do not sell your personal data.</strong></p>
+<h2>What we keep</h2>
+<ul>
+  <li>For each purchase: Razorpay's order and payment ids, the key and whether it is for Windows or for Mac, what was
+  paid and when. For a monthly plan: Razorpay's id for it, each month's payment and the dates it covers, and whether the
+  plan runs, has a failed charge or is cancelled.</li>
+  <li>For each purchase, its tax invoice: your name and email, and the billing details you give when you buy
+  (country, state in India, address, and a business's name and GSTIN). A refund adds a credit note against it.</li>
+  <li>For each key we give free of charge, its bill: the same details of the person it is given to, as we take them
+  down.</li>
+  <li>For each key: the computer it is on, as a one-way hash of Windows' installation id or, on a Mac, of its
+  hardware UUID (never the id itself), when it was turned on or moved and when it last checked in, and what the app
+  says of that computer (below).</li>
+  <li>For each complaint: who made it, their email, what it is about, the complaint as we recorded it, its ticket
+  number, and when we acknowledged and resolved it.</li>
+  <li>For each withdrawal sent with “<a href="/withdraw">Withdraw from contract here</a>”: the name, the purchase and the email
+  given there, when it was sent, its reference number, and when we confirmed it and how it was settled.</li>
+</ul>
+<p>We keep nothing else about you here: no phone or card details. The name you give when you buy also goes to
+Razorpay with your order.</p>
+<h2>How long we keep it</h2>
+<ul>
+  <li>Invoices, credit notes, bills for keys given free, and each purchase's Razorpay ids, key, and what was paid and
+  when: with our accounts,
+  as long as tax and company law require, which is at least eight financial years from the end of the financial
+  year they relate to.</li>
+  <li>A key's computer details: while the key is on that computer, with no end date while it works, since Pro needs
+  them there. Freeing the key from the computer deletes them, and so does a refund; moving it replaces them with the
+  new computer's. A key we
+  turn off ourselves keeps them, so that it can be turned back on there, until we remove it.</li>
+  <li>Billing details given for a purchase never paid: deleted after 7 days.</li>
+  <li>A monthly plan's billing details: with the plan while it runs, for each month's invoice, and deleted from it when
+  it ends. The invoices keep their own.</li>
+  <li>Complaints, and withdrawals: until three years after they are resolved or settled, then deleted.</li>
+  <li>Requests to this website: we keep no logs of them. To stop abuse, each address's requests are counted for a
+  minute, then forgotten.</li>
+  <li>Emails between you and us, and our copy of each invoice and credit note we email you: as long as we need them
+  to help you, and those about a payment, invoice or refund as long as the accounts.</li>
+</ul>
+<h2>Who handles it for us</h2>
+<ul>
+  <li><strong>Cloudflare</strong> serves this website and runs its checkout, and holds the database with the keys,
+  PC records and invoices. Every visit, and every request from the app, passes through Cloudflare, so it handles
+  visitors' network addresses, browser details and everything they send, under its own privacy policy.</li>
+  <li><strong>Razorpay</strong> takes the payment. Your name, and what you type into Razorpay's payment window (such
+  as your email, phone and payment details), go to Razorpay, under its own privacy policy. On a monthly plan, Razorpay
+  keeps what it needs to charge you each month. We see your payment in our Razorpay account, to send receipts,
+  answer questions, make refunds and know whose key is whose.</li>
+  <li><strong>Resend</strong> sends our emails: your invoice or bill and key, the confirmation of a withdrawal, and the
+  acknowledgement of a complaint. It sees the emails it sends, under its own privacy policy.</li>
 </ul>
 <p>We use no error reporting, analytics or advertising service.</p>
 <h2>Where it is kept</h2>

@@ -13,6 +13,7 @@ import { financialYear } from '../src/gst';
 import { KEEP_DAYS } from '../src/complaints';
 import { SAME_KEPT, UNKNOWN_KEPT, UNKNOWN_MAILED } from '../src/withdraw';
 import { NOTES as SITE_NOTES } from '../src/notes';
+import { BACKUP_DAYS, SKIP_OTHERS, SKIP_UNKNOWN, TABLE_NAMES, type Backup, type PutBack } from '../src/backup';
 import { readFileSync } from 'node:fs';
 
 /** The app's own notes (src/whatsnew.ts), read as text: this job installs only the checkout's
@@ -103,6 +104,8 @@ interface TestSub {
   cancelled?: 'now' | 'end';
 }
 const subsMade = new Map<string, TestSub>();
+/** The refunds Razorpay lists. */
+const refundsMade: Array<{ id: string; payment_id: string; created_at?: number }> = [];
 /** Razorpay's lists, failing while this is set (the dashboard still answers). */
 let listsDown = false;
 /** The lists asked for: path and query. */
@@ -173,15 +176,18 @@ beforeAll(async () => {
         return send(200, s);
       }
       // Lists, as Razorpay gives them: the newest first, `count` (at most 100) from `skip`.
-      const list = /^\/v1\/(payments|orders)\?(.*)$/.exec(url);
+      const list = /^\/v1\/(payments|orders|refunds)\?(.*)$/.exec(url);
       if (req.method === 'GET' && list) {
         listed.push(url);
         if (listsDown) return send(500, { error: 'down' });
         const q = new URLSearchParams(list[2]);
         const count = Math.min(100, Number(q.get('count') ?? 10));
         const skip = Number(q.get('skip') ?? 0);
-        const all: unknown[] = list[1] === 'payments' ? [...payments.values()].reverse() : orders.map((o) => ({ id: o.id, notes: o.body.notes })).reverse();
-        return send(200, { entity: 'collection', count, items: all.slice(skip, skip + count) });
+        const all: Array<{ created_at?: number }> =
+          list[1] === 'payments' ? [...payments.values()].reverse() : list[1] === 'refunds' ? [...refundsMade].reverse() : orders.map((o) => ({ id: o.id, notes: o.body.notes })).reverse();
+        // From when asked, for those that say when they were made.
+        const from = Number(q.get('from') ?? 0);
+        return send(200, { entity: 'collection', count, items: all.filter((x) => (x.created_at ?? from) >= from).slice(skip, skip + count) });
       }
       const pay = /^\/v1\/payments\/([^/]+)(\/capture)?$/.exec(url);
       const p = pay ? payments.get(decodeURIComponent(pay[1]!)) : undefined;
@@ -867,16 +873,19 @@ describe('the website', () => {
       'For each withdrawal sent with “<a href="/withdraw">Withdraw from contract here</a>”: the name, the purchase and the email\n  given there',
       'Complaints, and withdrawals: until three years after they are resolved or settled, then deleted.',
       'For each key we give free of charge, its bill: the same details of the person it is given to',
+      'Backup copies of these records, so that a fault does not lose them: we save one about once a month and keep only',
+      'the newest two, so what we delete here is gone from them too within about two months.',
+      'We keep our backup copies ourselves.',
     ]) {
       expect(privacy).toContain(text);
     }
   });
 
   it('dates each policy and keeps its earlier versions, word for word', async () => {
-    const counts: Record<string, number> = { '/terms': 6, '/privacy': 8, '/refunds': 5, '/delivery': 2 };
+    const counts: Record<string, number> = { '/terms': 6, '/privacy': 9, '/refunds': 5, '/delivery': 2 };
     for (const [path, n] of Object.entries(counts)) {
       const page = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(page, path).toMatch(/Last updated (21|24) December 2026\. Earlier versions: /);
+      expect(page, path).toMatch(/Last updated (21|24|25) December 2026\. Earlier versions: /);
       for (let v = 1; v <= n; v++) {
         expect(page, `${path} → v${v}`).toContain(`href="${path}/v${v}"`);
         const res = await fetch(`${base}${path}/v${v}`, { headers: from() });
@@ -947,9 +956,13 @@ describe('the website', () => {
     const refunds4 = await (await fetch(`${base}/refunds/v4`, { headers: from() })).text();
     expect(refunds4).toContain('Clokrix Pro is one payment, not a subscription');
     // Before the page that withdraws from a purchase: the monthly plan's, until the one with it.
-    for (const path of ['/terms/v6', '/privacy/v8', '/refunds/v5']) {
+    for (const [path, until] of [
+      ['/terms/v6', 'the version of 24 December 2026'],
+      ['/privacy/v8', '24 December 2026, 4:13 pm IST'],
+      ['/refunds/v5', 'the version of 24 December 2026'],
+    ]) {
       const was = await (await fetch(`${base}${path}`, { headers: from() })).text();
-      expect(was, path).toContain('In force from 23 December 2026, 12:02 am IST, until the version of 24 December 2026.');
+      expect(was, path).toContain(`In force from 23 December 2026, 12:02 am IST, until ${until}.`);
       expect(was, path).toContain('monthly plan');
       expect(was.slice(0, was.indexOf('<footer>')), path).not.toContain('/withdraw');
     }
@@ -1145,7 +1158,7 @@ describe('one address for the website', () => {
       expect(await there.text()).toContain('Terms of sale');
       // The app's side and Razorpay's webhook are not pages: they work on any address.
       expect((await claim(c)).status).toBe(404);
-      expect((await post('/check', { key: 'CLKX-AAAAA-AAAAA-AAAAA-AAAAA', pc: pcId() })).body).toEqual({ ok: false, reason: 'no-key' });
+      expect((await post('/check', { key: 'CLKX-AAAAA-AAAAA-AAAAA-AAAAA', pc: pcId() })).body).toEqual({ error: 'not-known' });
       expect((await webhook({ event: 'payment.authorized' })).status).toBe(200);
     } finally {
       await restart();
@@ -2011,7 +2024,9 @@ describe('the key page (2.5.5)', () => {
       expect([d.status, d.body.removed]).toEqual([200, row.lic]);
       seen = await post('/dashboard/data', passOf(d.body));
       expect((seen.body.keys as Row[]).some((k) => k.key === key)).toBe(false);
-      expect((await post('/check', { key, pc: pcId() })).body).toEqual({ ok: false, reason: 'no-key' });
+      // The app hears that it was cancelled, asked after or typed in.
+      expect(await post('/check', { key, pc: pcId() })).toEqual({ status: 200, body: { ok: false, reason: 'revoked', by: 'owner' } });
+      expect(await post('/activate', { key, pc: pcId() })).toEqual({ status: 403, body: { error: 'revoked', by: 'owner' } });
       const still = await post('/dashboard/gst', { ...passOf(seen.body), month: month.month });
       expect((still.body.returns as Returns).docs).toContainEqual(expect.objectContaining({ to: iv.number }));
       // A bought key, cancelled, stays.
@@ -2190,6 +2205,275 @@ describe('the key page (2.5.5)', () => {
       expect(list(seen.body).map((w) => w.number)).toEqual([two]);
       await storage.exec('DELETE FROM withdrawals');
     } finally {
+      await restart();
+    }
+  });
+
+  // The backup (the owner, 2026-12-24: "Release, then backup").
+  const ledgerNow = () => server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+  /** Every record gone, as after a loss: the sales', the marks and the numbers skipped. */
+  async function lose(): Promise<void> {
+    const storage = await ledgerNow();
+    for (const t of [...TABLE_NAMES, 'floors', 'marks']) await storage.exec(`DELETE FROM ${t}`);
+  }
+  type Saved = { name: string; file: Backup; holds: Record<string, number>; backup: { last: number | null; news: Record<string, number>; due: number | null } };
+  type Put = PutBack & { saved: number; holds: Record<string, number>; since: { paid: Array<{ id: string }>; refunded: string[] } | null; backup: Saved['backup'] };
+  const seqOf = (number: string) => Number(number.split('/')[2]);
+
+  it('saves every record in one file, and tells one that is whole from one that is not', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    try {
+      expect(await post('/dashboard/backup', {})).toEqual({ status: 403, body: { error: 'pass' } });
+      await bought();
+      let seen = await signedInData(owner);
+      expect((seen.body.backup as Saved['backup']).last).toBeNull();
+      const got = await post('/dashboard/backup', passOf(seen.body));
+      expect(got.status).toBe(200);
+      const { name, file, holds, backup } = got.body as unknown as Saved;
+      expect(name).toMatch(/^clokrix-backup-\d{4}-\d\d-\d\d\.json$/);
+      expect(file).toMatchObject({ what: 'Clokrix Pro sales records', form: 1, saved: backup.last });
+      expect(Object.keys(file.tables)).toEqual(TABLE_NAMES);
+      expect(holds.keys).toBe(file.tables.licences.length);
+      expect(holds.keys).toBe((seen.body.keys as Row[]).length);
+      expect(backup).toMatchObject({ news: { keys: 0, invoices: 0 }, due: null });
+      // Neither a passkey nor what counts requests is in it.
+      expect(JSON.stringify(file)).not.toContain(owner.id);
+      expect(JSON.stringify(file)).not.toContain('10.0.0.');
+
+      // Checked against what is here: whole, nothing missing. A sale since is not in the file, but
+      // here: nothing to look for at Razorpay.
+      const p = payment(await order(null));
+      expect((await paid(p)).status).toBe(200);
+      const same = await post('/dashboard/backup/check', { ...passOf(got.body), file });
+      expect(same.status).toBe(200);
+      expect(same.body).toMatchObject({ saved: file.saved, rows: 0, clashes: [], added: { keys: 0, invoices: 0 } });
+      expect((same.body as unknown as Put).since!.paid.map((x) => x.id)).not.toContain(p.id);
+      let last = same;
+      for (const [bad, error] of [
+        [{ ...file, sum: file.sum.replace(/^./, (c) => (c === '0' ? '1' : '0')) }, 'backup-damaged'],
+        [{ hello: 'world' }, 'backup-not-one'],
+        [{ ...file, form: 2 }, 'backup-newer'],
+      ] as const) {
+        last = await post('/dashboard/backup/check', { ...passOf(last.body), file: bad });
+        expect([last.status, last.body.error]).toEqual([400, error]);
+      }
+      // Restoring asks for a sign-in of its own: the dashboard's pass does not do it.
+      expect(await post('/dashboard/backup/restore', { ...passOf(last.body), file })).toEqual({ status: 403, body: { error: 'passkey' } });
+      expect(await post('/dashboard/backup/check', { file })).toEqual({ status: 403, body: { error: 'pass' } });
+      seen = await post('/dashboard/data', passOf(last.body));
+      expect((seen.body.backup as Saved['backup']).last).toBe(backup.last);
+    } finally {
+      await restart();
+    }
+  });
+
+  it('puts everything back after a loss, as it was, and goes on from there', async () => {
+    await restart(LIVE_KEY_ID, { ...mailVars(), MONTHLY: 'on' }, { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    try {
+      // Every kind of record: a key on a PC, one refunded with a credit note, one given, a monthly
+      // plan, a complaint and a withdrawal.
+      const sale = async (email: string) => {
+        const p = payment(await order(null, from(), 'Asha Rao', { cur: 'INR', email, country: 'IN', state: '27' }), { amount: 1000000, currency: 'INR', created_at: Math.floor(Date.now() / 1000) - 7200 });
+        return { p, key: keyIn(await (await paid(p)).text())! };
+      };
+      const kept = await sale('kept.b@example.test');
+      const later = await sale('later.b@example.test');
+      const back = await sale('back.b@example.test');
+      const pc = pcId();
+      expect((await post('/activate', { key: kept.key, pc, about: { name: 'DESKTOP-B' } })).status).toBe(200);
+      const before = mails.length;
+      await webhook({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_backup', payment_id: back.p.id, amount: 1000000 } } } });
+      await mailTo('back.b@example.test', before);
+      let seen = await signedInData(owner);
+      seen = await post('/dashboard/complaint', { ...passOf(seen.body), name: 'Asha Rao', email: 'kept.b@example.test', text: 'It turned off.', ack: false });
+      const w = await fetch(`${base}/withdraw`, { method: 'POST', headers: from(), body: new URLSearchParams({ name: 'Asha Rao', purchase: later.p.id, email: 'later.b@example.test' }) });
+      expect(w.status).toBe(200);
+      const plan = await post('/order', { name: 'Mina', plan: 'monthly', ...BILL, email: 'plan.b@example.test' });
+      const s = subsMade.get(plan.body.subscription_id as string)!;
+      const now = Math.floor(Date.now() / 1000);
+      Object.assign(s, { status: 'active', current_start: now, current_end: now + 31 * 86400 });
+      const monthly = payment(`order_of_${s.id}_1`, { id: `pay_${s.id}_1`, amount: 599, created_at: now - 7200 });
+      const charged = { event: 'subscription.charged', payload: { subscription: { entity: s }, payment: { entity: monthly } } };
+      expect((await webhook(charged)).status).toBe(200);
+      // All emailed, so nothing is left to do about any of it.
+      const waiting = async () => {
+        const st = await ledgerNow();
+        const n = await Promise.all(['invoices', 'credits', 'withdrawals'].map(async (t) => ((await st.exec(`SELECT COUNT(*) AS n FROM ${t} WHERE mailed IS NULL AND tries = 0`)) as Array<{ n: number }>)[0]!.n));
+        return n.reduce((a, b) => a + b, 0);
+      };
+      await until(async () => (await waiting()) === 0);
+
+      const got = await post('/dashboard/backup', passOf(seen.body));
+      const { file, holds } = got.body as unknown as Saved;
+      for (const k of ['keys', 'invoices', 'credits', 'plans', 'complaints', 'withdrawals']) expect(holds[k], k).toBeGreaterThan(0);
+      const list = ((await post('/dashboard/data', passOf(got.body))).body.keys as Row[]).map((k) => ({ ...k, buyer: null }));
+      const number = rowOf({ keys: list }, later.key).invoice as { number: string };
+
+      // After the backup: one more sale, and `later` refunded. Then all of it is lost.
+      const missed = payment('order_missed', { id: 'pay_missed_b', amount: 1000000, currency: 'INR', email: 'missed.b@example.test', created_at: now + 60 });
+      refundsMade.push({ id: 'rfnd_later_b', payment_id: later.p.id, created_at: now + 60 });
+      await lose();
+
+      // The PCs keep Pro meanwhile: a key not known here is not said to be gone.
+      expect(await post('/check', { key: kept.key, pc })).toEqual({ status: 503, body: { error: 'not-known' } });
+
+      const empty = await signedInData(owner);
+      expect(empty.body.keys).toEqual([]);
+      const asked = await post('/dashboard/backup/check', { ...passOf(empty.body), file });
+      const would = asked.body as unknown as Put;
+      expect(would.added).toEqual(holds);
+      expect(would.clashes).toEqual([]);
+      expect(would.since!.paid.map((x) => x.id)).toContain('pay_missed_b');
+      expect(would.since!.refunded).toEqual([later.p.id]);
+      // Asked only: nothing is back yet.
+      expect((await post('/dashboard/data', passOf(asked.body))).body.keys).toEqual([]);
+
+      const sent = mails.length;
+      const put = await post('/dashboard/backup/restore', { ...(await signInBody(owner)), file });
+      expect(put.status).toBe(200);
+      const did = put.body as unknown as Put;
+      expect(did.added).toEqual(holds);
+      expect(did.rows).toBe(Object.values(file.tables).reduce((a, r) => a + r.length, 0));
+      expect(did.backup.last).toBe(file.saved);
+
+      // As it was: every row, and every key as the dashboard shows it, but for the one refunded
+      // since, whose key is off now.
+      const after = await post('/dashboard/backup', passOf(put.body));
+      const again = (after.body as unknown as Saved).file;
+      const lic = file.tables.licences.find((l) => l.key === later.key)!.lic;
+      const but = (b: Backup) => ({ ...b.tables, licences: b.tables.licences.filter((l) => l.lic !== lic) });
+      expect(but(again)).toEqual(but(file));
+      const now2 = ((await post('/dashboard/data', passOf(after.body))).body.keys as Row[]).map((k) => ({ ...k, buyer: null }));
+      expect(now2.filter((k) => k.key !== later.key)).toEqual(list.filter((k) => k.key !== later.key));
+      expect(rowOf({ keys: now2 }, later.key)).toMatchObject({ revokedBy: 'refund', pc: null });
+      expect((await post('/check', { key: kept.key, pc })).body).toEqual({ ok: true });
+      expect((await post('/check', { key: back.key, pc })).body).toMatchObject({ ok: false, reason: 'revoked' });
+
+      // The next invoice skips the numbers sent since the backup, one for each payment then.
+      const lastSeq = Math.max(...file.tables.invoices.filter((i) => i.series === 'CLX' && i.fy === financialYear(now)).map((i) => i.seq as number));
+      expect(lastSeq).toBeGreaterThanOrEqual(seqOf(number.number));
+      const fresh = await sale('fresh.b@example.test');
+      const all = (await signedInData(owner)).body;
+      const iv = rowOf(all, fresh.key).invoice as { number: string };
+      expect(seqOf(iv.number)).toBe(lastSeq + did.since!.paid.length + 1);
+      // And the other series, those Razorpay knows nothing of, only after a gap in time.
+      const ticket = await post('/dashboard/complaint', { ...passOf(all), name: 'A', email: 'a@example.test', text: 'x', ack: false });
+      expect(ticket.body.number).toMatch(/\/\d{5}$/);
+
+      // Nothing put back was emailed again: only the new sale's invoice went.
+      await mailTo('fresh.b@example.test', sent);
+      expect(mails.slice(sent).map((m) => m.body.to[0])).toEqual(['fresh.b@example.test']);
+      // Restored twice, it is there once.
+      const twice = await post('/dashboard/backup/restore', { ...(await signInBody(owner)), file });
+      expect(twice.body).toMatchObject({ rows: 0, clashes: [] });
+      payments.delete(missed.id);
+      refundsMade.length = 0;
+    } finally {
+      await restart();
+    }
+  });
+
+  it('leaves out what has another\'s number here, and what the owner removed; skips further without Razorpay', async () => {
+    await restart(LIVE_KEY_ID, mailVars(), { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    try {
+      const sale = async (email: string) => {
+        const p = payment(await order(null, from(), 'Ravi Rao', { cur: 'INR', email, country: 'IN', state: '27' }), { amount: 1000000, currency: 'INR' });
+        return { p, key: keyIn(await (await paid(p)).text())! };
+      };
+      await lose();
+      const first = await sale('first.c@example.test');
+      const given = await post('/dashboard/give', { ...(await signInBody(owner)), ...GIFT });
+      const { file } = (await post('/dashboard/backup', passOf(given.body))).body as unknown as Saved;
+      const no = file.tables.invoices.find((i) => i.series === 'CLX')!.number as string;
+
+      // The given key cancelled and removed after the backup: it stays removed.
+      const row = given.body.row as Row;
+      let d = await post('/dashboard/data', { ...(await signInBody(owner)) });
+      d = await post('/dashboard/cancel', { ...passOf(d.body), lic: row.lic });
+      d = await post('/dashboard/remove', { ...passOf(d.body), lic: row.lic });
+      expect(d.body.removed).toBe(row.lic);
+      d = await post('/dashboard/backup/check', { ...passOf(d.body), file });
+      expect(d.body).toMatchObject({ rows: 0, clashes: [], added: { keys: 0 } });
+      expect((await post('/check', { key: given.body.key, pc: pcId() })).body).toEqual({ ok: false, reason: 'revoked', by: 'owner' });
+
+      // Lost, and sold from before anything was put back: a new sale has the first number again.
+      await lose();
+      const other = await sale('other.c@example.test');
+      const seen = await signedInData(owner);
+      expect((rowOf(seen.body, other.key).invoice as { number: string }).number).toBe(no);
+      // With Razorpay's lists down, and a backup an hour old and more.
+      listsDown = true;
+      const old = { ...file, saved: file.saved - 2 * 3600 };
+      const put = await post('/dashboard/backup/restore', { ...(await signInBody(owner)), file: old });
+      const did = put.body as unknown as Put;
+      expect(did.since).toBeNull();
+      expect(did.clashes).toEqual([no]);
+      expect(did.added).toMatchObject({ keys: 2, invoices: 1 });
+      const both = (await signedInData(owner)).body;
+      // Both buyers' keys are here; the number is still the new sale's.
+      expect(rowOf(both, first.key)).toMatchObject({ invoice: null });
+      expect((rowOf(both, other.key).invoice as { number: string }).number).toBe(no);
+      const next = await sale('next.c@example.test');
+      const more = (await signedInData(owner)).body;
+      expect(seqOf((rowOf(more, next.key).invoice as { number: string }).number)).toBe(1 + SKIP_UNKNOWN + 1);
+      const gift = await post('/dashboard/give', { ...(await signInBody(owner)), ...GIFT });
+      expect(seqOf(((gift.body.row as Row).invoice as { number: string }).number)).toBe(1 + SKIP_OTHERS + 1);
+    } finally {
+      listsDown = false;
+      await restart();
+    }
+  });
+
+  it('reminds the owner by email once a backup is due: not before, not twice, nor with nothing new', async () => {
+    const run = () => restart(LIVE_KEY_ID, { ...mailVars(), SITE: base }, { KEY_PAGE_PASSPHRASE: DASH, ...MAIL_KEY });
+    const reminders = (n: number) => mails.slice(n).filter((m) => m.body.subject === 'Time to back up your Clokrix sales records');
+    const age = async (sql: string) => (await ledgerNow()).exec(sql);
+    const long = (BACKUP_DAYS + 1) * 86400;
+    /** The ledger started again and asked something: its alarm then sends `n` reminders more. */
+    const wake = async (n: number) => {
+      const before = mails.length;
+      await run();
+      await signedInData(owner);
+      if (n) await until(() => reminders(before).length >= n);
+      // Long enough for one too many.
+      await new Promise((done) => setTimeout(done, 400));
+      expect(reminders(before)).toHaveLength(n);
+      return reminders(before);
+    };
+    await run();
+    try {
+      await lose();
+      await bought();
+      await wake(0);
+      // The first sale more than a month old, and no backup yet.
+      await age(`UPDATE licences SET issued = issued - ${long}`);
+      const m = (await wake(1))[0]!;
+      expect(m.body.to).toEqual([CONTACT.CONTACT_EMAIL]);
+      expect(m.body.bcc).toBeUndefined();
+      expect(m.idem).toMatch(/^backup\/\d+$/);
+      expect(m.body.text).toContain('No backup of your sales records has been saved yet. They hold 1 key and 1 invoice.');
+      expect(m.body.text).toContain(`${new URL(base).origin.replace(/:\d+$/, '')}`);
+      expect(m.body.text).not.toContain(BUYER);
+      await wake(0);
+
+      // Saved: none for a month, nor after it while nothing is new.
+      const seen = await signedInData(owner);
+      expect((seen.body.backup as Saved['backup']).due).toBeLessThan(Date.now() / 1000);
+      expect((await post('/dashboard/backup', passOf(seen.body))).status).toBe(200);
+      await age(`UPDATE marks SET at = at - ${long}`);
+      await age(`UPDATE licences SET issued = issued - ${long}`);
+      await age(`UPDATE invoices SET issued = issued - ${2 * long}`);
+      await wake(0);
+      // Something new: due again, at once. Refused by Resend, it is tried again later.
+      mailDown = true;
+      const tries = mailTries;
+      await bought();
+      await until(() => mailTries >= tries + 2);
+      await wake(0);
+      mailDown = false;
+      expect((await wake(1))[0]!.body.text).toContain('Your last backup was saved on ');
+    } finally {
+      mailDown = false;
       await restart();
     }
   });
@@ -2702,6 +2986,30 @@ describe('the monthly plan (the owner, 2026-12-22: ₹199 a month in India, $5.9
     // Its next month paid, the same key works again.
     await charged(old, 2, now() + MONTH);
     expect((await post('/activate', { key: gone, pc: pcId() })).status).toBe(200);
+  });
+
+  it('is asked about at Razorpay when its month looks over here, in case its word never came', async () => {
+    const { s, p } = await subscribe();
+    Object.assign(s, { current_start: now() - MONTH - 6 * 86_400, current_end: now() - 6 * 86_400 });
+    const key = keyIn(await (await webhookThenPage(s, p)).text())!;
+    const pc = pcId();
+    // Razorpay says no more than the ledger knows: over.
+    expect((await post('/activate', { key, pc })).body.error).toBe('expired');
+    // Charged since, its word lost: Razorpay asked says so, and the key is on until then.
+    const end = now() + MONTH;
+    Object.assign(s, { status: 'active', current_start: end - MONTH, current_end: end });
+    const on = await post('/activate', { key, pc });
+    expect(on.status).toBe(200);
+    expect(word(on.body.activation as string).renews).toBe(end);
+    // The same for a key that is on, asked after each day; not for a charge that failed.
+    const storage = await server.getWorker().getDurableObjectStorage('LEDGER', { name: 'ledger' });
+    await storage.exec('UPDATE licences SET until = ? WHERE key = ?', now() - 6 * 86_400, key);
+    s.status = 'halted';
+    expect((await post('/check', { key, pc })).body).toEqual({ ok: false, reason: 'expired' });
+    s.status = 'active';
+    const c = await post('/check', { key, pc });
+    expect(c.body.ok).toBe(true);
+    expect(word(c.body.activation as string).renews).toBe(end);
   });
 
   /** The webhook first, with the month as `s` has it (the page would call a past one new). */

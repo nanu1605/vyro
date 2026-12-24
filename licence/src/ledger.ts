@@ -30,6 +30,9 @@
 // Withdrawals sent on the website (withdraw.ts, 2026-12-24) are kept as they were sent, with when,
 // and their confirmations emailed the same way. Each looks its purchase up anew, so it shows as
 // refunded once Razorpay says the purchase is.
+//
+// All of it can be saved to a file by the owner and put back after a loss (backup.ts, 2026-12-24).
+// The ledger keeps when that was last done, and emails the owner when it is due again.
 
 import { DurableObject } from 'cloudflare:workers';
 import {
@@ -63,8 +66,25 @@ import {
   type Month,
   type SellerTax,
 } from './gst';
-import { mailer, sendInvoice } from './mail';
-import { KEEP_DAYS, ticketNumber, type Complaint, type NewComplaint, type Signer } from './complaints';
+import { mailer, sendInvoice, type Mailer } from './mail';
+import {
+  BACKUP_DAYS,
+  countsOf,
+  MAX_BYTES,
+  reminderMail,
+  sendReminder,
+  SKIP_OTHERS,
+  SKIP_UNKNOWN,
+  TABLE_NAMES,
+  TABLES,
+  type Counts,
+  type PutBack,
+  type Row,
+  type Rows,
+  type Since,
+  type Table,
+} from './backup';
+import { COMPLAINT_SERIES, KEEP_DAYS, ticketNumber, type Complaint, type NewComplaint, type Signer } from './complaints';
 import {
   daysEnd,
   guessable,
@@ -85,6 +105,8 @@ export interface LedgerEnv {
   MAIL_FROM?: string;
   SITE?: string;
   CONTACT_EMAIL?: string;
+  /** Who signs the reminder to save a backup. */
+  SELLER?: string;
 }
 
 /** An order never paid forgets its buyer's billing details after this many days. */
@@ -103,6 +125,8 @@ type Docs = 'invoices' | 'credits' | 'withdrawals';
 /** Each with the name its emails go by (mail.ts, `idem`). */
 const MAILED: Record<Docs, string> = { invoices: 'invoice', credits: 'credit', withdrawals: 'withdrawal' };
 const DOCS = Object.keys(MAILED) as Docs[];
+/** Seconds before a reminder to save a backup that did not go is tried again. */
+const REMIND_WAIT = 6 * 3600;
 
 export const LEDGER_NAME = 'ledger';
 
@@ -298,6 +322,9 @@ export class Ledger extends DurableObject<LedgerEnv> {
         payment TEXT PRIMARY KEY, sub TEXT NOT NULL, lic TEXT NOT NULL, n INTEGER NOT NULL, paid INTEGER NOT NULL, start INTEGER NOT NULL,
         until INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS removed (lic TEXT PRIMARY KEY, key TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS floors (series TEXT NOT NULL, fy TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (series, fy));
+      CREATE TABLE IF NOT EXISTS marks (what TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
     // Added with invoices: the buyer's billing details, from the order until its invoice.
     const orderCols = this.sql.exec<{ name: string }>('PRAGMA table_info(orders)').toArray();
@@ -331,22 +358,43 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** The alarm now, if an invoice, a credit note or a withdrawal's confirmation is due to be
-   * emailed. Without Resend's key the alarm does nothing and is not set again, so documents made
-   * then (and any whose try is overdue) would otherwise wait for the next sale. */
+   * emailed, or the owner to be reminded of a backup; or by when that reminder is. Without Resend's
+   * key the alarm does nothing and is not set again, so documents made then (and any whose try is
+   * overdue) would otherwise wait for the next sale. */
   private mailWaiting(): void {
-    if (!mailer(this.env)) return;
+    const m = mailer(this.env);
+    if (!m) return;
     const now = this.now();
+    const remind = m.seller ? this.remindAt() : null;
     const due = DOCS.some(
       (t) =>
         this.sql
           .exec(`SELECT 1 FROM ${t} WHERE ${PENDING} AND COALESCE(next, 0) <= ? AND COALESCE(mailing, 0) <= ? LIMIT 1`, MAIL_TRIES, now - MAIL_DAYS * DAY, now, now - 120)
           .toArray().length > 0,
     );
-    if (due) void this.ctx.storage.setAlarm(Date.now());
+    if (due || (remind !== null && remind <= now)) void this.ctx.storage.setAlarm(Date.now());
+    else if (remind !== null) void this.wakeBy(remind);
+  }
+
+  /** The alarm at `at` (Unix seconds), unless it is set for sooner. */
+  private async wakeBy(at: number): Promise<void> {
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > at * 1000) await this.ctx.storage.setAlarm(at * 1000);
   }
 
   private now(): number {
     return Math.floor(Date.now() / 1000);
+  }
+
+  /** The next number of `series` in the financial year `fy`, kept in `table`: after its last one
+   * here, and after any sent before a loss that the backup put back did not have (`floors`). */
+  private nextSeq(table: 'invoices' | 'credits' | 'complaints' | 'withdrawals', series: string, fy: string): number {
+    const last =
+      table === 'invoices' || table === 'credits'
+        ? this.sql.exec<{ n: number }>(`SELECT COALESCE(MAX(seq), 0) AS n FROM ${table} WHERE series = ? AND fy = ?`, series, fy).one().n
+        : this.sql.exec<{ n: number }>(`SELECT COALESCE(MAX(seq), 0) AS n FROM ${table} WHERE fy = ?`, fy).one().n;
+    const floor = this.sql.exec<{ seq: number }>('SELECT seq FROM floors WHERE series = ? AND fy = ?', series, fy).toArray()[0]?.seq ?? 0;
+    return Math.max(last, floor) + 1;
   }
 
   /** One more request from `ip`: false once it has made too many this minute. Billing details of
@@ -517,6 +565,19 @@ export class Ledger extends DurableObject<LedgerEnv> {
     return this.subOf(l.lic);
   }
 
+  /** The subscription `key` is paid by, to ask Razorpay how it stands; null for any other key. */
+  planOf(key: string): Sub | null {
+    const l = this.byKey(key);
+    return l ? this.subOf(l.lic) : null;
+  }
+
+  /** Subscription `id` is paid until `until`: Razorpay's answer, its own word of it having never
+   * come. The month's invoice comes with that word, if it does. */
+  renewed(id: string, until: number): void {
+    this.sql.exec('UPDATE licences SET until = MAX(COALESCE(until, 0), ?) WHERE lic = (SELECT lic FROM subs WHERE id = ?)', until, id);
+    this.sql.exec("UPDATE subs SET status = 'active' WHERE id = ?", id);
+  }
+
   private billedTo(lic: string, email: string): boolean {
     const raw = this.sql.exec<{ bill: string | null }>('SELECT bill FROM subs WHERE lic = ?', lic).toArray()[0]?.bill;
     try {
@@ -559,7 +620,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
     const now = this.now();
     const fy = financialYear(now);
     const number = this.ctx.storage.transactionSync(() => {
-      const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM complaints WHERE fy = ?', fy).one().n;
+      const seq = this.nextSeq('complaints', COMPLAINT_SERIES, fy);
       const n = ticketNumber(now, seq);
       this.sql.exec(
         'INSERT INTO complaints (number, fy, seq, received, recorded, name, email, about, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -691,7 +752,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
       const strange = known ? 0 : this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM withdrawals WHERE known = 0 AND issued > ?', now - DAY).one().n;
       if (!lic && strange >= UNKNOWN_KEPT) return null;
       const fy = financialYear(now);
-      const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM withdrawals WHERE fy = ?', fy).one().n;
+      const seq = this.nextSeq('withdrawals', WITHDRAWAL_SERIES, fy);
       const n = invoiceNumber(WITHDRAWAL_SERIES, fy, seq);
       this.sql.exec(
         'INSERT INTO withdrawals (number, fy, seq, issued, name, email, purchase, lic, known, doc, tries) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -828,7 +889,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
     const now = this.now();
     const fy = financialYear(now);
     const series = free ? GIVEN_SERIES : test ? TEST_SERIES : SERIES;
-    const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices WHERE series = ? AND fy = ?', series, fy).one().n;
+    const seq = this.nextSeq('invoices', series, fy);
     // Its product (3.1), as the key's.
     const product =
       monthly?.product ?? (this.sql.exec<{ product: string }>('SELECT product FROM licences WHERE lic = ?', lic).toArray()[0]?.product === 'mac' ? 'mac' : 'windows');
@@ -921,10 +982,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
     }
   }
 
-  /** Invoices, credit notes and withdrawals' confirmations not yet emailed, tried in turn; the
-   * alarm set again for the next one due. */
+  /** Invoices, credit notes and withdrawals' confirmations not yet emailed, tried in turn, and the
+   * owner reminded of a backup once one is due; the alarm set again for the next one due. */
   override async alarm(): Promise<void> {
-    if (!mailer(this.env)) return;
+    const m = mailer(this.env);
+    if (!m) return;
     const pending = PENDING;
     let next: number | null = null;
     for (const table of DOCS) {
@@ -940,6 +1002,11 @@ export class Ledger extends DurableObject<LedgerEnv> {
         .one().at;
       if (at !== null) next = next === null ? at : Math.min(next, at);
     }
+    let remind = m.seller ? this.remindAt() : null;
+    if (m.seller && remind !== null && remind <= this.now()) {
+      remind = (await this.remind({ ...m, seller: m.seller }, remind)) ? this.remindAt() : this.now() + REMIND_WAIT;
+    }
+    if (remind !== null) next = next === null ? remind : Math.min(next, remind);
     if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, this.now() + 1) * 1000);
   }
 
@@ -981,7 +1048,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
         const now = this.now();
         const fy = financialYear(now);
         const series = inv.test ? TEST_CREDIT_SERIES : CREDIT_SERIES;
-        const seq = this.sql.exec<{ n: number }>('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM credits WHERE series = ? AND fy = ?', series, fy).one().n;
+        const seq = this.nextSeq('credits', series, fy);
         const cn = makeCredit({ seq, issued: now, inv, amount: amt, refund: refundId, seller });
         this.sql.exec(
           'INSERT INTO credits (number, series, fy, seq, refund, lic, issued, total, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1039,9 +1106,21 @@ export class Ledger extends DurableObject<LedgerEnv> {
   }
 
   /** A given key the owner cancelled, taken off the list: its record deleted, its PC's details
-   * with it. Its bill, if it has one, stays with the accounts. False for any other key. */
+   * with it. Its bill, if it has one, stays with the accounts, and the key's own code as removed: a
+   * PC still asking about it hears that it was cancelled, and an old backup does not bring it back.
+   * False for any other key. */
   removeGiven(lic: string): boolean {
-    return this.sql.exec("DELETE FROM licences WHERE lic = ? AND payment LIKE 'given:%' AND revoked_by = 'owner'", lic).rowsWritten > 0;
+    return this.ctx.storage.transactionSync(() => {
+      const l = this.sql.exec<{ key: string }>("DELETE FROM licences WHERE lic = ? AND payment LIKE 'given:%' AND revoked_by = 'owner' RETURNING key", lic).toArray()[0];
+      if (!l) return false;
+      this.sql.exec('INSERT OR REPLACE INTO removed (lic, key, at) VALUES (?, ?, ?)', lic, l.key, this.now());
+      return true;
+    });
+  }
+
+  /** A key taken off the list (removeGiven). */
+  private wasRemoved(key: string): boolean {
+    return this.sql.exec('SELECT 1 FROM removed WHERE key = ?', key).toArray().length > 0;
   }
 
   /** The passkeys let in under `setup`. */
@@ -1216,7 +1295,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
   activate(key: string, pc: string, move: boolean, live: boolean, about: AboutPc | null = null, platform: Product = 'windows'): Activated {
     return this.ctx.storage.transactionSync((): Activated => {
       const l = this.byKey(key);
-      if (!l) return { ok: false, status: 404, error: 'no-key' };
+      if (!l) return this.wasRemoved(key) ? { ok: false, status: 403, error: 'revoked', by: 'owner' } : { ok: false, status: 404, error: 'no-key' };
       if (this.off(l, live)) return { ok: false, status: 403, error: 'revoked', ...this.by(l) };
       // A key for the other kind of computer (3.1) turns nothing on, and its PC stays as it was.
       const product: Product = l.product === 'mac' ? 'mac' : 'windows';
@@ -1250,7 +1329,7 @@ export class Ledger extends DurableObject<LedgerEnv> {
    * (2.6) kept; any other PC's word is not. */
   check(key: string, pc: string, live: boolean, about: AboutPc | null = null): Checked {
     const l = this.byKey(key);
-    if (!l) return { ok: false, reason: 'no-key' };
+    if (!l) return this.wasRemoved(key) ? { ok: false, reason: 'revoked', by: 'owner' } : { ok: false, reason: 'no-key' };
     if (l.pc === pc) {
       this.sql.exec('UPDATE licences SET checked = ?, about = COALESCE(?, about) WHERE lic = ?', this.now(), about ? JSON.stringify(about) : null, l.lic);
     }
@@ -1289,6 +1368,153 @@ export class Ledger extends DurableObject<LedgerEnv> {
           }
         });
     return { invoices: read<Invoice>('invoices'), credits: read<CreditNote>('credits') };
+  }
+
+  private marked(what: 'backup' | 'reminded'): number | null {
+    return this.sql.exec<{ at: number }>('SELECT at FROM marks WHERE what = ?', what).toArray()[0]?.at ?? null;
+  }
+
+  private mark(what: 'backup' | 'reminded', at: number): void {
+    this.sql.exec('INSERT INTO marks (what, at) VALUES (?, ?) ON CONFLICT (what) DO UPDATE SET at = MAX(at, excluded.at)', what, at);
+  }
+
+  /** What is new since `t`; everything there is, when null. */
+  private news(t: number | null): Counts {
+    const n = (table: string, at: string) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE ${at} > ?`, t ?? 0).one().n;
+    return {
+      keys: n('licences', 'issued'),
+      invoices: n('invoices', 'issued'),
+      credits: n('credits', 'issued'),
+      plans: n('subs', 'lic IS NOT NULL AND created'),
+      complaints: n('complaints', 'recorded'),
+      withdrawals: n('withdrawals', 'issued'),
+    };
+  }
+
+  /** The last backup saved, what is new since, and when the next is due: BACKUP_DAYS after it (or
+   * after the first sale, while none was saved); null while there is nothing new to save. */
+  backup(): { last: number | null; news: Counts; due: number | null } {
+    const last = this.marked('backup');
+    const news = this.news(last);
+    const from = last ?? this.sql.exec<{ at: number | null }>('SELECT MIN(issued) AS at FROM licences').one().at;
+    return { last, news, due: from !== null && Object.values(news).some((n) => n > 0) ? from + BACKUP_DAYS * DAY : null };
+  }
+
+  /** When the owner is next reminded of a backup: once it is due, then as long after each. */
+  private remindAt(): number | null {
+    const { due } = this.backup();
+    const said = this.marked('reminded');
+    return due === null ? null : Math.max(due, said === null ? 0 : said + BACKUP_DAYS * DAY);
+  }
+
+  /** The owner reminded, by email to the seller's own address; false if it did not go. `due` names
+   * the reminder, so one tried again is sent once. */
+  private async remind(m: Mailer & { seller: string }, due: number): Promise<boolean> {
+    const { last, news } = this.backup();
+    let site: string | null = null;
+    try {
+      site = this.env.SITE ? new URL(this.env.SITE).origin : null;
+    } catch {
+      site = null;
+    }
+    try {
+      await sendReminder(m, reminderMail(last, news, site, this.env.SELLER || 'Clokrix', m.art), `backup/${due}`);
+    } catch {
+      return false;
+    }
+    this.mark('reminded', this.now());
+    return true;
+  }
+
+  /** Every row a backup holds (backup.ts), read at once, and now kept as when the last was saved;
+   * null, and nothing kept, once they are too many for one file. */
+  records(): { rows: Rows; at: number } | null {
+    if (this.sql.databaseSize > MAX_BYTES) return null;
+    const rows = {} as Rows;
+    for (const t of TABLE_NAMES) rows[t] = this.sql.exec<Row>(`SELECT * FROM ${t} ORDER BY rowid`).toArray();
+    const at = this.now();
+    this.mark('backup', at);
+    return { rows, at };
+  }
+
+  /** Of these payments and refunds, those nothing here knows: no key or month was paid by the
+   * payment, no credit note made for the refund. */
+  unknown(payments: string[], refunds: string[]): { payments: string[]; refunds: string[] } {
+    const not = (ids: string[], q: string) => ids.filter((id) => this.sql.exec(q, id).toArray().length === 0);
+    return {
+      payments: not(payments, 'SELECT 1 FROM licences WHERE payment = ?1 UNION ALL SELECT 1 FROM months WHERE payment = ?1 LIMIT 1'),
+      refunds: not(refunds, 'SELECT 1 FROM credits WHERE refund = ?'),
+    };
+  }
+
+  /** The rows of a backup saved at `saved` put back where they are missing; with `dry`, only what
+   * that would do. What is here stays as it is: newer than the file's, or another's under the same
+   * number, which is then said. A given key the owner removed stays removed, and what is kept only
+   * so long (forgetBills) is not kept longer for having been in a backup. Nothing put back is
+   * emailed by itself. The numbers sent between the backup and the loss (`since`, from Razorpay;
+   * null when it could not be asked) are skipped, so none is given twice. */
+  putBack(rows: Rows, saved: number, since: Since | null, dry: boolean): PutBack {
+    const undo = new Error('dry');
+    const out: PutBack = { added: countsOf(noRows()), rows: 0, clashes: [] };
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const put = noRows();
+        for (const t of TABLE_NAMES) {
+          const has = new Set(this.sql.exec<{ name: string }>(`PRAGMA table_info(${t})`).toArray().map((c) => c.name));
+          for (const r of rows[t]) {
+            const id = r[TABLES[t]]!;
+            const here = this.sql.exec<Row>(`SELECT * FROM ${t} WHERE ${TABLES[t]} = ?`, id).toArray()[0];
+            if (here) {
+              if (!sameThing(t, here, r)) out.clashes.push(String(id));
+              continue;
+            }
+            if (t === 'licences' && this.sql.exec('SELECT 1 FROM removed WHERE lic = ?', id).toArray().length > 0) continue;
+            const row = t === 'invoices' || t === 'credits' || t === 'withdrawals' ? { ...r, mailing: null, next: null, tries: r.mailed === null ? MAIL_TRIES : (r.tries ?? 0) } : r;
+            const cols = Object.keys(row).filter((c) => has.has(c));
+            const done = this.sql
+              .exec(`INSERT OR IGNORE INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING 1 AS n`, ...cols.map((c) => row[c as keyof typeof row]!))
+              .toArray();
+            if (done.length > 0) put[t].push(r);
+            // Another row here has its key, its payment or its place in the series.
+            else out.clashes.push(String(id));
+          }
+        }
+        this.forgetBills();
+        for (const t of TABLE_NAMES) {
+          put[t] = put[t].filter((r) => this.sql.exec(`SELECT 1 FROM ${t} WHERE ${TABLES[t]} = ?`, r[TABLES[t]]!).toArray().length > 0);
+          out.rows += put[t].length;
+        }
+        out.added = countsOf(put);
+        if (put.licences.length + put.invoices.length > 0) this.skipPast(since, this.now() - saved > 3600);
+        this.mark('backup', saved);
+        if (dry) throw undo;
+      });
+    } catch (e) {
+      if (e !== undo) throw e;
+    }
+    return out;
+  }
+
+  /** Each series goes on past the numbers that may have been sent since a backup put back: as many
+   * as Razorpay had payments and refunds since, or SKIP_UNKNOWN when it could not be asked; and,
+   * with a `gap` since it was saved, SKIP_OTHERS for those Razorpay knows nothing of. */
+  private skipPast(since: Since | null, gap: boolean): void {
+    const fy = financialYear(this.now());
+    const paid = since?.paid ?? SKIP_UNKNOWN;
+    const refunded = since?.refunded ?? SKIP_UNKNOWN;
+    const others = gap ? SKIP_OTHERS : 0;
+    for (const [table, series, n] of [
+      ['invoices', SERIES, paid],
+      ['invoices', TEST_SERIES, paid],
+      ['invoices', GIVEN_SERIES, others],
+      ['credits', CREDIT_SERIES, refunded],
+      ['credits', TEST_CREDIT_SERIES, refunded],
+      ['complaints', COMPLAINT_SERIES, others],
+      ['withdrawals', WITHDRAWAL_SERIES, others],
+    ] as const) {
+      const last = this.nextSeq(table, series, fy) - 1;
+      this.sql.exec('INSERT INTO floors (series, fy, seq) VALUES (?, ?, ?) ON CONFLICT (series, fy) DO UPDATE SET seq = excluded.seq', series, fy, last + n);
+    }
   }
 
   /** Every key, the newest first, for the dashboard (2.6). */
@@ -1389,6 +1615,22 @@ export class Ledger extends DurableObject<LedgerEnv> {
   setPrice(lic: string, amount: number, currency: string): void {
     this.sql.exec('UPDATE licences SET amount = ?, currency = ? WHERE lic = ? AND amount IS NULL', amount, currency, lic);
   }
+}
+
+/** No rows, of every table a backup holds. */
+function noRows(): Rows {
+  return Object.fromEntries(TABLE_NAMES.map((t) => [t, []])) as unknown as Rows;
+}
+
+/** Whether a row here and a backup's of the same name are of one thing. Razorpay's ids and the
+ * keys' own are one thing's only; a number starts again in an empty ledger, so its documents are
+ * compared. */
+function sameThing(t: Table, here: Row, was: Row): boolean {
+  const alike = (cols: string[]) => cols.every((c) => here[c] === was[c]);
+  if (t === 'invoices' || t === 'credits') return alike(['doc']);
+  if (t === 'complaints') return alike(['received', 'email', 'text']);
+  if (t === 'withdrawals') return alike(['issued', 'email', 'purchase']);
+  return true;
 }
 
 /** An invoice as the dashboard shows it, from what was issued; null if there is none. */

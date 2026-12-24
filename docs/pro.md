@@ -68,8 +68,9 @@ A key is Pro on one PC at a time:
 - **Activation:** the checkout binds the key to the PC and signs an *activation* saying so. The
   app checks it at every start with the public key built into it. Pro works offline from then on.
 - **Weekly check:** the app asks again at most once a week, when it is online. It turns Free only
-  on a clear answer: the key was moved, freed or refunded. A checkout it can't reach changes
-  nothing.
+  on a clear answer: the key was moved, freed, cancelled or refunded. A checkout it can't reach
+  changes nothing. Nor, from 2026-12-24, does a key the checkout does not know: every key was made
+  there, so that is a record lost, not a key gone (Backup, below).
 - **Another PC:** entering the key there is refused while it is Pro here.
   - **Free this PC** (Settings → Clokrix Pro) releases the key; then enter it on the other PC.
   - **Move Pro here** is for a PC that is gone, or after Windows was reinstalled (the PC's id
@@ -382,6 +383,7 @@ the sign-in it shows only Sign in. After it:
     nothing before that, since a key can be shared.
   - Its confirmation can be emailed again. One is deleted three years after it is settled, as the
     privacy page says.
+- **Backup** (2026-12-24): every record in one file, and back again after a loss (Backup, below).
 
 What was done, or went wrong, shows at the foot of the window: done fades after a few seconds,
 an error stays until the next action.
@@ -389,6 +391,58 @@ an error stays until the next action.
 A sign-in keeps the dashboard open for 30 minutes at most, each action within 5 minutes of the
 one before (it refreshes itself every 4 minutes while it is looked at). A device removed on the
 key page signs the dashboard out at its next action.
+
+## Backup (2026-12-24)
+
+The keys, invoices and plans are kept in one place: the checkout's database, in the company's
+Cloudflare account. The owner, 2026-12-24: "Release, then backup".
+
+**Save one about once a month:** on the dashboard, Backup → **Save a backup**. The browser saves
+`clokrix-backup-<date>.json`.
+
+- **In it:** every order, key, invoice, credit note, monthly plan and its months, complaint and
+  withdrawal, each row as the database has it, and a SHA-256 of them all. Not the devices that sign
+  in, so one that was removed never comes back from an old file.
+- **Keep it** somewhere private, away from the computer it was saved on too: it has the buyers'
+  details and their keys. Keep the newest two and delete the older ones, as the privacy page says.
+- **The reminder:** 30 days after the last one (or, before the first, after the first sale), the
+  dashboard says a backup is due and an email goes to the contact address, with what is new since
+  and no buyer's name. The email comes once every 30 days until a backup is saved, and not while
+  nothing is new.
+- **To check one,** choose its file on the same card. It says whether the file is whole and whether
+  anything in it is missing from the database. Checking changes nothing.
+
+**After a loss:**
+
+1. **Sell nothing until the records are back.** The PCs with Pro keep it meanwhile (One PC, above).
+   To close the checkout, delete the Worker's secret `RAZORPAY_KEY_ID` in Cloudflare; the next
+   deploy sets it again.
+2. **If the database is still there but wrong,** Cloudflare can put it back as it was at any minute
+   of the last 30 days (Durable Objects' point-in-time recovery). It needs a few lines of code, so
+   ask for it first: it loses less than a file does.
+3. **If it is gone,** deploy the checkout (Setting it up, step 5) with the same
+   `LICENCE_SIGNING_KEY` as before. The apps take activations signed by that key only.
+4. **Set this device up again** at `/give`, with the setup passphrase.
+5. **Restore:** on the dashboard, Backup → choose the newest file → **Restore what is missing**,
+   which asks for a sign-in. It adds the rows that are missing and changes or deletes nothing that
+   is there. Nothing restored is emailed again.
+6. **What came after the file was saved:** the card lists the payments Razorpay had since then.
+   Their keys and invoices are in the seller's copies of the emails. A refund made since turns its
+   key off here too. A monthly plan charged since is found out from Razorpay when its key next
+   checks in.
+
+After a restore the invoices' numbers go on past the ones already sent: as many are skipped as
+Razorpay had payments since the backup, or 100 if it could not be asked; credit notes the same, by
+its refunds. Bills for keys given, complaints and withdrawals skip 10. So no number is given twice.
+A number taken by a new sale before the restore stays that sale's, and the card names it: the old
+one's invoice is then only in the file.
+
+A backup holds no secret. The two private keys that no one can make again, `LICENCE_SIGNING_KEY` and
+the updater's (CONTRIBUTING.md, Releasing), are to be kept by the owner apart from GitHub and
+Cloudflare, which never show them again.
+
+One file is made while the database is under 20 MB, some thousands of sales. Past that the dashboard
+says so instead of saving part of it.
 
 ## What is sent, and to whom
 
@@ -416,7 +470,8 @@ Infotech Private Limited's account. The dashboard reads them from Razorpay when 
 checkout keeps none of them.
 
 **To Resend:** each invoice's email (its address, the PDF and the key), and the confirmation of
-each withdrawal and complaint, which Resend sends from the website's domain.
+each withdrawal and complaint, which Resend sends from the website's domain. The reminder to save a
+backup goes to the seller only, and names no buyer.
 
 **From the website:** the emails' logo, which the reader's email app fetches (often through its
 own image proxy): the same picture for everyone, with nothing in its address to tell who opened

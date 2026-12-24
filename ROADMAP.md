@@ -8205,7 +8205,35 @@ as it was in 3.6.1.
       Clokrix's website since 2.5.2.
 - [x] **CI green on dd044f4** (run 51594578441), with both changes above. The Mac job skipped
       itself (no Rust changed).
+- [x] **Rust 1.101** (out since the last run) objects to a closure around a plain sum: 21 places in
+      the core and the Mac's code, rewritten by clippy's own fix, none changing what it does. Clippy
+      passes for Linux, Windows and the Mac.
 - [ ] **CI on 3.6.2**, then **release 3.6.2** (the owner, 2026-12-24: "Release, then backup").
+
+### The website: a backup of the records (branch `claude/vyro-3.2`, 2026-12-24)
+
+The owner: "Release, then backup", to a backup button on the dashboard, a monthly reminder and a way
+to restore from the file. How it works, and what to do after a loss: `docs/pro.md`, Backup.
+
+- [x] **Save a backup** (`licence/src/backup.ts`): every order, key, invoice, credit note, plan,
+      month, complaint and withdrawal in one file, with a SHA-256 of them. The devices that sign in
+      are left out.
+- [x] **Check or restore one:** what a file holds and what of it is missing; restoring asks for a
+      sign-in, adds what is missing and changes nothing else. The numbers of invoices sent since are
+      skipped, counted from Razorpay's payments. A refund made since turns its key off.
+- [x] **The reminder:** on the dashboard and by email to the seller, 30 days after the last one,
+      while something is new.
+- [x] **A PC keeps Pro when its key is not known here.** The app turns Pro off at that word, so
+      records lost would have turned off every key within a week. The checkout now answers that it
+      cannot say, which every version of the app takes as no change. A given key the owner removed
+      is remembered, and its PC still turns Free.
+- [x] **A monthly key whose month looks over is asked about at Razorpay,** in case its word of the
+      last charge never came.
+- [x] **The Privacy page** says backups are kept: the newest two. The version before is kept.
+- [x] **Checked here:** 155 tests of the website, one of them losing every record and restoring the
+      file, row for row; 14 faults put into the code on purpose, each caught; the card in a browser
+      from due to restored, on a wide window and a phone's, light and dark.
+- [ ] **CI**, then **deploy the website** on the owner's go, with the Privacy page dated that day.
 
 ## Risks
 
