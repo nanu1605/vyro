@@ -8058,8 +8058,8 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       from here, so they were not looked at.
 - [x] **The owner's first month** (2026-12-23): "Test month payment worked, and I also cancelled
       the monthly payment." Their screenshot of 3.6.0 shows "Pro · until the month ends". Then,
-      asked whether its refund worked: "refund processed". The two emails (invoice and credit
-      note) and the PC going back to Free were not reported.
+      asked whether its refund worked: "refund processed". On 24 December: "credit note and mail
+      arrived". The PC going back to Free was not reported.
 - [x] A note on the monthly plan in the next version's What's new: 3.6.1's.
 
 ### 3.5.0 — the sensor screen (branch `claude/vyro-3.2`)
@@ -8183,8 +8183,8 @@ as it was in 3.6.1.
       `MONTHLY` "on", version 46e08749-7597-45e3-ae22-f03d87a06dd9, no key in the log. What's new
       has 3.6.1's note. The live pages cannot be opened from here, so they were not looked at. The
       relay is not deployed (unchanged since 3.0).
-- [ ] **The owner, on the website:** the page tried with the refunded test month. It says that the
-      purchase was refunded, its confirmation arrives by email, and the dashboard lists it.
+- [x] **The owner, on the website** (2026-12-24), asked whether the page said that the refunded
+      test month was refunded, and whether its email arrived: "Yes, credit note and mail arrived".
 
 ### After 3.6.1, for the app's next release (branch `claude/vyro-3.2`)
 
