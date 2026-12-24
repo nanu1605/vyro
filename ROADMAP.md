@@ -5230,8 +5230,9 @@ drive scan did. The owner, 2026-11-24, told so: "fix the AMD CPU and network one
       its history were searched for keys and tokens (none), and the workflows read: fork pull
       requests run CI with read-only contents and no secrets, and the deploy and release
       workflows start only by hand or on a tag.
-- [ ] **The repository private again** (the owner, 2026-12-24: "Make it private"). It is the
-      owner's to change, in GitHub's settings: a session's access to GitHub cannot.
+- [ ] **The repository private again**, later (the owner, 2026-12-24: "Make it private", then "Keep
+      it public for now. I will make it private later."). It is the owner's to change, in GitHub's
+      settings: a session's access to GitHub cannot.
   - What was added since the search above was searched the same way (none).
   - Nothing needs it public: downloads and updates come from Clokrix's website, no page of it
     links here, and no workflow uses what GitHub Free keeps for public repositories (protected

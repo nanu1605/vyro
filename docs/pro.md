@@ -466,9 +466,9 @@ code before the change with the seller's details as placeholders (that file says
 ## The code
 
 The code was public under MIT or Apache-2.0 until 2026-11-20, when the owner made the repository
-private, and public again from 2026-11-26 for a while (the owner: "for sometime i have made vyro
-repo public until the quota is reset"), until the owner chose private again on 2026-12-24. Copies
-published while it was public stay under those licences.
+private. It has been public again since 2026-11-26 (the owner: "for sometime i have made vyro repo
+public until the quota is reset"), and the owner will make it private later (2026-12-24). Copies
+published while it is public stay under those licences.
 
 A build without the checkout's settings is Pro: forks, local builds and CI builds before the
 settings are set. The official builds carry them. A copy of the code takes another name and logo
