@@ -113,7 +113,7 @@ fn over<'a>(sessions: impl Iterator<Item = &'a GameSession>) -> Option<Fps> {
     }
     (n > 0).then(|| Fps {
         avg: sum / secs,
-        low1: (low_secs > 0.0).then(|| low / low_secs),
+        low1: (low_secs > 0.0).then_some(low / low_secs),
         sessions: n,
     })
 }

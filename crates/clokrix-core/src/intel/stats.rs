@@ -21,7 +21,7 @@ pub fn mean(v: impl IntoIterator<Item = f64>) -> Option<f64> {
     let (sum, n) = v
         .into_iter()
         .fold((0.0, 0usize), |(s, n), x| (s + x, n + 1));
-    (n > 0).then(|| sum / n as f64)
+    (n > 0).then_some(sum / n as f64)
 }
 
 pub fn percentile(mut v: Vec<f64>, p: f64) -> Option<f64> {

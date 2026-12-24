@@ -372,8 +372,8 @@ fn volumes() -> (Vec<(u32, VolumeInfo)>, Option<u32>) {
                 letter,
                 label: text(&label),
                 file_system: text(&fs),
-                total_mb: sized.then(|| total as f64 / MIB),
-                free_mb: sized.then(|| free as f64 / MIB),
+                total_mb: sized.then_some(total as f64 / MIB),
+                free_mb: sized.then_some(free as f64 / MIB),
             },
         ));
     }

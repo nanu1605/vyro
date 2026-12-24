@@ -113,7 +113,7 @@ pub fn kmt_temp_c(deci: u32) -> Option<f64> {
 
 /// D3DKMT reports frequencies in Hz; 0 means "not reported".
 pub fn kmt_mhz(hz: u64) -> Option<f64> {
-    (hz > 0).then(|| hz as f64 / 1e6)
+    (hz > 0).then_some(hz as f64 / 1e6)
 }
 
 /// A non-zero RPM, as a reading.

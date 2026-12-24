@@ -88,12 +88,12 @@ impl Window {
         let recent: Vec<&Sample> = self.samples.iter().filter(|s| s.start > since).collect();
         let total: f64 = recent.iter().map(|s| s.frame).sum();
         let n = recent.len() as f64;
-        let rate = |count: f64| (total > 0.0).then(|| count * 1000.0 / total);
+        let rate = |count: f64| (total > 0.0).then_some(count * 1000.0 / total);
         let mean = |f: fn(&Sample) -> Option<f64>| {
             let v: Vec<f64> = recent.iter().filter_map(|s| f(s)).collect();
             (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64)
         };
-        let frame_ms = (n > 0.0).then(|| total / n);
+        let frame_ms = (n > 0.0).then_some(total / n);
         let cpu = mean(|s| s.cpu);
         let gpu = mean(|s| s.gpu);
         let lows_from = last.start - LOWS_MS;
@@ -215,7 +215,7 @@ impl Totals {
     }
 
     pub fn fps(&self) -> Option<f64> {
-        (self.total_ms > 0.0).then(|| self.frames as f64 * 1000.0 / self.total_ms)
+        (self.total_ms > 0.0).then_some(self.frames as f64 * 1000.0 / self.total_ms)
     }
 
     /// Frame rate at the `p`th percentile frame time (upper edge of its bin).
@@ -240,8 +240,8 @@ impl Totals {
     }
 
     pub fn bound(&self) -> Option<Bound> {
-        let avg = |(sum, n): (f64, u64)| (n > 0).then(|| sum / n as f64);
-        let frame = (self.frames > 0).then(|| self.total_ms / self.frames as f64);
+        let avg = |(sum, n): (f64, u64)| (n > 0).then_some(sum / n as f64);
+        let frame = (self.frames > 0).then_some(self.total_ms / self.frames as f64);
         bound(frame, avg(self.cpu), avg(self.gpu))
     }
 }

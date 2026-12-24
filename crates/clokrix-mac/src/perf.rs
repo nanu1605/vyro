@@ -79,7 +79,7 @@ pub fn watts(energy: i64, unit: &str, secs: f64) -> Option<f64> {
         "nJ" => 1e9,
         _ => return None,
     };
-    (secs > 0.0 && energy >= 0).then(|| energy as f64 / per_joule / secs)
+    (secs > 0.0 && energy >= 0).then_some(energy as f64 / per_joule / secs)
 }
 
 /// Each core's load in percent from two readings of its ticks (user, system, idle, nice), as

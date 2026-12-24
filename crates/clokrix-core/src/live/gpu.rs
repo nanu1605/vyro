@@ -162,7 +162,7 @@ fn enumerate() -> Vec<Adapter> {
         }
         let name = wide_array(&desc.Description);
         let dedicated_mb =
-            (desc.DedicatedVideoMemory > 0).then(|| desc.DedicatedVideoMemory as f64 / MIB);
+            (desc.DedicatedVideoMemory > 0).then_some(desc.DedicatedVideoMemory as f64 / MIB);
         let mut open = D3DKMT_OPENADAPTERFROMLUID {
             AdapterLuid: luid,
             hAdapter: 0,

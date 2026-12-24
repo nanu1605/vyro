@@ -174,7 +174,7 @@ fn sag_of(usage: &BTreeMap<i64, f64>, clock: &BTreeMap<i64, f64>) -> Option<f64>
         sum += (1.0 - late / early).max(0.0) * 100.0 * w;
         weight += w;
     }
-    (weight > 0.0).then(|| sum / weight)
+    (weight > 0.0).then_some(sum / weight)
 }
 
 pub fn sag(m: &MinuteMap, gpus: &[u32]) -> Vec<Sag> {

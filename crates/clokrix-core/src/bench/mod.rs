@@ -216,7 +216,7 @@ pub fn spread(v: &[f64]) -> Option<f64> {
     let m = median(v);
     let hi = v.iter().copied().fold(f64::MIN, f64::max);
     let lo = v.iter().copied().fold(f64::MAX, f64::min);
-    (m > 0.0).then(|| (hi - lo) / m)
+    (m > 0.0).then_some((hi - lo) / m)
 }
 
 /// What the sensors saw while an area ran.

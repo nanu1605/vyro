@@ -103,7 +103,7 @@ fn if_rows() -> Vec<IfRow> {
                 filter: flags & 2 != 0,
                 // IfOperStatusUp = 1.
                 up: r.OperStatus.0 == 1,
-                link_mbps: (speed > 0 && speed != u64::MAX).then(|| speed as f64 / 1e6),
+                link_mbps: (speed > 0 && speed != u64::MAX).then_some(speed as f64 / 1e6),
                 rx: r.InOctets,
                 tx: r.OutOctets,
             }

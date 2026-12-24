@@ -951,7 +951,7 @@ fn finish_sustained(o: &mut AreaOut, accs: &[Acc]) {
     let ratio = |v: Vec<f64>| -> Option<f64> {
         let hi = v.iter().copied().fold(f64::MIN, f64::max);
         let lo = v.iter().copied().fold(f64::MAX, f64::min);
-        (v.len() >= 2 && hi > 0.0).then(|| lo / hi * 100.0)
+        (v.len() >= 2 && hi > 0.0).then_some(lo / hi * 100.0)
     };
     let cpu = ratio(o.loops.iter().filter_map(|l| l.cpu).collect());
     let gpu = ratio(o.loops.iter().filter_map(|l| l.gpu).collect());

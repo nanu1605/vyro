@@ -327,7 +327,7 @@ pub fn decode_ctl_telemetry(buf: &[u8]) -> CtlSample {
 pub fn ctl_power(prev: &CtlSample, cur: &CtlSample) -> Option<f64> {
     let dj = cur.energy_j? - prev.energy_j?;
     let dt = cur.time_s? - prev.time_s?;
-    (dt > 0.0 && dj >= 0.0).then(|| dj / dt)
+    (dt > 0.0 && dj >= 0.0).then_some(dj / dt)
 }
 
 #[cfg(test)]

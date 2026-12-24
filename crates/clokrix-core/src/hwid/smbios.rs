@@ -385,7 +385,7 @@ pub fn memory(smbios: &Smbios) -> MemoryId {
         };
     }
     m.slots_total = (slots > 0).then_some(slots);
-    m.max_capacity_mb = (max_kb > 0).then(|| max_kb as f64 / 1024.0);
+    m.max_capacity_mb = (max_kb > 0).then_some(max_kb as f64 / 1024.0);
 
     for d in smbios.of_kind(17) {
         let size_mb = match d.word(0x0C) {

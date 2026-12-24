@@ -89,7 +89,7 @@ pub fn installed_memory_mb() -> Option<f64> {
     let mut kb = 0u64;
     // SAFETY: valid out-pointer.
     unsafe { GetPhysicallyInstalledSystemMemory(&mut kb) }.ok()?;
-    (kb > 0).then(|| kb as f64 / 1024.0)
+    (kb > 0).then_some(kb as f64 / 1024.0)
 }
 
 const DISPLAY_CLASS: &str =
@@ -134,8 +134,9 @@ pub fn gpus() -> Vec<GpuId> {
             subsys_id: desc.SubSysId,
             revision: desc.Revision,
             vram_mb: (desc.DedicatedVideoMemory > 0)
-                .then(|| desc.DedicatedVideoMemory as f64 / MIB),
-            shared_mb: (desc.SharedSystemMemory > 0).then(|| desc.SharedSystemMemory as f64 / MIB),
+                .then_some(desc.DedicatedVideoMemory as f64 / MIB),
+            shared_mb: (desc.SharedSystemMemory > 0)
+                .then_some(desc.SharedSystemMemory as f64 / MIB),
             driver_version: umd,
             ..Default::default()
         });
