@@ -5230,12 +5230,18 @@ drive scan did. The owner, 2026-11-24, told so: "fix the AMD CPU and network one
       its history were searched for keys and tokens (none), and the workflows read: fork pull
       requests run CI with read-only contents and no secrets, and the deploy and release
       workflows start only by hand or on a tag.
-- [ ] **The repository private again** (the owner's, in GitHub's settings): still public on
-      2026-12-23. What was added since the search above was searched the same way (none). Once
-      private, its runs count against the month's allowance: December's, to the 23rd, come to
-      $45.68 at GitHub's prices ($0.006 a Linux minute, $0.010 a Windows one, $0.062 a Mac one),
-      against $12 a month included on GitHub Free. A full CI run is $1.21, or $0.34 without the
-      Mac; a release $0.70.
+- [ ] **The repository private again** (the owner, 2026-12-24: "Make it private"). It is the
+      owner's to change, in GitHub's settings: a session's access to GitHub cannot.
+  - What was added since the search above was searched the same way (none).
+  - Nothing needs it public: downloads and updates come from Clokrix's website, no page of it
+    links here, and no workflow uses what GitHub Free keeps for public repositories (protected
+    environments, attestations, branch rules).
+  - Once private, its runs count against the month's allowance: $12 on GitHub Free, at $0.006 a
+    Linux minute, $0.010 a Windows one and $0.062 a Mac one.
+  - Its Linux and Windows machines are smaller too. In November's private days the Linux jobs took
+    up to 1.5 times as long as in the public ones, and the Windows job 1.15 times.
+  - At those speeds a full CI run is $1.31, or $0.45 without the Mac, and a release $0.72.
+    December's runs to the 23rd, $46 at the speeds they ran, would come to about $51.
 
 ### 2.5.5: the Intel CPU's reads on a thread of their own
 

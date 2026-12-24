@@ -13,10 +13,10 @@ before.
 
 ## What only the owner can do
 
-Both repositories were made private on 2026-11-20 (the owner's choice). This one has been public
-again since 2026-11-26, for a while. SignPath Foundation signs public projects only, so the steps
-below apply only if it stays public. A private repository signs with a paid certificate instead
-(decision 11).
+Both repositories were made private on 2026-11-20 (the owner's choice). This one was public again
+from 2026-11-26 for a while, until the owner chose private again on 2026-12-24. SignPath Foundation
+signs public projects only, so the steps below are only for a public repository. A private one signs
+with a paid certificate instead (decision 11).
 
 SignPath Foundation signs only open-source projects whose builds it can trace to their source:
 
