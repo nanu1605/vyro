@@ -8130,10 +8130,10 @@ The owner, 2026-12-23, after cancelling a month: "Once the monthly payment is ca
 at the top, The user should see how much time is remaining for their pro version. Like it should
 count days backward."
 
-- [x] **A countdown in the top bar**, on every view, once a monthly plan is cancelled: "Pro · 12 days
-      left", in hours on the last day (`countdown`, `src/edition.svelte.ts`). It leads to Settings →
-      Clokrix Pro, whose tile and card say the same. A plan cancelled on the website shows it once
-      Clokrix has asked the checkout, within a day.
+- [x] **A countdown in the top bar**, on every view, once a monthly plan is cancelled: "Pro · 12
+      days left", in hours on the last day (`countdown`, `src/edition.svelte.ts`). It leads to
+      Settings → Clokrix Pro, whose tile and card say the same. A plan cancelled on the website
+      shows it once Clokrix has asked the checkout, within a day.
 - [x] **The trial's chip counts the same way.** Both now go down while the window stays open; the
       trial's changed only when Clokrix had news of the edition.
 - [x] **Checked here:** 386 page tests, and the sweep's parts for Free and Pro (with the browser's
@@ -8146,7 +8146,7 @@ count days backward."
       first time.
   - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.1
     to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
-  - The website's What's new shows 3.6.1 from its next deploy.
+  - The website's What's new shows 3.6.1 since the deploy of 24 December (below).
 - [x] **The owner, on the PC** (2026-12-23), asked whether the days left show at the top after
       updating to 3.6.1: "Countdown shows".
 
@@ -8176,10 +8176,15 @@ as it was in 3.6.1.
       a browser at desktop and phone width, with axe, in both of the dashboard's themes.
 - [x] **The first CI run** (51415896583, 4e35249): Linux, Windows, the relay and all 143 website
       tests passed; the accessibility sweep found the app's own bug below.
-- [x] **CI** (run 51421650380, 7e5a4d3): every job green, the sweep's 3,748 checks clean. The Mac job
-      skipped itself, no Rust changed.
-- [ ] **The website deployed**, on the owner's go. It also brings 3.6.1's note to What's new. The
-      policy pages are dated 24 December 2026: the date moves if it is deployed on another day.
+- [x] **CI** (run 51421650380, 7e5a4d3): every job green, the sweep's 3,748 checks clean. The Mac
+      job skipped itself, no Rust changed.
+- [x] **The website deployed** (24 December 2026, 4:13 pm IST), on the owner's go: "Yes". `main` was
+      moved to 489a418 (7e5a4d3's code), and Licence run 51567892141 deployed it: 143 tests,
+      `MONTHLY` "on", version 46e08749-7597-45e3-ae22-f03d87a06dd9, no key in the log. What's new
+      has 3.6.1's note. The live pages cannot be opened from here, so they were not looked at. The
+      relay is not deployed (unchanged since 3.0).
+- [ ] **The owner, on the website:** the page tried with the refunded test month. It says that the
+      purchase was refunded, its confirmation arrives by email, and the dashboard lists it.
 
 ### After 3.6.1, for the app's next release (branch `claude/vyro-3.2`)
 
