@@ -1095,6 +1095,14 @@ describe('downloads and updates (2.5.2)', () => {
       const none = await fetch(`${base}/download/mac`, { headers: from(), redirect: 'manual' });
       expect(none.status).toBe(404);
       expect(await none.text()).toBe('No Mac release yet.');
+      // Releases before it have one: the newest of those, by number and not by name, while this
+      // one's Mac build is still to come. Nothing that is not a release's own disk image.
+      const before = ['v9.9.10-pre.1/Clokrix_9.9.10_aarch64.dmg', 'v9.10.0/deep/Clokrix_9.10.0_aarch64.dmg', 'v9.8.2/Clokrix_9.8.2_aarch64.dmg', 'v9.8.10/Clokrix_9.8.10_aarch64.dmg'];
+      for (const k of before) await b.put(k, bytes);
+      const last = await fetch(`${base}/download/mac`, { headers: from(), redirect: 'manual' });
+      expect(last.status).toBe(302);
+      expect(last.headers.get('location')).toBe(`${base}/download/v9.8.10/Clokrix_9.8.10_aarch64.dmg`);
+      await b.delete(before);
       await b.put(`${TAG}/${DMG}`, bytes);
       await b.put(`${TAG}/${UPDATE}`, bytes);
       const both = { ...manifest.platforms, 'darwin-aarch64': { signature: 'constructed', url: `https://clokrix.example.test/download/${TAG}/${UPDATE}` } };

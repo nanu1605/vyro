@@ -8230,6 +8230,9 @@ to restore from the file. How it works, and what to do after a loss: `docs/pro.m
 - [x] **A monthly key whose month looks over is asked about at Razorpay,** in case its word of the
       last charge never came.
 - [x] **The Privacy page** says backups are kept: the newest two. The version before is kept.
+- [x] **The Mac's download stays on offer** while a release's Mac build is still to come: the last
+      version that has one (`licence/src/downloads.ts`). On 3.6.2's day GitHub had no Mac free, and
+      the website said "No Mac release yet." until it did.
 - [x] **Checked here:** 155 tests of the website, one of them losing every record and restoring the
       file, row for row; 14 faults put into the code on purpose, each caught; the card in a browser
       from due to restored, on a wide window and a phone's, light and dark.

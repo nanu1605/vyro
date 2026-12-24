@@ -6,7 +6,8 @@
 //   GET /download                  the newest installer (a redirect to it), for the website's
 //                                  Download button
 //   GET /download/mac              the newest Mac disk image (3.1): the .dmg in the folder of the
-//                                  release whose Mac update the manifest names
+//                                  release whose Mac update the manifest names; while a release's
+//                                  Mac build is still to come, the one before it
 //   GET /download/<tag>/<file>     a release's installer or checksums (tag: vX.Y.Z)
 //   GET /updates/latest.json       what installed copies' updater reads: the newest version, its
 //                                  installer's address and the installer's update signature
@@ -45,6 +46,27 @@ export function installerPath(manifest: unknown, platform = 'windows-x86_64'): s
   }
   const parts = /^\/download\/([^/]+)\/([^/]+)$/.exec(path);
   return parts && TAG.test(parts[1]!) && FILE.test(parts[2]!) ? path : null;
+}
+
+/** The newest disk image here: its key, or null while there is none. A release's Windows build
+ * comes first, and its manifest names no Mac until the Mac's build is there too: hours later on
+ * 2026-12-24, when GitHub had no Mac free, and the website said there was no Mac release. */
+async function newestImage(bucket: R2Bucket): Promise<string | null> {
+  let best: { version: number[]; key: string } | null = null;
+  let cursor: string | undefined;
+  do {
+    const listed = await bucket.list({ prefix: 'v', cursor });
+    for (const { key } of listed.objects) {
+      const [tag, file, more] = key.split('/') as [string, string?, string?];
+      if (!file?.endsWith('.dmg') || more !== undefined || !TAG.test(tag) || !FILE.test(file)) continue;
+      const version = tag.slice(1).split('.').map(Number);
+      const was = best?.version;
+      const i = was ? version.findIndex((n, at) => n !== was[at]) : 0;
+      if (!was || (i >= 0 && version[i]! > was[i]!)) best = { version, key };
+    }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+  return best?.key ?? null;
 }
 
 function contentType(file: string): string {
@@ -94,11 +116,12 @@ export async function download(req: Request, bucket: R2Bucket | undefined): Prom
     } catch {
       to = null;
     }
-    if (to && path === '/download/mac') {
+    if (bucket && path === '/download/mac') {
       // The update is the app itself; the disk image beside it is what a first install opens.
-      const tag = to.split('/')[2]!;
-      const listed = bucket ? await bucket.list({ prefix: `${tag}/` }) : null;
-      const dmg = listed?.objects.map((o) => o.key).find((k) => k.endsWith('.dmg') && FILE.test(k.slice(tag.length + 1)));
+      const tag = to?.split('/')[2];
+      const listed = tag ? await bucket.list({ prefix: `${tag}/` }) : null;
+      const beside = listed?.objects.map((o) => o.key).find((k) => k.endsWith('.dmg') && FILE.test(k.slice(tag!.length + 1)));
+      const dmg = beside ?? (await newestImage(bucket));
       to = dmg ? `/download/${dmg}` : null;
     }
     if (!to) return plain(404, path === '/download/mac' ? 'No Mac release yet.' : 'No release yet.');
