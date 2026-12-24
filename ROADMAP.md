@@ -8208,9 +8208,16 @@ as it was in 3.6.1.
 - [x] **Rust 1.101** (out since the last run) objects to a closure around a plain sum: 21 places in
       the core and the Mac's code, rewritten by clippy's own fix, none changing what it does. Clippy
       passes for Linux, Windows and the Mac.
-- [ ] **CI on 3.6.2**, then **release 3.6.2** (the owner, 2026-12-24: "Release, then backup").
+- [x] **CI** (run 51637366583, 7e08e8e): every job, the Mac's among them. On a55e63f, the same app
+      without the website's backup, GitHub had no Mac free for that job.
+- [x] **Released 3.6.2** (2026-12-24, 18:39 UTC for Windows, 19:15 for the Mac), on the owner's go:
+      "Release, then backup". Tag v3.6.2 on 7e08e8e, Release run 51642620048. GitHub had no Mac free
+      for the Mac's job at first; its one re-run passed.
+  - Checked: the six files' sizes and SHA-256 against their own lists, the manifest offering 3.6.2
+    to Windows and the Mac, the Mac's signature and entitlement, no key in either log, and the
+    website giving both.
 
-### The website: a backup of the records (branch `claude/vyro-3.2`, 2026-12-24)
+### The website: a backup of the records (branch `claude/blissful-knuth-begnu5`, 2026-12-24)
 
 The owner: "Release, then backup", to a backup button on the dashboard, a monthly reminder and a way
 to restore from the file. How it works, and what to do after a loss: `docs/pro.md`, Backup.
@@ -8236,7 +8243,13 @@ to restore from the file. How it works, and what to do after a loss: `docs/pro.m
 - [x] **Checked here:** 155 tests of the website, one of them losing every record and restoring the
       file, row for row; 14 faults put into the code on purpose, each caught; the card in a browser
       from due to restored, on a wide window and a phone's, light and dark.
-- [ ] **CI**, then **deploy the website** on the owner's go, with the Privacy page dated that day.
+- [x] **CI** (run 51648383463, 95823dc): every job; the Mac's skipped itself, with no Rust changed
+      since 7e08e8e, where it passed.
+- [x] **The website is deployed** (2026-12-25, 12:51 am IST), on the owner's go: "Update the
+      website". `main` fast-forwarded to 95823dc; Licence run 51651813979: 155 tests, `MONTHLY` "on"
+      among the checkout's settings, no key in the log. Its What's new shows 3.6.2. The live pages
+      cannot be opened from here, so they were not looked at.
+- [ ] **The owner:** the first backup saved, and its file checked on the same card.
 
 ## Risks
 
