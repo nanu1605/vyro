@@ -1,0 +1,130 @@
+name: Update key
+
+# One time (the owner, 2026-12-31): a copy of the key that signs Clokrix's updates, and of its
+# password, for the owner to keep. It goes into a private folder of the company's Cloudflare
+# account: an R2 bucket of its own, with no public address and bound to no Worker. The owner
+# downloads it there; "delete" then takes the folder away, and this file leaves the repository.
+#
+# Started by hand only, by someone who may write to this repository. Nothing of the key is printed
+# or kept by GitHub: no artifact, no cache, no output.
+
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: Make the copy, or delete it once it is kept
+        type: choice
+        options: [copy, delete]
+        default: copy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-key
+
+env:
+  BUCKET: clokrix-private
+  FILE: clokrix-update-key.txt
+  WRANGLER_SEND_METRICS: 'false'
+  NO_COLOR: '1'
+
+jobs:
+  key:
+    name: ${{ inputs.do == 'delete' && 'Delete the copy' || 'Make the copy' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Everything is installed before the key is read.
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm --dir licence install --frozen-lockfile
+      - name: Install minisign, whose keys Clokrix's updates use
+        if: inputs.do == 'copy'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+
+      - name: The key opens with its password, and is the one Clokrix takes updates from
+        if: inputs.do == 'copy'
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PUBKEY: ${{ vars.UPDATER_PUBKEY || secrets.UPDATER_PUBKEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$KEY" ] || [ -z "$PUBKEY" ]; then echo "::error::TAURI_SIGNING_PRIVATE_KEY or UPDATER_PUBKEY is not set"; exit 1; fi
+          mkdir "$RUNNER_TEMP/key"
+          cd "$RUNNER_TEMP/key"
+          key=$(printf '%s' "$KEY" | tr -d '\r\n')
+          pub=$(printf '%s' "$PUBKEY" | tr -d '\r\n ')
+          printf '%s' "$key" | base64 -d > sec 2> /dev/null || { echo "::error::The key in GitHub is not in the form tauri signer makes"; exit 1; }
+          printf '%s' "$pub" | base64 -d > pub 2> /dev/null || { echo "::error::UPDATER_PUBKEY is not in the form tauri signer makes"; exit 1; }
+          echo "signed to try the key" > try
+          printf '%s\n' "$PASSWORD" | minisign -S -s sec -m try -x try.sig > /dev/null 2>&1 || { echo "::error::The password in GitHub does not open the key"; exit 1; }
+          minisign -V -p pub -m try -x try.sig > /dev/null 2>&1 || { echo "::error::The key is not the one Clokrix takes updates from (UPDATER_PUBKEY)"; exit 1; }
+          rm sec pub try try.sig
+          {
+            echo "Clokrix's update key"
+            echo
+            echo "Every update of Clokrix is signed with it, and installed copies take no other. Keep"
+            echo "it in a password manager, then delete this file. Never email it or put it in a chat."
+            echo
+            echo "To use it again, put both into GitHub: the repository > Settings > Secrets and"
+            echo "variables > Actions > New repository secret."
+            echo
+            echo "Name:"
+            echo "TAURI_SIGNING_PRIVATE_KEY"
+            echo "Secret:"
+            printf '%s\n' "$key"
+            echo
+            echo "Name:"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+            echo "Secret:"
+            printf '%s\n' "${PASSWORD:-(no password: leave this one out)}"
+            echo
+            echo "Its public half, which is no secret, is the variable UPDATER_PUBKEY:"
+            printf '%s\n' "$pub"
+            echo
+            echo "(end of the file)"
+          } > "$FILE"
+          echo "The key opens with its password, and signs what Clokrix takes."
+
+      - name: Put it in the private folder
+        if: inputs.do == 'copy'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          r2() { pnpm --dir licence exec wrangler r2 "$@"; }
+          # A folder of its own: making one that is there already is refused, which stops this.
+          r2 bucket create "$BUCKET"
+          # Should nobody delete it, the copy goes by itself after a week.
+          r2 bucket lifecycle add "$BUCKET" gone-in-a-week --expire-days 7 --force
+          r2 bucket dev-url get "$BUCKET" | grep 'is disabled' || { echo "::error::The folder $BUCKET has a public address"; exit 1; }
+          r2 object put "$BUCKET/$FILE" --file "$RUNNER_TEMP/key/$FILE" --content-type text/plain --remote
+          r2 object get "$BUCKET/$FILE" --file "$RUNNER_TEMP/key/back" --remote
+          cmp -s "$RUNNER_TEMP/key/$FILE" "$RUNNER_TEMP/key/back" || { echo "::error::The copy read back is not the same"; exit 1; }
+          echo "The copy is in the folder, whole."
+
+      - name: Nothing of it stays here
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/key"
+
+      - name: Delete the copy and its folder
+        if: inputs.do == 'delete'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          r2() { pnpm --dir licence exec wrangler r2 "$@"; }
+          r2 object delete "$BUCKET/$FILE" --remote || echo "No copy to delete."
+          # Refused while anything is in it.
+          r2 bucket delete "$BUCKET"
+          r2 bucket list > left
+          if grep -q "$BUCKET" left; then echo "::error::The folder $BUCKET is still there"; exit 1; fi
+          echo "The copy and its folder are gone."
