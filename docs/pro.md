@@ -437,9 +437,15 @@ its refunds. Bills for keys given, complaints and withdrawals skip 10. So no num
 A number taken by a new sale before the restore stays that sale's, and the card names it: the old
 one's invoice is then only in the file.
 
-A backup holds no secret. The two private keys that no one can make again, `LICENCE_SIGNING_KEY` and
-the updater's (CONTRIBUTING.md, Releasing), are to be kept by the owner apart from GitHub and
-Cloudflare, which never show them again.
+A backup holds no secret. Two private keys are kept elsewhere, and neither GitHub nor Cloudflare
+ever shows one again:
+
+- **The updater's** (CONTRIBUTING.md, Releasing) is only in GitHub's secrets, so its file and its
+  password are to be kept in a password manager too. Lost in both places, installed copies can
+  never update again.
+- **`LICENCE_SIGNING_KEY`** is in GitHub's secrets and in the Worker's, so the loss of one leaves
+  the other at work. Lost in both, an update repairs it: a new pair, and an app that takes
+  activations signed by either, so no PC loses Pro. That update needs the updater's key.
 
 One file is made while the database is under 20 MB, some thousands of sales. Past that the dashboard
 says so instead of saving part of it.
@@ -559,7 +565,8 @@ last two variables.
    - **In Razorpay:** give `https://<host>` as the business website, with its pages' addresses
      when asked: `/terms`, `/privacy`, `/refunds`, `/delivery` and `/contact`.
 3. **The signing keys:** `node scripts/licence-keygen.mjs` prints a pair.
-   - The private half goes into the GitHub secret `LICENCE_SIGNING_KEY`, and nowhere else.
+   - The private half goes into the GitHub secret `LICENCE_SIGNING_KEY`, and nowhere else. The
+     deploy (step 5) puts it in the Worker's secrets.
    - The public half goes into the variable `CLOKRIX_LICENCE_PUBKEY`.
    - Make it once: a new pair turns off every activation signed with the old one.
 4. **GitHub** (Settings → Secrets and variables → Actions):

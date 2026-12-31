@@ -90,8 +90,9 @@ same terms as the project, without additional terms or conditions.
 Releases are built by `.github/workflows/release.yml`, never on a developer machine.
 
 1. Once per repository: create the update signing key with `pnpm tauri signer generate -w
-   clokrix-updater.key` (keep the file and password safe; losing them means installed copies can
-   no longer update). In Settings → Secrets and variables → Actions, add the secrets
+   clokrix-updater.key` (keep the file and password in a password manager; losing them means
+   installed copies can no longer update). This repository's was made before the rename, as
+   `vyro-updater.key`. In Settings → Secrets and variables → Actions, add the secrets
    `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
    and the variable `UPDATER_PUBKEY` (the contents of `clokrix-updater.key.pub`).
 2. Raise the version with `python3 scripts/set-version.py X.Y.Z` and commit (CI checks the

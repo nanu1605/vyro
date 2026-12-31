@@ -8249,9 +8249,9 @@ to restore from the file. How it works, and what to do after a loss: `docs/pro.m
       website". `main` fast-forwarded to 95823dc; Licence run 51651813979: 155 tests, `MONTHLY` "on"
       among the checkout's settings, no key in the log. Its What's new shows 3.6.2. The live pages
       cannot be opened from here, so they were not looked at.
-- [x] **The owner: the first backup saved** (told on 2026-12-31: "Backup saved"), so the live card
-      works as far as that.
-- [ ] **The owner:** that file checked on the same card, which should say that it is whole.
+- [x] **The owner: the first backup saved** (told on 2026-12-31: "Backup saved").
+- [x] **The owner: that file checked on the same card** (2026-12-31: "The file is whole"). Saving
+      and checking both work on the live website.
 
 ## Risks
 
