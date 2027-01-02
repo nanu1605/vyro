@@ -8285,7 +8285,9 @@ and steering test will be done later."
       and in two other places.
 - [x] **Checked here:** five tests of the list, one of the page's own preview from Stop to Undo, and
       the card looked at in the browser.
-- [ ] **CI**, then a release on the owner's go.
+- [x] **CI** (run 53263633330, d9b2ba1): every job, the Mac's among them. The sweep also passes
+      here: 3,748 checks. This is the commit a release of 3.6.3 is made from.
+- [ ] **Released 3.6.3**, on the owner's go; then the website, for its What's new.
 
 ## Risks
 
