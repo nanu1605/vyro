@@ -8287,7 +8287,18 @@ and steering test will be done later."
       the card looked at in the browser.
 - [x] **CI** (run 53263633330, d9b2ba1): every job, the Mac's among them. The sweep also passes
       here: 3,748 checks. This is the commit a release of 3.6.3 is made from.
-- [ ] **Released 3.6.3**, on the owner's go; then the website, for its What's new.
+- [x] **Released 3.6.3** (2027-01-02, 07:44 UTC for Windows, 07:53 for the Mac), on the owner's go:
+      "Release and update site". Tag v3.6.3 on d9b2ba1, Release run 53266681849, both jobs at the
+      first try.
+  - Checked: the installers and the Mac's update file against their SHA-256 lists, each update's
+    signature against the public key inside the app, the manifest offering 3.6.3 to Windows and the
+    Mac, the Mac's signature and entitlement, and no private key in either log. The jobs themselves
+    read both downloads back from the website.
+- [x] **The website is updated** for its What's new (07:46 UTC, Licence run 53267897988, d9b2ba1):
+      155 tests, the monthly plan still on. Its pages can't be opened from here, so nobody has looked
+      at them since.
+- [ ] **On the owner's PC**: stop and undo Windows telemetry once more. One line, one Undo, and both
+      services back.
 
 ## Risks
 
