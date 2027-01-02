@@ -103,7 +103,7 @@
         <li>
           <b>{g.name}</b>
           <span>
-            {g.vendorDriverVersion ?? g.driverVersion ?? 'Version unknown'}{#if g.driverDate}, from {g.driverDate}{/if}{#if months != null && months >= OLD_DRIVER} · {months} months old: a newer one may fix crashes and add speed{/if}
+            {g.vendorDriverVersion ?? g.driverVersion ?? 'Version unknown'}{#if g.driverDate}, from {g.driverDate}{/if}{months != null && months >= OLD_DRIVER ? ` · ${months} months old: a newer one may fix crashes and add speed` : ''}
           </span>
           {#if page}<a href={page.href} target="_blank" rel="noreferrer">The maker's drivers</a>{/if}
         </li>

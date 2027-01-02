@@ -21,6 +21,16 @@ export interface Release {
 
 export const NOTES: Release[] = [
   {
+    version: '3.6.3',
+    items: [
+      {
+        icon: 'sparkles',
+        title: 'One change, one line, one Undo',
+        text: 'Some extras in Bloatware run several Windows services. Stopping one put the same line in Changes Clokrix made once for each. It is one line now, and its Undo turns all of them back on. Lists you already have are tidied too.',
+      },
+    ],
+  },
+  {
     version: '3.6.2',
     items: [
       {

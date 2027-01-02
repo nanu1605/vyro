@@ -1804,7 +1804,8 @@ async function sweepBloat(browser, theme, width) {
   await axe(page, at('after both'));
   await page.getByRole('button', { name: 'See Changes Clokrix made' }).click();
   const changes = page.locator('#sys-changes');
-  await changes.getByRole('button', { name: 'Undo: Windows telemetry service: off' }).first().click();
+  // Two services, one line (3.6.3): two of them would stop the click.
+  await changes.getByRole('button', { name: 'Undo: Windows telemetry service: off' }).click();
   await tab(page, 'Bloatware');
   await page.getByRole('checkbox', { name: /^Windows telemetry/ }).waitFor({ timeout: 3000 }).catch(() => problem(at('Undo'), 'the service is not back'));
   await ctx.close();

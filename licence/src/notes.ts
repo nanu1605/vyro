@@ -7,6 +7,15 @@ export interface SiteRelease {
 
 export const NOTES: SiteRelease[] = [
   {
+    "version": "3.6.3",
+    "items": [
+      {
+        "title": "One change, one line, one Undo",
+        "text": "Some extras in Bloatware run several Windows services. Stopping one put the same line in Changes Clokrix made once for each. It is one line now, and its Undo turns all of them back on. Lists you already have are tidied too."
+      }
+    ]
+  },
+  {
     "version": "3.6.2",
     "items": [
       {

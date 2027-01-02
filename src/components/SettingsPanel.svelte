@@ -774,7 +774,7 @@
           onpointermove={() => (sel = i)}
         >
           <span class="label">{s.label}</span>
-          <span class="where">{whereOf(s)}{#if locked(placeOf(s.id)!.group)} · Pro{/if}</span>
+          <span class="where">{whereOf(s)}{locked(placeOf(s.id)!.group) ? ' · Pro' : ''}</span>
         </li>
       {/each}
     </ul>

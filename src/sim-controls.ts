@@ -573,16 +573,18 @@ function stopExtra(id: string): BloatDone[] {
   const i = extras.find((x) => x.id === id);
   if (!i) return [];
   const did: string[] = [];
+  const made: number[] = [];
   if (i.atSignIn) {
     record(`${i.name} no longer starts at sign-in`, `startup:${id}`, { kind: 'startupApp', id: `hkcu-run:${id}`, on: true });
     did.push('no longer starts at sign-in');
   }
   for (const v of i.services.filter((s) => s.running || s.start !== 'disabled')) {
     const s: Setting = { kind: 'service', name: v.name, start: 'disabled', running: false };
-    record(describe(s, i.name), key(s), read(s), true);
+    made.push(record(describe(s, i.name), key(s), read(s), true));
     write(s);
     did.push(`${v.name} service off`);
   }
+  join(made);
   if (i.processes) did.push('closed');
   Object.assign(i, { processes: 0, ramMB: 0, atSignIn: 0 });
   return [{ id, name: i.name, did, opened: false, errors: [] }];
@@ -605,14 +607,24 @@ function record(what: string, k: string | null, undo: Setting | null, admin = fa
   const log = state.log;
   const last = log.changes.at(-1);
   const t = now();
-  if (k && last && last.key === k && last.undone == null && t - last.at <= 60) {
+  if (k && last && last.key === k && !last.also.length && last.undone == null && t - last.at <= 60) {
     last.at = t;
     last.what = what;
     return last.id;
   }
   log.next += 1;
-  log.changes.push({ id: log.next, at: t, what, key: k, undo, admin, undone: null });
+  log.changes.push({ id: log.next, at: t, what, key: k, undo, admin, undone: null, also: [] });
   return log.next;
+}
+
+/** The app's Log::join: those of one click that read the same are one change. */
+function join(ids: number[]): void {
+  const first = state.log.changes.find((c) => c.id === ids[0]);
+  if (!first) return;
+  for (const c of state.log.changes.filter((c) => ids.includes(c.id) && c !== first && c.what === first.what)) {
+    first.also.push({ key: c.key, undo: c.undo });
+    state.log.changes = state.log.changes.filter((x) => x !== c);
+  }
 }
 
 function canUndo(id: number): boolean {
@@ -620,7 +632,9 @@ function canUndo(id: number): boolean {
   const i = all.findIndex((c) => c.id === id);
   if (i < 0) return false;
   const c = all[i]!;
-  return !!c.undo && c.undone == null && !all.slice(i + 1).some((l) => l.key != null && l.key === c.key && l.undone == null);
+  const keys = (x: Change): Array<string | null> => [x.key, ...x.also.map((p) => p.key)];
+  const has = !!c.undo || c.also.some((p) => p.undo);
+  return has && c.undone == null && !all.slice(i + 1).some((l) => l.undone == null && keys(l).some((k) => k != null && keys(c).includes(k)));
 }
 
 function describe(s: Setting, name: string | null): string {
@@ -816,6 +830,7 @@ export async function simCall<T>(cmd: string, args: Record<string, unknown>): Pr
       const id = Number(args.id);
       const c = st.log.changes.find((x) => x.id === id);
       if (!c || !canUndo(id) || !c.undo) throw { kind: 'refused', detail: 'this change cannot be undone now' };
+      for (const p of c.also) if (p.undo) write(p.undo);
       write(c.undo);
       c.undone = now();
       return out(read(c.undo));

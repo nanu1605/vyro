@@ -36,7 +36,11 @@
           <span class="what">
             {c.what}
             <small>
-              {fmtDateTime(c.at)}{#if c.admin} · as administrator{/if}{#if c.undone != null} · undone{:else if !c.undo} · cannot be undone{/if}
+              {[
+                fmtDateTime(c.at),
+                c.admin && 'as administrator',
+                c.undone != null ? 'undone' : !c.undo && !c.also.some((p) => p.undo) && 'cannot be undone',
+              ].filter(Boolean).join(' · ')}
             </small>
           </span>
           {#if list.undoable.includes(c.id)}

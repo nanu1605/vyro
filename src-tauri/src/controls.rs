@@ -83,7 +83,7 @@ impl Controls {
             .app_data_dir()
             .ok()
             .map(|d| d.join("windows-changes.json"));
-        let log = path
+        let mut log = path
             .as_deref()
             .and_then(|p| match files::read_json::<Log>(p, |_| Ok(())) {
                 Ok(l) => l,
@@ -96,6 +96,7 @@ impl Controls {
                 }
             })
             .unwrap_or_default();
+        let joined = log.join_old();
         let paths_file = app
             .path()
             .app_data_dir()
@@ -109,13 +110,17 @@ impl Controls {
                     .flatten()
             })
             .unwrap_or_default();
-        Self {
+        let c = Self {
             path,
             log: Mutex::new(log),
             stop: Arc::new(AtomicBool::new(false)),
             paths_file,
             paths: Mutex::new(paths),
+        };
+        if joined {
+            c.save(&lock(&c.log));
         }
+        c
     }
 
     /// A game's full path: remembered, or found now (and then remembered).
@@ -175,6 +180,17 @@ impl Controls {
         let id = log.record(unix_now(), what, key, undo, admin);
         self.save(&log);
         id
+    }
+
+    /// Makes one change of those one click made that read the same ([`Log::join`]).
+    #[cfg(windows)]
+    pub fn join(&self, ids: &[u64]) {
+        if ids.len() < 2 {
+            return;
+        }
+        let mut log = lock(&self.log);
+        log.join(ids);
+        self.save(&log);
     }
 }
 
@@ -298,18 +314,30 @@ pub async fn change_setting(
     Ok(Applied { now, change })
 }
 
-/// Writes back what a change replaced.
+/// Writes back what a change replaced, all of it; the Undo stays while any of it fails.
 #[tauri::command]
 pub async fn undo_change(
     engine: State<'_, Engine>,
     controls: State<'_, Controls>,
     id: u64,
 ) -> Result<Setting, ControlError> {
-    let undo = lock(&controls.log)
-        .undo_of(id)
-        .ok_or_else(|| ControlError::Refused("this change cannot be undone now".into()))?;
+    let undo = lock(&controls.log).undo_of(id);
     let api = Arc::clone(&engine.api);
-    let now = blocking(move || write(api.as_ref(), &undo)).await?;
+    let now = blocking(move || {
+        let mut now = Err(ControlError::Refused(
+            "this change cannot be undone now".into(),
+        ));
+        // One that fails does not keep the others from being written back.
+        let mut wrong = None;
+        for s in &undo {
+            now = write(api.as_ref(), s);
+            if let Err(e) = &now {
+                wrong.get_or_insert_with(|| e.clone());
+            }
+        }
+        wrong.map_or(now, Err)
+    })
+    .await?;
     let mut log = lock(&controls.log);
     log.mark_undone(id, unix_now());
     controls.save(&log);

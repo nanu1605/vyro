@@ -109,12 +109,16 @@ mod win {
         let mut out = Vec::new();
         for (k, parts) in found(ids).await? {
             let mut d = done(k);
+            let mut made = Vec::new();
             // What would start it again goes first, then what runs.
             for s in parts.startup.iter().filter(|s| s.enabled) {
                 let Some(id) = s.id.clone() else { continue };
                 let off = Setting::StartupApp { id, on: false };
                 match change_setting(Arc::clone(&api), controls, off, Some(k.name)).await {
-                    Ok(_) => d.did.push("no longer starts at sign-in".into()),
+                    Ok(a) => {
+                        made.push(a.change);
+                        d.did.push("no longer starts at sign-in".into());
+                    }
                     Err(e) => d.errors.push(e),
                 }
             }
@@ -128,10 +132,15 @@ mod win {
                     running: false,
                 };
                 match change_setting(Arc::clone(&api), controls, off, Some(k.name)).await {
-                    Ok(_) => d.did.push(format!("{} service off", s.name)),
+                    Ok(a) => {
+                        made.push(a.change);
+                        d.did.push(format!("{} service off", s.name));
+                    }
                     Err(e) => d.errors.push(e),
                 }
             }
+            // Its services read the same in "Changes Clokrix made": one line, one Undo.
+            controls.join(&made);
             let processes = parts.processes.clone();
             let (ended, left) = blocking(move || {
                 let mut ended = 0usize;

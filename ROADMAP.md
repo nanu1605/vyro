@@ -5555,9 +5555,10 @@ On `claude/vyro-2.0`.
       46044582773 from `main` (be60543) built the phone app, passed the relay's checks and 41
       tests, and deployed (version acbfd8b3) on both its addresses. Phones get the Wheel tab
       once their PC runs 2.6; with a 2.5 PC nothing changes for them.
-- [ ] **Field check** ([`docs/field-check-2.6.md`](docs/field-check-2.6.md)): lighting with a
-      game and a film; the wheel in Euro Truck Simulator 2, American Truck Simulator and
-      SnowRunner, its delay on Wi-Fi, letting go when Wi-Fi drops; a 2.6 PC on the dashboard.
+- [x] **Field check, the lights** ([`docs/field-check-2.6.md`](docs/field-check-2.6.md)) with a film
+      or a game: the owner marked it "Works" (2027-01-02, "The owner's tests" at the end).
+- [ ] **Field check, the wheel**, which the owner will do later: in Euro Truck Simulator 2, American
+      Truck Simulator and SnowRunner, its delay on Wi-Fi, letting go when Wi-Fi drops.
 - [x] **2.6.0 released** (2026-11-27, on the owner's go: "release 2.6.0"). Release run
       46049665485 tagged `v2.6.0` on 798376b (bf311a6's code; ROADMAP only after it), fetched
       PawnIO, PresentMon and ViGEmBus against their pinned hashes, found the relay's address and
@@ -7285,8 +7286,9 @@ The owner (2026-12-20): "release 3.0".
       `6be4291a`. No key in the log. The new home page, Features and What's new are served from
       it; this session cannot reach the website's host, so the pages were not opened here after
       the deploy (the release's own checks above reached it).
-- [ ] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)), and the
-      new website opened on a PC and a phone, in light and dark.
+- [x] **The owner's field check** ([`docs/field-check-3.0.md`](docs/field-check-3.0.md)), and the
+      new website opened on a PC and a phone: its main steps marked "Works" (2027-01-02, "The
+      owner's tests" at the end).
 
 ## 3.1 — Clokrix for Mac
 
@@ -7942,7 +7944,8 @@ fine." Two causes, and starting Clokrix again hides both. Branch `claude/vyro-3.
     to Windows and the Mac, the Mac's signature and entitlement, no key in either log.
 - [x] **The website deployed** with 3.2.1's notes (Licence run 51003084478, green, no key in its
       log). The relay is not deployed (unchanged since 3.0).
-- [ ] **The owner, on the PC:** `docs/field-check-3.2.md`, section 7, steps 5 to 7.
+- [x] **The owner, on the PC:** `docs/field-check-3.2.md`, section 7, steps 5 to 7: "Works"
+      (2027-01-02).
 
 ## 3.3 — bloatware, tuning a game, hidden slowdowns; then a monthly plan
 
@@ -8004,7 +8007,8 @@ in the checkout and the app. Then the game library and the sensor screen, then g
       field check.
 - [x] **CI** (run 51006027545, ee4055f): Linux, Windows, the accessibility sweep and the Mac. The
       Mac's job first waited 15 minutes without being given a machine, and passed when run again.
-- [ ] **The owner, on the PC:** `docs/field-check-3.3.md`.
+- [x] **The owner, on the PC:** `docs/field-check-3.3.md`, stopping an extra and tuning a game, each
+      with its Undo: "Works" (2027-01-02), and one thing to put right (3.6.3).
 - [x] **Released within 3.5.0.**
 
 ### 3.4.0 — the game library, and a monthly plan ready to be turned on (branch `claude/vyro-3.2`)
@@ -8041,7 +8045,7 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       library card and the trial's end dialog now load when they are first shown: 197.7 kB.
 - [x] **CI** (run 51020493707, 7c1bddb): Linux, Windows, the accessibility sweep and the Mac. This is
       the commit a release of 3.4 is made from.
-- [ ] **The owner, on the PC:** `docs/field-check-3.4.md`.
+- [x] **The owner, on the PC:** `docs/field-check-3.4.md`, the list and Play: "Works" (2027-01-02).
 - [x] **Released within 3.5.0.**
 - [x] **The owner, in Razorpay's dashboard** (`docs/pro.md`, Setting it up, step 8), 2026-12-22:
       "Subscription is on."; the webhook's ten `subscription.` events ticked beside
@@ -8085,7 +8089,8 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
 - [x] **CI** (run 51025110687, 217a58b): Linux, Windows, the accessibility sweep and the Mac. The
       Mac job was first cancelled before any step ran, having found no machine; its one re-run
       passed. This is the commit a release of 3.5 is made from.
-- [ ] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`.
+- [x] **The owner, on the PC with a second display:** `docs/field-check-3.5.md`: "Works"
+      (2027-01-02).
 - [x] **Released 3.5.0** (2026-12-22, 11:25 UTC for Windows; the Mac's files followed in the same
       run), on the owner's go: "Release 3.5.0". Tag v3.5.0 on 217a58b, Release run 51042696998, both
       jobs passed the first time. It holds 3.3.0 and 3.4.0, which were not released by themselves,
@@ -8122,7 +8127,8 @@ Mac. Lifetime stays ₹10,000 and $100, ₹15,000 and $180. Everyone who has a l
       3.6 is made from, once the field check has shown the graphics card's way.
 - [x] **The owner, on the PC with a game** (2026-12-22), asked "Did game clips record on your
       graphics card?": "Clips work". The single steps of `docs/field-check-3.6.md` (HDR, a game in a
-      window, ambient lighting at the same time) were not reported one by one.
+      window, ambient lighting at the same time) were not reported one by one. On 2027-01-02, a clip
+      of a game in a window, left for the desktop and come back to, was marked "Works".
 - [x] **Released 3.6.0** (2026-12-22, 16:37 UTC for Windows, 17:06 for the Mac), on the owner's go:
       "Release 3.6.0". Tag v3.6.0 on e0545ba, Release run 51109431186. Windows passed the first
       time. The Mac job was first cancelled before any step ran, having found no machine; its one
@@ -8252,6 +8258,34 @@ to restore from the file. How it works, and what to do after a loss: `docs/pro.m
 - [x] **The owner: the first backup saved** (told on 2026-12-31: "Backup saved").
 - [x] **The owner: that file checked on the same card** (2026-12-31: "The file is whole"). Saving
       and checking both work on the live website.
+
+### The owner's tests (2027-01-02, on 3.6.2)
+
+The open field checks, put together into 13 short tests for the PC and 11 for the MacBook. The owner
+marked 12 of the PC's "Works", and wrote: "in changes the activity showed twice. Also MacBook test
+and steering test will be done later."
+
+- [x] **On the PC:** an extra stopped and its Undo, the game library, tuning and its Undo, the two
+      Dashboard bugs of 3.2.1, a clip of the game alone, Windows settings and their Undo, the sensor
+      screen, the lights, the glass and the accent, after a restart, the weekly report, the website.
+  - The weekly report's mark came two days before the Monday its steps name.
+- [ ] **The phone wheel** in a game (2.6.6), later.
+- [ ] **The MacBook's** 11 tests (3.1 and 3.2), later.
+
+### 3.6.3 — one line for one change (branch `claude/blissful-knuth-begnu5`)
+
+- [x] **Stopping an extra with several services is one change** (`control::log`, `bloat.rs`).
+      Windows telemetry is two Windows services, and each was listed as "Windows telemetry service:
+      off" with an Undo of its own; MSI Center would have been four such lines, HP's five. They are
+      one line, whose Undo writes all of them back, the last one first. If one of them fails, the
+      others are still written back and the line keeps its Undo.
+  - Lists from before are tidied when Clokrix starts: services turned off within a minute of each
+    other under the same words, all undone or none.
+- [x] **The dots between a line's parts have their spaces** ("12:06 pm · as administrator"), there
+      and in two other places.
+- [x] **Checked here:** five tests of the list, one of the page's own preview from Stop to Undo, and
+      the card looked at in the browser.
+- [ ] **CI**, then a release on the owner's go.
 
 ## Risks
 

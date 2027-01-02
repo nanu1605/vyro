@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canRemove, doing, headline, outcomes, safe, subline } from './bloat';
+import { bloatware, canRemove, doing, headline, outcomes, safe, stopBloatware, subline } from './bloat';
+import { changesMade, undoChange } from './controls';
 import type { Bloat, BloatItem } from './types';
 
 /** Constructed. */
@@ -72,5 +73,20 @@ describe('the Bloatware view’s words', () => {
       'Nothing to do.',
     ]);
     expect(o.map((x) => x.error)).toEqual([false, false, true, false]);
+  });
+
+  it('is one line with one Undo in Changes Clokrix made, for two services (the owner, 2027-01-02)', async () => {
+    const telemetry = async () => (await bloatware()).items.find((i) => i.id === 'telemetry');
+    const services = (await telemetry())!.services;
+    expect(services).toHaveLength(2);
+    const before = (await changesMade()).changes.length;
+    await stopBloatware(['telemetry']);
+    expect(await telemetry()).toBeUndefined();
+    const made = await changesMade();
+    expect(made.changes).toHaveLength(before + 1);
+    expect(made.changes[0]!.what).toBe('Windows telemetry service: off');
+    await undoChange(made.changes[0]!.id);
+    expect((await telemetry())!.services).toEqual(services);
+    expect((await changesMade()).undoable).not.toContain(made.changes[0]!.id);
   });
 });
