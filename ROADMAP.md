@@ -8295,8 +8295,8 @@ and steering test will be done later."
     Mac, the Mac's signature and entitlement, and no private key in either log. The jobs themselves
     read both downloads back from the website.
 - [x] **The website is updated** for its What's new (07:46 UTC, Licence run 53267897988, d9b2ba1):
-      155 tests, the monthly plan still on. Its pages can't be opened from here, so nobody has looked
-      at them since.
+      155 tests, the monthly plan still on. Its pages can't be opened from here, so nobody has
+      looked at them since.
 - [ ] **On the owner's PC**: stop and undo Windows telemetry once more. One line, one Undo, and both
       services back.
 
